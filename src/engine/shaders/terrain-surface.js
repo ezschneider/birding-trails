@@ -68,6 +68,9 @@ const GROUND_FRAG = /* glsl */ `
       float mZ = atmoNoise( q.xy ) * 0.55 + atmoNoise( q.xy * 2.3 + 5.0 ) * 0.3 + atmoNoise( q.xy * 5.1 ) * 0.15;
       micro = mTop * tw.y + mX * tw.x + mZ * tw.z;
     }
+    // procedural relief (metres): hummocks, leaf-litter lumps and fine grain; drives the normal perturbation below
+    gBump = ( ( atmoNoise( wp2 * 0.55 + 70.0 ) - 0.5 ) * 0.22 * ( 1.0 - smoothstep( 40.0, 110.0, camDist ) )
+            + ( atmoNoise( wp2 * 2.2 ) * 0.7 + atmoNoise( wp2 * 4.1 + 9.0 ) * 0.3 - 0.5 ) * 0.07 * ( 1.0 - smoothstep( 8.0, 40.0, camDist ) ) );
     vec3 base = diffuseColor.rgb;
     base *= 0.85 + 0.3 * n0;
 
@@ -114,14 +117,17 @@ const GROUND_FRAG = /* glsl */ `
     float tr = 1.0 - smoothstep( tHalf - 0.3 + edgeNoise, tHalf + uSurfaceParams.z + edgeNoise, df.x );
     vec3 trailCol = mix( uTrailA, uTrailB, n2 * 0.7 + n4 * 0.3 ) * ( 0.82 + 0.36 * n3 );
     trailCol = mix( trailCol, uLitter * 1.1, smoothstep( 0.68, 0.9, n4 * 0.6 + n3 * 0.5 ) * 0.55 );
-    trailCol *= 0.9 + 0.2 * smoothstep( tHalf, 0.0, df.x ); // slightly lighter, worn centre
+    trailCol *= 1.0 + 0.16 * smoothstep( tHalf, 0.0, df.x ); // lighter, worn centre
+    trailCol = mix( trailCol, base * 1.5, smoothstep( tHalf * 0.6, tHalf + uSurfaceParams.z, df.x ) * 0.5 ); // edge picks up litter
     base = mix( base, trailCol, tr * 0.92 );
+    gBump *= 1.0 - 0.6 * tr; // compacted earth is smoother
 
     // stream bank: damp dark mud blending into the floor
     float bHalf = uSurfaceParams.y;
     float bk = 1.0 - smoothstep( bHalf, bHalf + 2.4, df.y );
-    vec3 bankCol = mix( uBank * 0.55, uBank, smoothstep( bHalf, bHalf + 1.6, df.y ) ) * ( 0.8 + 0.4 * n3 );
+    vec3 bankCol = mix( uBank * 0.4, uBank * 0.8, smoothstep( bHalf, bHalf + 1.6, df.y ) ) * ( 0.8 + 0.4 * n3 ); // wet dark band
     base = mix( base, bankCol, bk * 0.9 );
+    gBump *= 1.0 - 0.5 * bk;
 
     // canopy-filtered light: drifting dapple, lifted into warm pools at clearings
     float cm = atmoFbm( gp * uCanopy.y + vec2( uTime * uCanopy.z, uTime * uCanopy.z * 0.7 ) );
@@ -180,6 +186,7 @@ uniform float uTime;
 uniform vec4 uCanopy;
 uniform vec4 uSpots[ 8 ];
 uniform float uSpotCount;
+float gBump = 0.0;
 ${NOISE_GLSL}
 void main() {`)
       .replace('#include <aomap_fragment>', `#include <aomap_fragment>
@@ -190,6 +197,15 @@ void main() {`)
     float litRatio = dot( reflectedLight.directDiffuse, vec3( 0.3, 0.5, 0.2 ) ) / albedoL;
     float fleck = smoothstep( 0.06, 0.2, litRatio ) * step( 0.001, uCanopy.x );
     reflectedLight.directDiffuse *= 1.0 + fleck * vec3( 0.55, 0.42, 0.2 );
+  }`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+  {
+    // surface-gradient bump: perturb the smooth vertex normal with the procedural relief (no tangents needed)
+    vec3 q0 = dFdx( - vViewPosition ), q1 = dFdy( - vViewPosition );
+    vec3 r1 = cross( q1, normal ), r2 = cross( normal, q0 );
+    float det = dot( q0, r1 );
+    vec3 grad = sign( det ) * ( dFdx( gBump ) * r1 + dFdy( gBump ) * r2 );
+    normal = normalize( abs( det ) * normal - grad );
   }`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n${GROUND_FRAG}`);
   };

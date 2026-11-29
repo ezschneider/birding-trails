@@ -35,7 +35,7 @@ function routeStream(noise) {
 
 const FLOOR = {
   humus: new THREE.Color(0x3a2d20),
-  moss: new THREE.Color(0x4a6a2e),
+  moss: new THREE.Color(0x4c6c2c),
   mossBright: new THREE.Color(0x6d8c3e),
   litter: new THREE.Color(0x6a4428),
   rock: new THREE.Color(0x4f4a3f),
@@ -86,7 +86,7 @@ export function buildTerrain() {
     out.lerp(FLOOR.moss, smoothstep(0.2, 0.6, damp));
     out.lerp(FLOOR.mossBright, smoothstep(0.62, 0.9, damp) * 0.5);
     out.lerp(FLOOR.litter, smoothstep(0.55, 0.85, litter) * 0.4);
-    out.lerp(FLOOR.rock, smoothstep(0.55, 1.1, slope) * 0.8);
+    out.lerp(FLOOR.rock, smoothstep(0.6, 1.2, slope) * 0.35); // steep banks stay earthy, not grey slabs
     out.lerp(FLOOR.bank, water.bankFactor(x, z) * 0.8); // damp, dark channel bed and banks
   };
 
@@ -98,7 +98,7 @@ export function buildTerrain() {
     trailHalfWidth: 1.15,
     trailSoft: 1.2,
     streamHalfWidth: 1.7,
-    colors: { trailA: 0x8c7a58, trailB: 0x6e5e42, litter: 0x7a4a2a, humus: 0x2b2118, moss: 0x55782f, bank: 0x6a634e },
+    colors: { trailA: 0x9c8b68, trailB: 0x7c6c4e, litter: 0x6e5030, humus: 0x2b2118, moss: 0x55782f, bank: 0x4a4232 },
   };
 
   return { heightAt, groundAt: heightAt.ground, trailCurve: trail.curve, trail, water, crossing, bounds: BOUNDS, meshes, colorAt, surface };

@@ -15,7 +15,7 @@ const COLORS = [0x4a3b2a, 0x3b3023, 0x544632, 0x4a5030];
  */
 export function buildLianas(env, trees) {
   const rng = mulberry32(9101);
-  const near = trees.filter((t) => env.trailD(t.x, t.z) < 80);
+  const near = trees.filter((t) => env.trailD(t.x, t.z) < 40 && t.height > 15);
   // Spatial hash of host trees (8 m cells).
   const CS = 8;
   const grid = new Map();
@@ -29,9 +29,9 @@ export function buildLianas(env, trees) {
 
   /** @type {Map<string, THREE.BufferGeometry[]>} */
   const cells = new Map();
-  const CELL = 96;
+  const CELL = 600;
   const add = (g, x, z) => {
-    const id = Math.floor(x / CELL) + ',' + Math.floor(z / CELL);
+    const id = '0,0'; void x; void z;
     const l = cells.get(id);
     if (l) l.push(g); else cells.set(id, [g]);
   };
@@ -47,7 +47,7 @@ export function buildLianas(env, trees) {
     const b = list[Math.floor(rng() * list.length)];
     const d = Math.hypot(b.x - a.x, b.z - a.z);
     if (b === a || d < 4.5 || d > 15) continue;
-    const ha = 7 + rng() * 17, hb = 5 + rng() * 17;
+    const ha = Math.min(7 + rng() * 17, a.height * 0.9), hb = Math.min(5 + rng() * 17, b.height * 0.9);
     const dx = (b.x - a.x) / d, dz = (b.z - a.z) / d;
     const ra = radiusAt(a, ha), rb = radiusAt(b, hb);
     const from = { x: a.x + dx * ra, y: a.y + ha, z: a.z + dz * ra };
@@ -70,7 +70,7 @@ export function buildLianas(env, trees) {
   for (let n = 0; n < strands && near.length; n++) {
     const t = near[Math.floor(rng() * near.length)];
     const ang = rng() * Math.PI * 2, r = radiusAt(t, 15) + 0.1;
-    const top = 17 + rng() * 9;
+    const top = Math.min(17 + rng() * 9, t.height * 0.85);
     const x = t.x + Math.cos(ang) * r, z = t.z + Math.sin(ang) * r;
     const gy = env.groundAt(x, z);
     const low = rng() < 0.7 ? 1.8 + rng() * 2.5 : 0.3;
@@ -86,7 +86,7 @@ export function buildLianas(env, trees) {
   const spirals = Math.round(160 * env.k);
   for (let n = 0; n < spirals && near.length; n++) {
     const t = near[Math.floor(rng() * near.length)];
-    const sp = 0.06 + rng() * 0.04, turns = 1.5 + rng() * 2, top = 8 + rng() * 14, a0 = rng() * 6.28, dir = rng() < 0.5 ? 1 : -1;
+    const sp = 0.06 + rng() * 0.04, turns = 1.5 + rng() * 2, top = Math.min(8 + rng() * 14, t.height * 0.8), a0 = rng() * 6.28, dir = rng() < 0.5 ? 1 : -1;
     const pts = [], rad = [];
     const steps = 24;
     for (let i = 0; i <= steps; i++) {
@@ -111,19 +111,20 @@ export function buildLianas(env, trees) {
     mesh.matrixAutoUpdate = false;
     mesh.castShadow = false;
     group.add(mesh);
-    meshes.push({ cx: (ix + 0.5) * CELL, cz: (iz + 0.5) * CELL, mesh });
+    const bs = mesh.geometry.boundingSphere;
+    meshes.push({ cx: bs.center.x, cz: bs.center.z, r: bs.radius, mesh });
     for (const g of list) g.dispose();
   }
   let scale = 1;
-  const cull = 115;
+  const cull = 75;
   return {
     group,
     count: made + strands + spirals,
     update(cam) {
-      const c = (cull * scale + CELL * 0.71) ** 2;
+      const base = cull * scale;
       for (let i = 0; i < meshes.length; i++) {
         const m = meshes[i], dx = m.cx - cam.x, dz = m.cz - cam.z;
-        m.mesh.visible = dx * dx + dz * dz < c;
+        m.mesh.visible = dx * dx + dz * dz < (base + m.r) ** 2;
       }
     },
     setDistanceScale(v) { scale = v; },

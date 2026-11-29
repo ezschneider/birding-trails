@@ -50,30 +50,30 @@ void main() {
 
   // r: 0 at the centreline, ~0.85 at the waterline (ribbon is wider than the carved channel), 1 at the ribbon edge
   float r = abs( vUv.x * 2.0 - 1.0 );
-  float shallow = smoothstep( 0.3, 0.82, r );
+  float shallow = smoothstep( 0.2, 0.8, r );
   vec3 body = mix( uColor, uShallow, shallow * 0.8 );
   float fres = pow( 1.0 - clamp( dot( n, v ), 0.0, 1.0 ), 3.0 );
   // canopy-tinted sky, muted: the stream sits under trees so the reflection stays dark and green
   vec3 sky = 0.38 * mix( uSkyHorizon, uSkyTop, clamp( reflect( -v, n ).y * 1.5, 0.0, 1.0 ) ) * vec3( 0.8, 0.95, 0.85 );
-  vec3 col = mix( body, sky, clamp( 0.04 + fres * 0.3, 0.0, 0.25 ) );
+  vec3 col = mix( body, sky, clamp( 0.03 + fres * 0.3, 0.0, 0.2 ) );
   // the bed shows through in the shallows
-  col = mix( col, uBed * ( 0.85 + 0.3 * h0 ), shallow * 0.75 );
+  col = mix( col, uBed * ( 0.8 + 0.35 * h0 ), shallow * 0.55 + 0.2 );
 
   // sun glints on the moving ripples
   vec3 hv = normalize( v + uSunDir );
   float spec = pow( max( dot( n, hv ), 0.0 ), 140.0 );
-  col += uSunColor * min( spec, 1.0 ) * 0.3;
+  col += uSunColor * min( spec, 1.0 ) * 0.18;
 
   // flow ripples: crests streaming downstream
-  col = mix( col, uFoam, smoothstep( 0.9, 1.35, h0 ) * 0.14 );
+  col = mix( col, uFoam, smoothstep( 0.9, 1.35, h0 ) * 0.1 );
   // shoreline foam
   float shoreLine = smoothstep( 0.55, 0.8, r ) * ( 1.0 - smoothstep( 0.8, 0.95, r ) );
   float foamN = smoothstep( 0.4, 0.8, atmoNoise( vec2( vUv.x * 16.0, vUv.y * 1.1 - uTime * uFlow * 0.5 ) ) );
-  col = mix( col, uFoam, clamp( shoreLine * ( 0.15 + 0.5 * foamN ), 0.0, 0.6 ) );
-  col = min( col, vec3( 0.7 ) ); // never let water clip to white
+  col = mix( col, uFoam, clamp( shoreLine * ( 0.05 + 0.3 * foamN ), 0.0, 0.3 ) );
+  col = min( col, vec3( 0.5 ) ); // never let water clip to white
 
   // opaque in the deep middle, translucent in the shallows, fully faded before the ribbon edge
-  float alpha = uOpacity * mix( 1.0, 0.45, shallow ) * ( 1.0 - smoothstep( 0.72, 0.93, r ) * 0.9 );
+  float alpha = uOpacity * mix( 1.0, 0.35, shallow ) * ( 1.0 - smoothstep( 0.55, 0.93, r ) * 0.9 );
   alpha *= 1.0 - smoothstep( 0.9, 1.0, r );
   gl_FragColor = vec4( col, clamp( alpha + fres * 0.1 * ( 1.0 - shallow ), 0.0, 1.0 ) );
   #include <tonemapping_fragment>
@@ -97,11 +97,11 @@ export function createFlowingWaterMaterial(o = {}) {
     fog: true,
     uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
       uTime: { value: 0 },
-      uColor: { value: new THREE.Color(o.color ?? 0x1a3a30) },
-      uShallow: { value: new THREE.Color(o.shallow ?? 0x4a6a55) },
-      uFoam: { value: new THREE.Color(o.foam ?? 0xb9cdbf) },
-      uBed: { value: new THREE.Color(o.bed ?? 0x3a3326) },
-      uOpacity: { value: o.opacity ?? 0.88 },
+      uColor: { value: new THREE.Color(o.color ?? 0x232d1c) },
+      uShallow: { value: new THREE.Color(o.shallow ?? 0x4a3f26) },
+      uFoam: { value: new THREE.Color(o.foam ?? 0x98a28c) },
+      uBed: { value: new THREE.Color(o.bed ?? 0x2e251a) },
+      uOpacity: { value: o.opacity ?? 0.8 },
       uFlow: { value: o.flow ?? 0.9 },
     }]),
   });

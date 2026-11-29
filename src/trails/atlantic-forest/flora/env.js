@@ -3,7 +3,8 @@ import { resolveSpots } from '../../../engine/atmosphere/spots.js';
 import { CLEARINGS } from '../atmosphere.js';
 import viewpoints from '../viewpoints.js';
 import { createLeafAtlas } from '../../../engine/flora-kit/index.js';
-import { smooth } from './common.js';
+import { createZones } from '../../../engine/terrain/zones.js';
+import { smooth, setActiveZones } from './common.js';
 
 /** Density multiplier per quality level. */
 const DENSITY = { high: 1, medium: 0.72, low: 0.5 };
@@ -39,6 +40,23 @@ export function createEnv(ctx, terrain) {
     }
     return Math.sqrt(m);
   };
+
+  // Detail zones: near 0-15 m (full detail), mid 15-40 m (reduced density, far geometry), far (backdrop only).
+  const zones = createZones(trail);
+  setActiveZones(zones);
+  // Placement bounds: the trail's bounding box plus the mid zone (everything else is backdrop).
+  let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+  for (let i = 0; i < nPts; i++) {
+    minX = Math.min(minX, pts[i * 2]); maxX = Math.max(maxX, pts[i * 2]);
+    minZ = Math.min(minZ, pts[i * 2 + 1]); maxZ = Math.max(maxZ, pts[i * 2 + 1]);
+  }
+  const tb = terrain.bounds, pad = zones.midMax + 3;
+  const bounds = {
+    minX: Math.max(tb.minX, minX - pad), maxX: Math.min(tb.maxX, maxX + pad),
+    minZ: Math.max(tb.minZ, minZ - pad), maxZ: Math.min(tb.maxZ, maxZ + pad),
+  };
+  /** Counts written for the whole terrain are scaled by this to keep the same candidate density. */
+  const areaK = ((bounds.maxX - bounds.minX) * (bounds.maxZ - bounds.minZ)) / ((tb.maxX - tb.minX) * (tb.maxZ - tb.minZ));
 
   const clearings = resolveSpots(CLEARINGS, terrain);
   /** 0 at the centre of a clearing, 1 outside (smooth). */
@@ -81,7 +99,7 @@ export function createEnv(ctx, terrain) {
     quality, atlas,
     k: DENSITY[quality] ?? 1,
     distScale: QUALITY_DISTANCE_SCALE[quality] ?? 1,
-    terrain, groundAt, bounds: terrain.bounds, clearings,
+    terrain, groundAt, bounds, areaK, zones, clearings,
     trailD, streamD, closedness, bridgeD, viewD,
     /** 1 on the stream banks (2-7 m from the water), fading to 0 by 14 m. */
     riparian: (x, z) => {

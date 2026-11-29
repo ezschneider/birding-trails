@@ -53,10 +53,10 @@ export function buildCecropias(env) {
       }
       return merge([tree, b.build()]);
     },
-    params: (i) => ({ ...SIZES[i ? 2 : 1], perTip: 4 }),
+    params: () => ({ ...SIZES[2], perTip: 4 }),
     farParams: (p) => (i) => ({ ...p(i), perTip: 2 }),
     impostorParams: (p) => (i) => ({ ...p(i), perTip: 1, arms: 4 }),
-    variants: 2, seed: 51, lodDistance: 35, cullDistance: 100,
+    variants: 1, seed: 51, lodDistance: 35, cullDistance: 100,
   });
 
   // Pioneer: clusters in light gaps, on stream banks and along trail margins.
@@ -80,6 +80,6 @@ export function buildCecropias(env) {
   const material = makeFoliage(env, {
     translucency: 0.45, underside: { color: 0xd9e2d6, amount: 0.9 }, wind: { strength: 0.4, frequency: 0.8, flutter: 0.3 },
   });
-  const layer = makeLayer(species, transforms, material, { cellSize: 200 });
+  const layer = makeLayer(species, transforms, material, { single: true });
   return { layers: [layer], count: transforms.length };
 }

@@ -4,7 +4,7 @@ import { makeNoise2D } from '../../../engine/util/noise.js';
 import { mulberry32 } from '../../../engine/util/rng.js';
 import { makeFoliage, makeLayer, place, settle, merge, makeTransform, smooth } from './common.js';
 
-const HEIGHTS = [7, 11];
+const HEIGHTS = [9];
 
 /**
  * Juçara palm (Euterpe edulis): slim straight stem with dark leaf-scar rings, a bright green
@@ -45,7 +45,7 @@ export function buildJucaraPalms(env) {
     }),
     farParams: (p) => (i) => ({ ...p(i), leaves: 6, leaflets: 8 }),
     impostorParams: (p) => (i) => ({ ...p(i), leaves: 4, leaflets: 4 }),
-    variants: 2, seed: 41, lodDistance: 26, impostorDistance: 60, cullDistance: 90,
+    variants: 1, seed: 41, lodDistance: 30, impostorDistance: 60, cullDistance: 90,
   });
 
   const patch = makeNoise2D(411);

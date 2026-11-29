@@ -127,12 +127,12 @@ export function buildUnderstory(env) {
   }));
   const patches = createSpecies({
     generator: (rng, p) => make(p.mix, 1.5)(rng),
-    params: (i) => ({ mix: MIXES[i] }),
-    variants: MIXES.length, seed: 61, cullDistance: 30,
+    params: (i) => ({ mix: MIXES[i ? 2 : 0] }),
+    variants: 2, seed: 61, cullDistance: 30,
   });
   const clump = makeNoise2D(611);
   const pTransforms = place(env, {
-    count: 2900, rng: 9201, minSpacing: 1.9, scaleRange: [0.9, 1.3], alignToNormal: 0.3, slopeMax: 1.0,
+    count: 2900, rng: 9201, minSpacing: 1.9, scaleRange: [0.9, 1.3], alignToNormal: 0.3, slopeMax: 1.0, zoneDensity: { near: 1, mid: 0.12 },
     densityAt: (x, z) => {
       const n = clump(x * 0.09, z * 0.09 + 5) * 0.5 + 0.5;
       const gap = 1 - env.closedness(x, z);
@@ -144,11 +144,11 @@ export function buildUnderstory(env) {
 
   const fringe = createSpecies({
     generator: (rng, p) => make(p.mix, p.r)(rng),
-    params: (i) => FRINGE[i],
-    variants: FRINGE.length, seed: 63, cullDistance: 30,
+    params: () => FRINGE[0],
+    variants: 1, seed: 63, cullDistance: 30,
   });
   const fT = place(env, {
-    count: 3600, rng: 9401, minSpacing: 0.8, scaleRange: [0.8, 1.3], alignToNormal: 0.4,
+    count: 3600, rng: 9401, minSpacing: 0.8, scaleRange: [0.8, 1.3], alignToNormal: 0.4, zoneDensity: { near: 1, mid: 0 },
     densityAt: (x, z) => 0.95 * (1 - smooth(3.5, 6, env.trailD(x, z))),
     avoid: (x, z) => env.blocked(x, z, 1.35, 2.0) || env.viewD(x, z) < 1.2 || env.trailD(x, z) > 6.5,
   });
@@ -156,13 +156,13 @@ export function buildUnderstory(env) {
 
   const hel = createSpecies({
     generator: createHeliconia,
-    params: (i) => (i === 0
+    params: () => (true
       ? { shoots: 4, size: 1, hanging: false, bract: 0xc8281c, bractTip: 0xf09a20 }
       : { shoots: 3, size: 1.15, hanging: true, bract: 0xb81c1c, bractTip: 0xe8c42a }),
-    variants: 2, seed: 62, cullDistance: 55,
+    variants: 1, seed: 62, cullDistance: 55,
   });
   const hTransforms = place(env, {
-    count: 900, rng: 9301, minSpacing: 2.2, scaleRange: [0.85, 1.3], slopeMax: 0.9,
+    count: 900, rng: 9301, minSpacing: 2.2, scaleRange: [0.85, 1.3], slopeMax: 0.9, zoneDensity: { near: 1, mid: 0.25 },
     densityAt: (x, z) => {
       const n = clump(x * 0.06 + 40, z * 0.06) * 0.5 + 0.5;
       return Math.min(1, (0.2 + 0.9 * env.riparian(x, z) * smooth(0.2, 0.5, n) + 0.7 * (1 - env.closedness(x, z)) * smooth(0.3, 0.55, n)
@@ -178,9 +178,9 @@ export function buildUnderstory(env) {
 
   const material = makeFoliage(env, { translucency: 0.7, wind: { strength: 0.22, frequency: 1.0, flutter: 0.35 } });
   const layers = [
-    makeLayer(patches, pTransforms, material, { cellSize: 64 }),
-    makeLayer(fringe, fT, material, { cellSize: 48 }),
-    makeLayer(hel, hTransforms, material, { cellSize: 200 }),
+    makeLayer(patches, pTransforms, material, { cellSize: 150 }),
+    makeLayer(fringe, fT, material, { cellSize: 100 }),
+    makeLayer(hel, hTransforms, material, { single: true }),
   ];
   return { layers, count: pTransforms.length + fT.length + hTransforms.length };
 }

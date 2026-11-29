@@ -90,7 +90,8 @@ export function createStream(o) {
   const bankH = o.bankHeight ?? 0.95;
   const meshHalf = half * 1.18; // ribbon edge hides under the banks; the shader fades alpha out before the shoreline
   const blend = 3;
-  const reach = half + bank + blend;
+  const WMAX = 1.12;
+  const reach = half * WMAX + 3.6 + blend; // widest cut-bank slope + blend into the terrain
   const spacing = o.spacing ?? 2;
   const curve = new THREE.CatmullRomCurve3(o.points.map(([x, z]) => new THREE.Vector3(x, 0, z)), false, 'centripetal');
   curve.arcLengthDivisions = 1000;
@@ -106,6 +107,17 @@ export function createStream(o) {
   const polyline = makePolyline(pts);
   const index = createPolylineIndex(polyline, 40);
 
+  // Per-point width variation (0.88..1.12) and signed bend angle over ~12 m (positive: bending toward the +cross side).
+  const wv = new Float32Array(pts.length), bend = new Float32Array(pts.length);
+  const hd = (i) => Math.atan2(pts[Math.min(pts.length - 1, i + 1)].z - pts[Math.max(0, i - 1)].z, pts[Math.min(pts.length - 1, i + 1)].x - pts[Math.max(0, i - 1)].x);
+  for (let i = 0; i < pts.length; i++) {
+    wv[i] = 1 + 0.07 * Math.sin(i * 0.37) + 0.05 * Math.sin(i * 0.91 + 1);
+    let da = hd(Math.min(pts.length - 1, i + 3)) - hd(Math.max(0, i - 3));
+    da = Math.atan2(Math.sin(da), Math.cos(da));
+    bend[i] = -da; // > 0: the positive-cross side (left of travel in x/z) is the outer bank
+  }
+  smoothInPlace(bend, pts.length, 3);
+
   // Ribbon geometry.
   const n = pts.length;
   const pos = new Float32Array(n * 2 * 3), uv = new Float32Array(n * 2 * 2);
@@ -118,8 +130,9 @@ export function createStream(o) {
     tx /= l; tz /= l;
     if (i > 0) run += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z);
     const k = i * 2;
-    pos.set([pts[i].x + tz * meshHalf, pts[i].y, pts[i].z - tx * meshHalf], k * 3);
-    pos.set([pts[i].x - tz * meshHalf, pts[i].y, pts[i].z + tx * meshHalf], (k + 1) * 3);
+    const mh = meshHalf * wv[i];
+    pos.set([pts[i].x + tz * mh, pts[i].y, pts[i].z - tx * mh], k * 3);
+    pos.set([pts[i].x - tz * mh, pts[i].y, pts[i].z + tx * mh], (k + 1) * 3);
     uv.set([0, run / width, 1, run / width], k * 2);
     if (i < n - 1) idx.set([k, k + 1, k + 2, k + 1, k + 3, k + 2], i * 6);
   }
@@ -133,26 +146,90 @@ export function createStream(o) {
   mesh.renderOrder = 1;
   mesh.frustumCulled = false;
 
+  const rocks = o.rocks === false ? null : buildStreamRocks(pts, half, o.rocks ?? {});
+
   return {
-    kind: 'stream', mesh, width, polyline,
+    kind: 'stream', mesh, width, polyline, extras: rocks ? [rocks] : [],
     streamDistance(x, z) { return index.query(x, z); },
     levelAt(x, z) { index.query(x, z); return index.y; },
     carve(x, z, h) {
       const d = index.query(x, z);
       if (d > reach) return h;
-      const level = index.y;
-      if (d <= half) { const s = d / half; return level - depth + (depth + 0.22) * s * s * s; } // waterline near 0.9 x half
-      const top = Math.max(h, level + bankH);
-      if (d <= half + bank) { const e = level + 0.22; return e + (top - e) * smoothstep(half, half + bank, d); }
-      return top + (h - top) * smoothstep(half + bank, reach, d);
+      const level = index.y, sg = index.seg;
+      const hl = half * wv[sg];
+      const edge = level + 0.3;
+      if (d <= hl) { const s = d / hl; return level - depth + (depth + 0.3) * s * s * s; } // waterline near 0.86 x hl
+      // outer bends: steeper, taller cut bank; inner bends: low, gentle point bar
+      const dx = pts[sg + 1].x - pts[sg].x, dz = pts[sg + 1].z - pts[sg].z;
+      const l = Math.hypot(dx, dz) || 1;
+      const side = (dx * (z - pts[sg].z) - dz * (x - pts[sg].x)) / l >= 0 ? 1 : -1;
+      const o = Math.min(1, Math.max(-1, side * bend[sg] / 0.5)); // -1 inner .. +1 outer
+      const k = 0.5 + 0.5 * o;
+      const slope = 3.4 - 1.6 * k;           // 3.4 m gentle .. 1.8 m cut
+      const top = Math.max(h, level + 0.45 + 0.6 * k);
+      const t = (d - hl) / slope;
+      if (t < 1) return edge + (top - edge) * (0.5 - 0.5 * Math.cos(Math.PI * t));
+      const t2 = Math.min(1, (d - hl - slope) / blend);
+      return top + (h - top) * (0.5 - 0.5 * Math.cos(Math.PI * t2));
     },
     bankFactor(x, z) {
       const d = index.query(x, z);
-      if (d > half + bank + 1.5) return 0;
-      return d <= half + 0.3 ? 1 : 1 - smoothstep(half + 0.3, half + bank + 1.5, d);
+      const hl = half * wv[index.seg < 0 ? 0 : index.seg];
+      if (d > hl + 3.4) return 0;
+      return d <= hl + 0.3 ? 1 : 1 - smoothstep(hl + 0.3, hl + 3.4, d);
     },
     update(time) { material.uniforms.uTime.value = time; },
   };
+}
+
+const _moss = new THREE.Color(0x3d5a30);
+
+/**
+ * Small rocks breaking the stream surface: one InstancedMesh, built once (build time only).
+ * @param {THREE.Vector3[]} pts centreline points (y = water surface)
+ * @param {number} half stream half width
+ * @param {{count?: number, seed?: number, color?: number}} o
+ * @returns {THREE.InstancedMesh}
+ */
+function buildStreamRocks(pts, half, o) {
+  const count = o.count ?? Math.max(6, Math.round(pts.length * 0.35));
+  const geo = new THREE.IcosahedronGeometry(1, 1);
+  // Squash and roughen once so every instance shares one lumpy, flat-bottomed shape.
+  const p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    const bump = 1 + 0.22 * Math.sin(x * 5.1 + z * 3.7) * Math.cos(y * 4.3 + x * 2.9);
+    p.setXYZ(i, x * bump, Math.max(y, -0.3) * 0.62 * bump, z * bump);
+  }
+  geo.computeVertexNormals();
+  const base = o.color ?? 0x3e3b32;
+  const mesh = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ color: 0xffffff }), count);
+  mesh.name = 'stream-rocks';
+  let s = (o.seed ?? 7) >>> 0;
+  const rnd = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
+  const pos = new THREE.Vector3(), sc = new THREE.Vector3(), col = new THREE.Color();
+  const n = pts.length;
+  for (let k = 0; k < count; k++) {
+    const i = 1 + Math.floor(rnd() * (n - 2));
+    const a = pts[i - 1], b = pts[i + 1], c = pts[i];
+    let tx = b.x - a.x, tz = b.z - a.z;
+    const l = Math.hypot(tx, tz) || 1; tx /= l; tz /= l;
+    const side = (rnd() * 2 - 1) * half * 0.7;
+    const r = 0.12 + rnd() * rnd() * 0.45;
+    pos.set(c.x + tz * side, c.y - 0.04 + r * 0.12, c.z - tx * side);
+    e.set(rnd() * 0.5, rnd() * 6.28, rnd() * 0.5);
+    q.setFromEuler(e);
+    sc.set(r * (1 + rnd() * 0.6), r, r * (1 + rnd() * 0.6));
+    m.compose(pos, q, sc);
+    mesh.setMatrixAt(k, m);
+    col.set(base).multiplyScalar(0.7 + rnd() * 0.5).lerp(_moss, rnd() * 0.3);
+    mesh.setColorAt(k, col);
+  }
+  mesh.instanceMatrix.needsUpdate = true;
+  mesh.instanceColor.needsUpdate = true;
+  mesh.frustumCulled = false;
+  return mesh;
 }
 
 /**
@@ -225,7 +302,7 @@ export function createLagoon(o) {
 export function createWater(bodies) {
   return {
     bodies,
-    meshes: bodies.map((b) => b.mesh),
+    meshes: bodies.flatMap((b) => [b.mesh, ...(b.extras ?? [])]),
     streamDistance(x, z) {
       let m = Infinity;
       for (let i = 0; i < bodies.length; i++) m = Math.min(m, bodies[i].streamDistance(x, z));

@@ -49,20 +49,22 @@ export function buildBromeliads(env, trees) {
   const epi = [];
   const q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), u = new THREE.Vector3();
   for (const t of trees) {
-    if (t.variant > 1 || env.trailD(t.x, t.z) > 70 || rng() > 0.9 * Math.min(1, env.k + 0.2)) continue;
-    const clumps = 1 + Math.floor(rng() * 3);
+    // Hosts: any trunk within ~30 m of the trail (epiphytes are only seen up close); thin understory trunks rarely.
+    if (env.trailD(t.x, t.z) > 30 || t.radius < 0.1 || rng() > (t.variant === 0 ? 0.35 : 0.95) * Math.min(1, env.k + 0.2)) continue;
+    const clumps = t.variant === 0 ? 1 : 2 + Math.floor(rng() * 4);
     for (let c = 0; c < clumps; c++) {
-      const h0 = (1.3 + Math.pow(rng(), 1.5) * 12) * t.scale, a0 = rng() * Math.PI * 2;
-      const n = 2 + Math.floor(rng() * 3);
+      // Heights spread from the base up into the crown (bromeliad clumps at several levels).
+      const h0 = Math.min(t.height * 0.85, 1.0 + Math.pow(rng(), 1.2) * t.height * 0.8), a0 = rng() * Math.PI * 2;
+      const n = 3 + Math.floor(rng() * 4);
       for (let i = 0; i < n; i++) {
-        const h = Math.max(0.8, h0 + (rng() - 0.5) * 1.6), a = a0 + (rng() - 0.5) * 0.9;
+        const h = Math.max(0.6, h0 + (rng() - 0.5) * 1.8), a = a0 + (rng() - 0.5) * 1.1;
         const r = t.radius * (1 - 0.45 * h / t.height) + 0.08;
         const nx = Math.cos(a), nz = Math.sin(a);
         u.set(nx * 0.82, 0.58, nz * 0.82).normalize();
         q1.setFromUnitVectors(UP, u);
         q2.setFromAxisAngle(u, rng() * Math.PI * 2);
         q2.multiply(q1);
-        const s = 0.9 + rng() * 1.0;
+        const s = 1.0 + rng() * 1.2;
         epi.push({
           x: t.x + nx * r, y: t.y + h, z: t.z + nz * r,
           qx: q2.x, qy: q2.y, qz: q2.z, qw: q2.w, sx: s, sy: s, sz: s, rand: rng(),
@@ -82,6 +84,6 @@ export function buildBromeliads(env, trees) {
   }
 
   const material = makeFoliage(env, { translucency: 0.5, wind: { strength: 0.12, frequency: 1.1, flutter: 0.2 } });
-  const layer = makeLayer(species, ground.concat(epi), material, { cellSize: 200 });
+  const layer = makeLayer(species, ground.concat(epi), material, { single: true });
   return { layers: [layer], count: ground.length + epi.length };
 }

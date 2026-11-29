@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { createRenderer } from './renderer.js';
+import { createRenderer, CAMERA_FAR } from './renderer.js';
+import { createBench } from './util/bench.js';
 import { buildTerrainMesh, terrainFocus } from './terrain/heightfield.js';
 import { createAtmosphere } from './atmosphere/index.js';
 import { applyGroundSurface } from './shaders/terrain-surface.js';
@@ -17,14 +18,16 @@ import { createTouchControls, isTouchPrimary } from './controls/touch.js';
  * to the scene, `water.update(elapsed)` runs each frame and `heightAt` drives collision.
  * @param {object} trail trail definition
  * @param {HTMLElement} container
- * @param {{view?: number|null, station?: number|null, birds?: object[], tourSpeed?: number}} [opts] tourSpeed: debug time acceleration of the guided tour; view: 1-based viewpoint index to freeze
+ * @param {{view?: number|null, station?: number|null, birds?: object[], tourSpeed?: number, quality?: 'high'|'medium'|'low',
+ *   bench?: number, dynamicResolution?: boolean}} [opts] quality: resolved level (see resolveQuality); bench: seconds of automatic walk to
+ *   record (`?bench=1`, result on window.__bench); dynamicResolution: false pins the pixel ratio; tourSpeed: debug time acceleration of the guided tour; view: 1-based viewpoint index to freeze
  *   the camera at; station: 1-based station to stand in front of (frozen); birds: the trail's birds.json entries
  * @returns {{controls: ReturnType<typeof createDesktopControls>, frozen: boolean, dispose: () => void}}
  */
 export function createWorld(trail, container, opts = {}) {
-  const gfx = createRenderer(container);
+  const gfx = createRenderer(container, { quality: opts.quality, dynamicResolution: opts.dynamicResolution });
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(70, 1, 0.1, 600);
+  const camera = new THREE.PerspectiveCamera(70, 1, 0.1, CAMERA_FAR[gfx.quality] ?? 600);
   scene.add(camera);
 
   const terrain = trail.buildTerrain({});
@@ -78,12 +81,21 @@ export function createWorld(trail, container, opts = {}) {
   const touch = isTouchPrimary();
   const touchControls = touch ? createTouchControls(container, controls) : null;
   const groundAt = terrain.groundAt ?? terrain.heightAt;
-  const tour = createTour({ trail: terrain.trail, stations, groundAt, controls, camera, speed: opts.tourSpeed || 1 });
-  controls.on('input', () => tour.pause());
+  // Bench mode: a station-less tour walks the whole trail in `opts.bench` seconds (no stops).
+  const benchOn = !!opts.bench && !!terrain.trail;
+  const benchSpeed = benchOn ? Math.max(1, terrain.trail.length / (opts.bench * 2.1 * 0.9)) : 1;
+  const tour = createTour({ trail: terrain.trail, stations: benchOn ? [] : stations, groundAt, controls, camera, speed: benchOn ? benchSpeed : (opts.tourSpeed || 1) });
+  if (!benchOn) controls.on('input', () => tour.pause());
+  const bench = benchOn ? createBench({
+    renderer: gfx.renderer, duration: opts.bench, root: container,
+    getInfo: () => ({ quality: gfx.quality, pixelRatio: gfx.pixelRatio }),
+  }) : null;
+  if (benchOn) { window.__bench = null; tour.start(); }
 
   let frames = 0;
   let readyTimer = 0;
   const onFrame = (dt, elapsed) => {
+    bench?.update(gfx.frameMs, dt);
     if (terrain.water) terrain.water.update(elapsed);
     flora.update?.(camera.position);
     if (!view && stationN < 0) { if (tour.active) tour.update(dt); else controls.update(dt); }
@@ -109,10 +121,16 @@ export function createWorld(trail, container, opts = {}) {
     touchControls,
     quality: gfx.quality,
     /** Persists the quality level; terrain and vegetation are rebuilt by reloading the page. */
-    setQuality(q) { gfx.setQuality(q); window.location.reload(); },
+    setQuality(q) {
+      gfx.setQuality(q);
+      // A forced `?quality=` in the hash would override the new choice after the reload.
+      window.location.hash = window.location.hash.replace(/([?&])quality=[^&]*&?/, '$1').replace(/[?&]$/, '');
+      window.location.reload();
+    },
     /** Moves the visitor in front of station i (0-based). */
     teleportTo(i) { const p = gallery.poseFor(i); controls.setPose(p.position, p.target); },
-    frozen: !!view || stationN >= 0,
+    frozen: !!view || stationN >= 0 || benchOn,
+    bench,
     dispose() {
       clearTimeout(readyTimer);
       window.__sceneReady = false;

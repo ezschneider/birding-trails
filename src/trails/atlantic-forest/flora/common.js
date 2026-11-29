@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { toInstancedMeshes, scatter } from '../../../engine/scatter.js';
+import { toInstancedMeshes, scatter, ZONE_LOD } from '../../../engine/scatter.js';
 import { applyWind } from '../../../engine/shaders/wind.js';
 import { createFloraMaterial, createFoliageMaterial, forEachFoliageMaterial } from '../../../engine/flora-kit/index.js';
 import { makeNoise2D } from '../../../engine/util/noise.js';
@@ -95,6 +95,9 @@ export function makeMaterial(o = {}) {
  * @property {number} [cellSize=64]
  * @property {number} [lodDistance]
  * @property {number} [cullDistance]
+ * @property {boolean} [keepFar=false] keep far-zone transforms (distant impostor forest)
+ * @property {boolean} [single=false] one huge cell: 1 draw per variant, no distance culling (small species only)
+ * @property {boolean} [zoneLod=false] mid-zone instances use far/impostor geometry only (splits cells: use for heavy species)
  * @property {boolean} [cast=false] trunks/crowns cast shadows
  * @property {boolean} [receive=false]
  * @property {THREE.Material|null} [depth] custom depth material (wind-swaying shadows)
@@ -109,10 +112,35 @@ export function makeMaterial(o = {}) {
  */
 export function makeLayer(species, transforms, material, o = {}) {
   if (Array.isArray(species)) species.forEach(aliasWind); else prepSpecies(species);
-  const layer = toInstancedMeshes(species, transforms, material, {
-    cellSize: o.cellSize, lodDistance: o.lodDistance, cullDistance: o.cullDistance,
-    castShadow: !!o.cast, receiveShadow: !!o.receive,
+  // Tag every transform with its detail zone; far-zone ones are dropped (the backdrop covers them).
+  let list = transforms;
+  if (activeZones) {
+    list = [];
+    for (const t of transforms) {
+      if (t.zone === undefined) t.zone = activeZones.zoneIndexAt(t.x, t.z);
+      if (t.zone < 2 || o.keepFar) list.push(t);
+    }
+  }
+  let cellSize = o.cellSize, shift = null;
+  if (o.single && list.length) {
+    // One cell for the whole layer (few draw calls, no distance culling): shift the instances so their bounding box
+    // centre sits in the middle of a huge cell, and move the group back. The camera is shifted the same way in update().
+    cellSize = 4096;
+    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+    for (const t of list) { x0 = Math.min(x0, t.x); x1 = Math.max(x1, t.x); z0 = Math.min(z0, t.z); z1 = Math.max(z1, t.z); }
+    shift = { x: 2048 - (x0 + x1) / 2, z: 2048 - (z0 + z1) / 2 };
+    list = list.map((t) => ({ ...t, x: t.x + shift.x, z: t.z + shift.z }));
+  }
+  const layer = toInstancedMeshes(species, list, material, {
+    cellSize, lodDistance: o.single ? 1e6 : o.lodDistance, cullDistance: o.single ? 1e6 : o.cullDistance,
+    castShadow: !!o.cast, receiveShadow: !!o.receive, zoneLod: o.zoneLod ? ZONE_LOD : undefined, // zoneLod splits cells (more draw calls): only for heavy species
   });
+  if (shift) {
+    layer.group.position.set(-shift.x, 0, -shift.z);
+    layer.group.updateMatrixWorld(true);
+    const inner = layer.update, cam = new THREE.Vector3();
+    layer.update = (c) => inner(cam.set(c.x + shift.x, c.y, c.z + shift.z));
+  }
   if (o.depth) {
     for (const ch of layer.group.children) /** @type {THREE.Mesh} */ (ch).customDepthMaterial = o.depth;
   }
@@ -174,8 +202,53 @@ export function makeTransform(groundAt, x, z, o = {}) {
  */
 export function place(env, o) {
   return scatter({
-    bounds: env.bounds, heightAt: env.groundAt, ...o, count: Math.max(1, Math.round(o.count * env.k)),
+    bounds: env.bounds, heightAt: env.groundAt, zones: env.zones, ...o,
+    zoneDensity: { near: 1, mid: 0.3, far: 0, ...(o.zoneDensity || {}) },
+    count: Math.max(1, Math.round(o.count * env.k * env.areaK)),
   });
+}
+
+/** @type {{zoneIndexAt:(x:number,z:number)=>number}|null} */
+let activeZones = null;
+/** Registers the detail zones used by {@link makeLayer} (called by createEnv). */
+export function setActiveZones(z) { activeZones = z; }
+
+/**
+ * Distance-culled layer of static merged meshes, one per cell (draw call per visible cell). For geometry baked
+ * against the terrain, such as litter cards that follow the ground height.
+ * @param {Map<string, THREE.BufferGeometry[]>} cells key `"ix,iz"` -> geometries to merge
+ * @param {number} cellSize
+ * @param {THREE.Material} material
+ * @param {number} cull metres from the camera to the cell centre (plus half a cell diagonal)
+ */
+export function makeBakedLayer(cells, cellSize, material, cull) {
+  const group = new THREE.Group();
+  const meshes = [];
+  for (const [id, list] of cells) {
+    const [ix, iz] = id.split(',').map(Number);
+    const mesh = new THREE.Mesh(merge(list), material);
+    mesh.matrixAutoUpdate = false;
+    mesh.receiveShadow = true;
+    group.add(mesh);
+    meshes.push({ cx: (ix + 0.5) * cellSize, cz: (iz + 0.5) * cellSize, mesh });
+    for (const g of list) g.dispose();
+  }
+  let scale = 1;
+  return {
+    group,
+    cellCount: meshes.length,
+    instanceCount: meshes.length,
+    visibleInstances: 0,
+    update(cam) {
+      const c = (cull * scale + cellSize * 0.71) ** 2;
+      for (let i = 0; i < meshes.length; i++) {
+        const m = meshes[i], dx = m.cx - cam.x, dz = m.cz - cam.z;
+        m.mesh.visible = dx * dx + dz * dz < c;
+      }
+    },
+    setDistanceScale(v) { scale = v; },
+    dispose() { for (const m of meshes) m.mesh.geometry.dispose(); group.clear(); },
+  };
 }
 
 /** Variant index chosen by toInstancedMeshes for a transform. */
