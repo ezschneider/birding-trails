@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { toInstancedMeshes, scatter } from '../../../engine/scatter.js';
 import { applyWind } from '../../../engine/shaders/wind.js';
-import { createFloraMaterial } from '../../../engine/flora-kit/index.js';
+import { createFloraMaterial, createFoliageMaterial, forEachFoliageMaterial } from '../../../engine/flora-kit/index.js';
 import { makeNoise2D } from '../../../engine/util/noise.js';
 import * as mossModule from '../../../engine/shaders/moss.js';
 
@@ -180,3 +180,30 @@ export function place(env, o) {
 
 /** Variant index chosen by toInstancedMeshes for a transform. */
 export const variantOf = (t, K) => Math.min(K - 1, Math.floor(t.rand * K));
+
+/**
+ * Atlas foliage material (cutout, double-sided) with optional moss and wind (wind last, on the
+ * material and its depth material). Geometry must be built with `atlas` options.
+ * @param {ReturnType<import('./env.js').createEnv>} env
+ * @param {object} [o]
+ * @param {boolean} [o.soft=false] crown clusters / trees with spherical normals
+ * @param {number} [o.translucency=0.4]
+ * @param {{color:any, amount?:number}|null} [o.underside]
+ * @param {number} [o.alphaTest=0.45]
+ * @param {{color?:any, amount?:number, upFacing?:number}|null} [o.moss]
+ * @param {{strength?:number, frequency?:number, flutter?:number}|null} [o.wind]
+ */
+export function makeFoliage(env, o = {}) {
+  const material = createFoliageMaterial({
+    atlas: env.atlas, softNormals: !!o.soft, translucency: o.translucency ?? 0.4,
+    underside: o.underside ?? null, alphaTest: o.alphaTest ?? 0.45, alphaToCoverage: false,
+  });
+  // createFoliageMaterial replaces onBeforeCompile without chaining the shared-uniform installer (fog, wind time...).
+  forEachFoliageMaterial(material, (m) => {
+    const base = THREE.Material.prototype.onBeforeCompile, own = m.onBeforeCompile;
+    if (own !== base) m.onBeforeCompile = function onBeforeCompile(shader, r) { base.call(this, shader, r); own.call(this, shader, r); };
+  });
+  if (o.moss && applyMoss) applyMoss(material, o.moss);
+  if (o.wind) forEachFoliageMaterial(material, (m) => applyWind(m, { weight: 'attribute', flutter: 0.25, ...o.wind }));
+  return material;
+}

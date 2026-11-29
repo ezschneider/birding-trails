@@ -1,7 +1,7 @@
 # PROGRESS
 
 ## Current phase
-Phase 2 — Flora (next). flora-kit + scatter already built (not yet seen in a scene).
+Phase 2 — Flora (critic round 2 failed; leaf-atlas rework in progress)
 
 ## Phases
 - [x] 0 Foundation
@@ -26,10 +26,12 @@ Phase 2 — Flora (next). flora-kit + scatter already built (not yet seen in a s
 
 ## Open issues
 - ?bench=1 not implemented yet (Phase 5). Controls untested headless.
+- CI builds inside node:22-alpine (lockfile is musl; sharp needs matching platform).
 - Only one agent should run `shots`/stop `dev` at a time (parallel runs collided).
 
-## Unresolved critic findings (Phase 1 round 3)
-- [MAJOR] god rays read as thin hard streaks on ground; horizontal sky streak in view 5 -> atmosphere
-- [MAJOR] near stream water blown out white in view 2 (specular/fresnel) -> atmosphere (water shader)
-- [MINOR] smeared foreground ground (litter should help); view 3 fog too dense; sun halo large
-- [MINOR] home card label/cover placeholder -> gallery (Phase 3)
+## Unresolved critic findings (Phase 2 round 2 — FAIL)
+- [CRIT] canopy = flat opaque paper triangles -> engine adding procedural leaf atlas + alpha cutout + crown clusters, then flora redo
+- [CRIT] ~90% trunks thin same-width poles; few buttresses -> flora
+- [MAJOR] bare ground patches; signature species not readable; stream ribbon edges (atmosphere)
+- [MINOR] juçara rings too white; path shadows too dark
+- Perf: ~125 draw calls, ~2.5M tris on high (target <=120 / <=1.5M) -> LOD work in engine

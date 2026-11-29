@@ -16,7 +16,7 @@ async function open(url) {
   const page = await context.newPage();
   page.on('pageerror', (e) => console.error('pageerror:', e.message));
   for (let i = 0; i < 30; i++) {
-    try { await page.goto(url, { waitUntil: 'load', timeout: 30000 }); return page; } catch { await new Promise((r) => setTimeout(r, 2000)); }
+    try { await page.goto(url, { waitUntil: 'load', timeout: 90000 }); return page; } catch { await new Promise((r) => setTimeout(r, 2000)); }
   }
   throw new Error('cannot reach ' + url);
 }
@@ -34,7 +34,7 @@ for (const id of ids) {
   fs.mkdirSync(path.join('shots', id), { recursive: true });
   for (let n = 1; n <= 6; n++) {
     page = await open(`${BASE_URL}#/${id}?view=${n}`); // fresh page = full load
-    await page.waitForFunction(() => window.__sceneReady === true, null, { timeout: 60000 });
+    await page.waitForFunction(() => window.__sceneReady === true, null, { timeout: 120000 });
     const file = `shots/${id}/view-${n}.png`;
     await page.screenshot({ path: file });
     console.log(file);

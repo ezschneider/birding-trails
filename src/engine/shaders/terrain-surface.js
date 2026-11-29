@@ -182,6 +182,15 @@ uniform vec4 uSpots[ 8 ];
 uniform float uSpotCount;
 ${NOISE_GLSL}
 void main() {`)
+      .replace('#include <aomap_fragment>', `#include <aomap_fragment>
+  {
+    // sunflecks: where the real shadow map lets the sun through (canopy gaps) lift a warm patch, using the
+    // lit/shadowed ratio of the direct term so the flecks coincide with actual gaps.
+    float albedoL = max( dot( diffuseColor.rgb, vec3( 0.3, 0.5, 0.2 ) ), 0.02 );
+    float litRatio = dot( reflectedLight.directDiffuse, vec3( 0.3, 0.5, 0.2 ) ) / albedoL;
+    float fleck = smoothstep( 0.06, 0.2, litRatio ) * step( 0.001, uCanopy.x );
+    reflectedLight.directDiffuse *= 1.0 + fleck * vec3( 0.55, 0.42, 0.2 );
+  }`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n${GROUND_FRAG}`);
   };
   material.customProgramCacheKey = function customProgramCacheKey() { return `${prevKey.call(this)}|ground`; };

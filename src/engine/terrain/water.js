@@ -86,8 +86,9 @@ export function createStream(o) {
   const width = o.width ?? 3;
   const half = width / 2;
   const depth = o.depth ?? 0.5;
-  const bank = o.bank ?? 1.2;
-  const bankH = o.bankHeight ?? 0.6;
+  const bank = o.bank ?? 0.9;
+  const bankH = o.bankHeight ?? 0.95;
+  const meshHalf = half * 1.18; // ribbon edge hides under the banks; the shader fades alpha out before the shoreline
   const blend = 3;
   const reach = half + bank + blend;
   const spacing = o.spacing ?? 2;
@@ -117,8 +118,8 @@ export function createStream(o) {
     tx /= l; tz /= l;
     if (i > 0) run += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z);
     const k = i * 2;
-    pos.set([pts[i].x + tz * half, pts[i].y, pts[i].z - tx * half], k * 3);
-    pos.set([pts[i].x - tz * half, pts[i].y, pts[i].z + tx * half], (k + 1) * 3);
+    pos.set([pts[i].x + tz * meshHalf, pts[i].y, pts[i].z - tx * meshHalf], k * 3);
+    pos.set([pts[i].x - tz * meshHalf, pts[i].y, pts[i].z + tx * meshHalf], (k + 1) * 3);
     uv.set([0, run / width, 1, run / width], k * 2);
     if (i < n - 1) idx.set([k, k + 1, k + 2, k + 1, k + 3, k + 2], i * 6);
   }
@@ -140,9 +141,9 @@ export function createStream(o) {
       const d = index.query(x, z);
       if (d > reach) return h;
       const level = index.y;
-      if (d <= half) { const s = d / half; return level - depth + (depth + 0.3) * s * s; }
+      if (d <= half) { const s = d / half; return level - depth + (depth + 0.22) * s * s * s; } // waterline near 0.9 x half
       const top = Math.max(h, level + bankH);
-      if (d <= half + bank) { const e = level + 0.3; return e + (top - e) * smoothstep(half, half + bank, d); }
+      if (d <= half + bank) { const e = level + 0.22; return e + (top - e) * smoothstep(half, half + bank, d); }
       return top + (h - top) * smoothstep(half + bank, reach, d);
     },
     bankFactor(x, z) {

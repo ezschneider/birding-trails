@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { MeshBuilder, toRng, toColor, frame, range, addTube } from './builder.js';
 import { addLeaf } from './leaf.js';
+import { addCrownCluster } from './crown.js';
+import { tileRect } from './leaf-atlas.js';
 
 /**
  * @typedef {object} TreeLeafParams default leaf cluster placed at branch tips
@@ -11,6 +13,9 @@ import { addLeaf } from './leaf.js';
  * @property {import('./builder.js').ColorLike} [color=0x2f6b2a]
  * @property {import('./builder.js').ColorLike} [tipColor=0x5a9a3a]
  * @property {number} [spread=0.9] horizontal radius (m) over which cards scatter around the tip
+ * @property {import('./leaf-atlas.js').AtlasRef} [atlas] textured cutout leaves (also settable as TreeParams.atlas)
+ * @property {import('./crown.js').CrownParams} [cluster] replaces the leaf cards by one volumetric crown cluster per tip
+ *   (see createCrownCluster); with this set size/count/spread are ignored
  */
 
 /**
@@ -34,6 +39,8 @@ import { addLeaf } from './leaf.js';
  * @property {{color: import('./builder.js').ColorLike, amount?: number}} [backTint] colour for leaf back faces
  * @property {import('./builder.js').ColorLike} [barkColor=0x6a5a48]
  * @property {import('./builder.js').ColorLike} [barkTipColor=0x4f5f35] colour of twigs
+ * @property {import('./leaf-atlas.js').AtlasRef} [atlas] default atlas for leaves/clusters; bark tubes then sample the opaque 'solid'
+ *   tile, so one atlas material (createFoliageMaterial) can render the whole tree
  * @property {TreeLeafParams} [leaf] default leaf cluster
  * @property {(b: MeshBuilder, tip: {x:number,y:number,z:number}, dir: THREE.Vector3, rng: () => number, wind: number) => void} [leafCluster]
  *   Custom cluster callback invoked once per tip with the builder at identity transform.
@@ -54,11 +61,18 @@ export function createBranchingTree(rngOrSeed, p = {}) {
   const bark = toColor(p.barkColor ?? 0x6a5a48), twig = toColor(p.barkTipColor ?? 0x4f5f35);
   const b = new MeshBuilder();
   const windAt = (q) => Math.min(1, 0.8 * Math.pow(Math.max(0, q.y) / H, 2));
-  const leafP = { shape: 'oval', size: 0.8, count: 7, spread: 0.9, color: 0x2f6b2a, tipColor: 0x5a9a3a, ...(p.leaf || {}) };
+  const leafP = { shape: 'oval', size: 0.8, count: 7, spread: 0.9, color: 0x2f6b2a, tipColor: 0x5a9a3a, atlas: p.atlas, ...(p.leaf || {}) };
+  const useAtlas = !!(leafP.atlas || leafP.cluster);
+  if (useAtlas) b.uvRemap = tileRect('solid');
 
   const tipLeaves = (tip, dir) => {
     const w = Math.min(0.95, windAt(tip) + 0.1);
     if (p.leafCluster) { p.leafCluster(b, tip, dir, rng, w); return; }
+    if (leafP.cluster) {
+      const k = leafP.cluster, r = k.radius ?? 1.2, o = r * 0.3;
+      addCrownCluster(b, rng, { wind: w, ...k }, { x: tip.x + (dir ? dir.x * o : 0), y: tip.y + (dir ? dir.y * o : 0), z: tip.z + (dir ? dir.z * o : 0) });
+      return;
+    }
     for (let i = 0; i < leafP.count; i++) {
       const a = rng() * Math.PI * 2, r = Math.sqrt(rng()) * leafP.spread;
       const x = tip.x + Math.cos(a) * r, z = tip.z + Math.sin(a) * r, y = tip.y + (rng() - 0.4) * leafP.spread * 0.5;
@@ -66,7 +80,7 @@ export function createBranchingTree(rngOrSeed, p = {}) {
       b.withMatrix(frame(x, y, z, yaw, range(rng, -0.25, 0.45)), () =>
         addLeaf(b, {
           shape: leafP.shape, length: leafP.size, width: leafP.width ?? leafP.size * 0.5,
-          segments: 2, color: leafP.color, tipColor: leafP.tipColor, curl: 0.2, wind0: w, wind1: Math.min(1, w + 0.3),
+          segments: 2, color: leafP.color, tipColor: leafP.tipColor, curl: 0.2, wind0: w, wind1: Math.min(1, w + 0.3), atlas: leafP.atlas,
         }, rng));
     }
   };
@@ -140,7 +154,7 @@ export function createBranchingTree(rngOrSeed, p = {}) {
         tipLeaves({ x: m.x + cx * 0.4, y: m.y + 0.1, z: m.z + cz * 0.4 }, dir);
       }
     }
-    return b.build({ backTint: p.backTint });
+    return b.build({ backTint: p.backTint, mirrorCards: !useAtlas });
   }
 
   // Recursive crown.
@@ -199,5 +213,5 @@ export function createBranchingTree(rngOrSeed, p = {}) {
   }
   // Leader: top of the trunk carries a tuft.
   tipLeaves(top, UP);
-  return b.build({ backTint: p.backTint });
+  return b.build({ backTint: p.backTint, mirrorCards: !useAtlas });
 }

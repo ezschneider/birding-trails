@@ -2,6 +2,7 @@ import { QUALITY_DISTANCE_SCALE } from '../../../engine/flora-kit/index.js';
 import { resolveSpots } from '../../../engine/atmosphere/spots.js';
 import { CLEARINGS } from '../atmosphere.js';
 import viewpoints from '../viewpoints.js';
+import { createLeafAtlas } from '../../../engine/flora-kit/index.js';
 import { smooth } from './common.js';
 
 /** Density multiplier per quality level. */
@@ -67,8 +68,10 @@ export function createEnv(ctx, terrain) {
   const blocked = (x, z, trailClear, streamClear = 2.2) =>
     trailD(x, z) < trailClear || streamD(x, z) < streamClear || bridgeD(x, z) < 3.5;
 
+  const atlas = createLeafAtlas({ quality });
+
   return {
-    quality,
+    quality, atlas,
     k: DENSITY[quality] ?? 1,
     distScale: QUALITY_DISTANCE_SCALE[quality] ?? 1,
     terrain, groundAt, bounds: terrain.bounds, clearings,

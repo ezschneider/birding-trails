@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import {
-  createLitterPatch, createGroundCluster, createRock, createSpecies, MeshBuilder,
+  createFernCrown, createRock, createSpecies, MeshBuilder, tileRect, tileU, tileV,
 } from '../../../engine/flora-kit/index.js';
 import { addTube, frame, range } from '../../../engine/flora-kit/builder.js';
 import { makeNoise2D } from '../../../engine/util/noise.js';
 import { mulberry32 } from '../../../engine/util/rng.js';
-import { makeMaterial, makeLayer, place, settle, merge, makeTransform, smooth, tintGeometry } from './common.js';
+import { makeFoliage, makeMaterial, makeLayer, place, settle, merge, makeTransform, smooth, tintGeometry } from './common.js';
 
 const PALETTES = [
   [0x8a6034, 0x9a703a, 0x6b4a2a, 0xa88044, 0x5a4a26],
@@ -23,27 +23,46 @@ export function buildForestFloor(env, trees) {
   // 1. Litter patches (flat, hugging the terrain normal).
   const litter = createSpecies({
     generator: (rng, p) => {
-      const parts = [createLitterPatch(rng, { radius: 1.8, count: 42, size: 0.3, colors: PALETTES[p.pal] })];
-      for (let i = 0; i < p.seedlings; i++) {
-        const a = rng() * 6.28, r = Math.sqrt(rng()) * 1.3;
-        const g = createGroundCluster(rng, { count: 5, size: 0.17, stemHeight: 0.14, radius: 0.14, color: 0x3a7030, tipColor: 0x77a844 });
-        parts.push(g.applyMatrix4(frame(Math.cos(a) * r, 0, Math.sin(a) * r, rng() * 6.28)));
+      // Flat textured cards: dry twigs with litter leaves, plus low moss/seedling carpets.
+      const b = new MeshBuilder();
+      const pal = PALETTES[p.pal].map((c) => new THREE.Color(c));
+      const card = (cx, cz, size, yaw, tile, color, y) => {
+        const rect = tileRect(tile);
+        const ca = Math.cos(yaw), sa = Math.sin(yaw), h = size / 2;
+        const ids = [];
+        [[-1, -1, 0, 0], [1, -1, 1, 0], [1, 1, 1, 1], [-1, 1, 0, 1]].forEach(([u, v, s, t]) => {
+          const x = cx + (u * h) * ca - (v * h) * sa, z = cz + (u * h) * sa + (v * h) * ca;
+          const id = b.vert(x, y, z, color, tileU(rect, s), tileV(rect, t), 0, true);
+          b.setNormal(id, 0, 1, 0);
+          ids.push(id);
+        });
+        b.quad(ids[0], ids[3], ids[2], ids[1]);
+      };
+      for (let i = 0; i < p.cards; i++) {
+        const a = rng() * 6.28, r = Math.sqrt(rng()) * 1.9;
+        card(Math.cos(a) * r, Math.sin(a) * r, range(rng, 0.9, 1.6), rng() * 6.28, 'twig', pal[Math.floor(rng() * pal.length)], 0.012 + i * 0.0008);
       }
-      for (let i = 0; i < 4; i++) {
-        const a = rng() * 6.28, r = Math.sqrt(rng()) * 1.4, d = rng() * 6.28, l = 0.3 + rng() * 0.5;
-        const x = Math.cos(a) * r, z = Math.sin(a) * r;
-        const tb = new MeshBuilder();
-        addTube(tb, [{ x, y: 0.03, z }, { x: x + Math.cos(d) * l, y: 0.04, z: z + Math.sin(d) * l }], [0.012, 0.008], { sides: 3, color0: 0x4a3a28, color1: 0x4a3a28, windFn: () => 0, capEnd: false });
-        parts.push(tb.build());
+      for (let i = 0; i < p.moss; i++) {
+        const a = rng() * 6.28, r = Math.sqrt(rng()) * 1.6;
+        card(Math.cos(a) * r, Math.sin(a) * r, range(rng, 0.5, 0.9), rng() * 6.28, 'clusterFine', new THREE.Color(rng() < 0.5 ? 0x3f6a2a : 0x56782f), 0.03 + i * 0.001);
+      }
+      const parts = [b.build({ mirrorCards: false })];
+      for (let i = 0; i < p.seedlings; i++) {
+        const a = rng() * 6.28, r = Math.sqrt(rng()) * 1.4;
+        const g = createFernCrown(rng, {
+          frondCount: 5, trunkHeight: 0, pitchRange: [0.9, 0.2],
+          frond: { length: range(rng, 0.35, 0.6), pinnaCount: 4, pinnaLength: 0.12, bend: 1.5, color: 0x3a7030, tipColor: 0x86b04a, atlas: { tile: 'pinnate' } },
+        });
+        parts.push(g.applyMatrix4(frame(Math.cos(a) * r, 0, Math.sin(a) * r, rng() * 6.28)));
       }
       return merge(parts);
     },
-    params: (i) => ({ seedlings: 1 + i, pal: i * 2 }),
-    variants: 2, seed: 71, cullDistance: 28,
+    params: (i) => ({ seedlings: 2 + i, pal: i * 2, cards: 9, moss: 3 + i * 2 }),
+    variants: 2, seed: 71, cullDistance: 30,
   });
   const noise = makeNoise2D(711);
   const lt = place(env, {
-    count: 2600, rng: 10101, minSpacing: 2.1, scaleRange: [0.9, 1.5], alignToNormal: 1,
+    count: 3200, rng: 10101, minSpacing: 1.9, scaleRange: [0.9, 1.5], alignToNormal: 1,
     densityAt: (x, z) => {
       const d = env.trailD(x, z);
       const n = noise(x * 0.1, z * 0.1) * 0.5 + 0.5;
@@ -52,7 +71,7 @@ export function buildForestFloor(env, trees) {
     avoid: (x, z) => env.streamD(x, z) < 1.8 || env.bridgeD(x, z) < 2.5,
   });
   for (const t of lt) t.y -= 0.015;
-  const litMat = makeMaterial({ wind: null });
+  const litMat = makeFoliage(env, { translucency: 0.2, wind: null });
 
   // 2. Exposed roots radiating from trunk bases.
   const roots = createSpecies({
@@ -101,7 +120,7 @@ export function buildForestFloor(env, trees) {
   const rockMat = makeMaterial({ standard: true, wind: null, moss: { color: 0x56762f, amount: 0.55, upFacing: 0.25 } });
 
   const layers = [
-    makeLayer(litter, lt, litMat.material, { cellSize: 56, receive: true }),
+    makeLayer(litter, lt, litMat, { cellSize: 56, receive: true }),
     makeLayer(roots, rt, rootMat.material, { cellSize: 128, receive: true }),
     makeLayer(rocks, rockT, rockMat.material, { cellSize: 128, receive: true }),
   ];

@@ -12,6 +12,7 @@ import { addLeaf } from './leaf.js';
  * @property {number} [outerPitch=0.3] pitch (rad) of the outermost leaves
  * @property {{base?:import('./builder.js').ColorLike, tip?:import('./builder.js').ColorLike, center?:import('./builder.js').ColorLike}} [colors]
  * @property {'strap'|'blade'|'paddle'} [shape='strap']
+ * @property {import('./leaf-atlas.js').AtlasRef} [atlas] textured leaves (default tile 'strap'); double-sided material required
  */
 
 /**
@@ -40,8 +41,8 @@ export function createRosette(rngOrSeed, p = {}) {
     b.withMatrix(frame(0, 0.02, 0, i * spiral + range(rng, -0.12, 0.12), pitch), () =>
       addLeaf(b, {
         shape: p.shape || 'strap', length: len, width: W * (0.8 + 0.4 * t), segments: 4,
-        curl: arch * (0.4 + 0.6 * t), fold: 0.25, color: c0, tipColor: c1, wind0: 0.15, wind1: 1,
+        curl: arch * (0.4 + 0.6 * t), fold: 0.25, color: c0, tipColor: c1, wind0: 0.15, wind1: 1, atlas: p.atlas,
       }, rng));
   }
-  return b.build();
+  return b.build({ mirrorCards: !p.atlas });
 }

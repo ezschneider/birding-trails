@@ -1,13 +1,14 @@
 import { createFernCrown, createSpecies } from '../../../engine/flora-kit/index.js';
 import { makeNoise2D } from '../../../engine/util/noise.js';
 import { mulberry32 } from '../../../engine/util/rng.js';
-import { makeMaterial, makeLayer, place, settle, smooth, makeTransform, tintGeometry } from './common.js';
+import { makeFoliage, makeLayer, place, settle, smooth, makeTransform, tintGeometry } from './common.js';
 
 const HEIGHTS = [3.0, 4.6];
 
 /**
- * Samambaiaçu (Cyathea): thick dark fibrous trunk topped by a wide crown of long arching fronds.
- * Frequent along the stream, damp hollows and trail margins; guaranteed specimens near each viewpoint.
+ * Samambaiaçu (Cyathea): thick dark fibrous trunk topped by a wide crown of long arching, textured
+ * pinnate fronds. Frequent along the stream, damp hollows and trail margins; guaranteed specimens
+ * near each viewpoint.
  * @param {ReturnType<import('./env.js').createEnv>} env
  */
 export function buildTreeFerns(env) {
@@ -16,13 +17,14 @@ export function buildTreeFerns(env) {
       frondCount: p.fronds, trunkHeight: p.height, trunkRadius: p.radius, trunkLean: 0.15 + p.height * 0.07,
       trunkColor: 0x3a2b1d, pitchRange: [1.2, -0.1],
       frond: {
-        length: p.frondLength, pinnaCount: p.pinnae, pinnaLength: 0.5, pinnaWidth: p.pinnaWidth, bend: 1.7, sweep: 0.55,
-        leafletPitch: 0.2, color: 0x2a5e29, tipColor: 0x7fa845, rachisColor: 0x4a5a2a,
+        length: p.frondLength, pinnaCount: p.pinnae, pinnaLength: p.halfWidth, bend: 1.7, sweep: 0.55,
+        leafletPitch: 0.2, color: 0x2f6a2a, tipColor: 0x86b04a, rachisColor: 0x4a5a2a, atlas: { tile: 'pinnate' },
       },
     }), rng, { amount: 0.3, freq: 3, vertical: 0.6 }),
-    params: (i) => ({ height: HEIGHTS[i], radius: 0.17 + i * 0.035, fronds: 10, frondLength: 2.5 + i * 0.35, pinnae: 9, pinnaWidth: 0.12 }),
-    farParams: (p) => (i) => ({ ...p(i), fronds: 8, pinnae: 5, pinnaWidth: 0.22 }),
-    variants: 2, seed: 31, lodDistance: 20, cullDistance: 80,
+    params: (i) => ({ height: HEIGHTS[i], radius: 0.19 + i * 0.04, fronds: 12, frondLength: 2.7 + i * 0.4, pinnae: 12, halfWidth: 0.6 }),
+    farParams: (p) => (i) => ({ ...p(i), fronds: 8, pinnae: 8 }),
+    impostorParams: (p) => (i) => ({ ...p(i), fronds: 5, pinnae: 4 }),
+    variants: 2, seed: 31, lodDistance: 26, impostorDistance: 55, cullDistance: 85,
   });
 
   const clump = makeNoise2D(311);
@@ -44,9 +46,7 @@ export function buildTreeFerns(env) {
   }
   settle(transforms, env.groundAt, 0.5, 0.06);
 
-  const { material, depth } = makeMaterial({
-    translucency: 0.7, wind: { strength: 0.32, frequency: 0.9, flutter: 0.3 },
-  });
-  const layer = makeLayer(species, transforms, material, { cellSize: 160, depth });
+  const material = makeFoliage(env, { translucency: 0.7, wind: { strength: 0.32, frequency: 0.9, flutter: 0.3 } });
+  const layer = makeLayer(species, transforms, material, { cellSize: 200 });
   return { layers: [layer], count: transforms.length };
 }

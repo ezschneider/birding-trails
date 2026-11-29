@@ -48,6 +48,10 @@ export class MeshBuilder {
     /** @type {number[]} */ this.idx = [];
     /** @type {boolean[]} per triangle: thin double-sided card */ this.card = [];
     /** @type {boolean} while true, new triangles are flagged as double-sided cards */ this.cardMode = false;
+    /** @type {number[]} per-vertex normal overrides, 3 floats per vertex (NaN = computed) */ this.nrm = [];
+    /** @type {{u0:number,v0:number,u1:number,v1:number}|null} when set, `vert` maps (u,v) in 0..1 into this
+     *  atlas rect (so bark/rachis tubes sample the opaque 'solid' tile of an atlas material) */
+    this.uvRemap = null;
     /** @type {THREE.Matrix4} */ this.matrix = new THREE.Matrix4();
     this._v = new THREE.Vector3();
   }
@@ -57,16 +61,23 @@ export class MeshBuilder {
 
   /**
    * Adds a vertex (position transformed by `this.matrix`).
+   * @param {boolean} [rawUV=false] true = `u,v` are final atlas UVs (skip `uvRemap`)
    * @returns {number} vertex index
    */
-  vert(x, y, z, color, u, v, wind) {
+  vert(x, y, z, color, u, v, wind, rawUV = false) {
     const p = this._v.set(x, y, z).applyMatrix4(this.matrix);
     this.pos.push(p.x, p.y, p.z);
     this.col.push(color.r, color.g, color.b);
-    this.uv.push(u, v);
+    const r = rawUV ? null : this.uvRemap;
+    if (r) this.uv.push(r.u0 + (r.u1 - r.u0) * u, r.v0 + (r.v1 - r.v0) * v);
+    else this.uv.push(u, v);
     this.wind.push(wind);
+    this.nrm.push(NaN, NaN, NaN);
     return this.pos.length / 3 - 1;
   }
+
+  /** Overrides the normal of vertex `i` (world/builder space, normalised by the caller). */
+  setNormal(i, x, y, z) { this.nrm[i * 3] = x; this.nrm[i * 3 + 1] = y; this.nrm[i * 3 + 2] = z; }
 
   /** Adds a CCW triangle (flagged as a card while `cardMode` is on). */
   tri(a, b, c) { this.idx.push(a, b, c); this.card.push(this.cardMode); }
@@ -99,6 +110,7 @@ export class MeshBuilder {
     const backTint = o.backTint ? { color: toColor(o.backTint.color), amount: o.backTint.amount ?? 0.7 } : null;
     const pos = this.pos.slice(), col = this.col.slice(), uv = this.uv.slice(), wind = this.wind.slice();
     const idx = this.idx.slice();
+    const nrm = this.nrm.slice();
     if (o.mirrorCards !== false) {
       const map = new Map();
       const dup = (i) => {
@@ -114,6 +126,7 @@ export class MeshBuilder {
           } else col.push(col[i * 3], col[i * 3 + 1], col[i * 3 + 2]);
           uv.push(uv[i * 2], uv[i * 2 + 1]);
           wind.push(wind[i]);
+          nrm.push(NaN, NaN, NaN);
           map.set(i, k);
         }
         return k;
@@ -130,6 +143,10 @@ export class MeshBuilder {
     const big = pos.length / 3 > 65535;
     g.setIndex(big ? new THREE.Uint32BufferAttribute(idx, 1) : new THREE.Uint16BufferAttribute(idx, 1));
     g.computeVertexNormals();
+    const na = g.getAttribute('normal');
+    for (let i = 0; i < nrm.length / 3; i++) {
+      if (nrm[i * 3] === nrm[i * 3]) na.setXYZ(i, nrm[i * 3], nrm[i * 3 + 1], nrm[i * 3 + 2]);
+    }
     g.computeBoundingSphere();
     g.computeBoundingBox();
     return g;

@@ -61,3 +61,36 @@ scene.add(layer.group);            // every frame: layer.update(camera.position)
 `toInstancedMeshes` builds one static InstancedMesh per (cell x variant x LOD). Cells give cheap
 distance culling at the cost of draw calls (about cells x K); keep K at 2-4, cell size 48-96 m and
 use `layer.setDistanceScale(QUALITY_DISTANCE_SCALE[quality])`.
+
+### Textured foliage (leaf atlas) - use this for canopy, fronds and leaves
+
+Solid-colour leaf polygons read as flat paper at distance. Prefer the atlas path:
+
+```js
+const atlas = createLeafAtlas({ quality });                    // once per trail; 2048/1024/512 px, mipmapped sRGB, alpha
+const mat = createFoliageMaterial({ atlas, translucency: 0.3, underside: { color: 0xcfe0cf } });
+const crownMat = createFoliageMaterial({ atlas, softNormals: true }); // for crown clusters (spherical normals)
+forEachFoliageMaterial(mat, (m) => applyWind(m, { weight: 'attribute' })); // patches material AND its depth material
+```
+
+- `createLeafAtlas({quality, size, seed, anisotropy})` - tiles: `oval, ovalB, palmate, pinnate, strap,
+  cluster0..2, clusterFine, twig, solid`. The texture is a shade mask multiplied by vertex colours (hue stays
+  yours). `tileRect(name)`, `ATLAS_TILE_NAMES` expose the fixed layout, so no atlas instance is needed to build UVs.
+- Geometry opt-in: pass `atlas: {tile}` (tile name or list) to `createLeaf` (palmate = one fan card),
+  `createRosette`, `createFern`/`createFernCrown` (`frond.atlas`), `createPalm` (pinnate ribbons: `pinnaLength` =
+  half width, `pinnaCount`/`leafletCount` = ribbon count) and `createBranchingTree` (`atlas` or `leaf.atlas`).
+  Atlas geometry is single-sided (no mirrored back faces); use a DoubleSide material. Bark/rachis tubes sample
+  the opaque `solid` tile, so a whole tree can use one atlas material. Without `atlas` nothing changes.
+- `createCrownCluster(rng, {radius, height, cardCount, cardSize, tile, color, tipColor, outward, softNormals})`:
+  volumetric canopy crown from crossed cluster cards, dark inside / light on top, spherical soft normals. In a tree:
+  `createBranchingTree(rng, {leaf: {cluster: {radius, cardCount}}})`. Crowns need `softNormals: true` materials.
+  Typical: 40-60 cards per crown near, 12-20 far, 3-5 as impostor.
+- `createFoliageMaterial({atlas, alphaTest=0.5, side, translucency, alphaToCoverage=true, underside, softNormals, lambert})`:
+  cutout (no blending/sorting), alpha-to-coverage under MSAA, and `material.userData.depthMaterial` (map + alphaTest)
+  so shadows have holes. `toInstancedMeshes` assigns it as `customDepthMaterial`; wind/moss/fog go through
+  `forEachFoliageMaterial`. Lower `alphaTest` (0.35) if distant leaves thin out in the mip chain.
+
+LOD in `toInstancedMeshes`: per cell, levels near -> far -> impostor -> culled
+(`createSpecies({farParams, lodDistance, impostorParams, impostorDistance, cullDistance})`), centre-distance based with
+6% hysteresis, flags written only on change, impostors never cast shadows. Call
+`layer.setDistanceScale(QUALITY_DISTANCE_SCALE[q], QUALITY_LOD_SCALE[q])`; `layer.visibleInstances` is a cheap metric.

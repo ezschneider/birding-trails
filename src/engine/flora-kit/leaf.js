@@ -1,9 +1,12 @@
 import { MeshBuilder, toRng, toColor, frame } from './builder.js';
+import { resolveTile, tileU, tileV } from './leaf-atlas.js';
 
 /**
- * Leaf card shapes. Geometry is a folded strip whose outline is modelled with real
- * vertices (no alpha textures). Local frame: base at the origin, extends along +X,
- * width along Z, upper face normal +Y, droop toward -Y.
+ * Leaf card shapes. Without `atlas` the geometry is a folded strip whose outline is modelled with
+ * real vertices (solid colour). With `atlas: {tile}` it is a full-width folded textured quad whose
+ * silhouette and veins come from the leaf atlas (use createFoliageMaterial, alphaTest).
+ * Local frame: base at the origin, extends along +X, width along Z, upper face normal +Y,
+ * droop toward -Y. Atlas geometry is single-sided (DoubleSide material); do not mirror it.
  */
 
 /** @typedef {'oval'|'strap'|'paddle'|'blade'|'palmate'} LeafShape */
@@ -23,7 +26,11 @@ import { MeshBuilder, toRng, toColor, frame } from './builder.js';
  * @property {number} [wind0=0] aWindWeight at the base
  * @property {number} [wind1=1] aWindWeight at the tip
  * @property {number} [jitter=0.08] random colour brightness variation
+ * @property {import('./leaf-atlas.js').AtlasRef} [atlas] textured cutout card; default tile by shape:
+ *   oval -> 'oval', palmate -> 'palmate' (one fan card, `lobes` ignored), strap/blade/paddle -> 'strap'
  */
+
+const DEFAULT_TILE = { oval: 'oval', palmate: 'palmate', strap: 'strap', blade: 'strap', paddle: 'oval' };
 
 /** Width profiles: t in [0,1] along the leaf -> fraction of max width. */
 const PROFILES = {
@@ -41,6 +48,16 @@ const PROFILES = {
  */
 export function addLeaf(b, p, rng) {
   const shape = p.shape || 'oval';
+  if (shape === 'palmate' && p.atlas) {
+    const len = p.length ?? 1, fan = Math.min(3, p.fan ?? 2.4);
+    addStrip(b, { ...p, shape: 'oval', length: len, width: 2 * len * Math.sin(fan / 2) * 0.95, fold: p.fold ?? 0.08 }, rng,
+      resolveTile(p.atlas, 'palmate', rng));
+    return;
+  }
+  if (p.atlas) {
+    addStrip(b, p, rng, resolveTile(p.atlas, DEFAULT_TILE[shape] || 'oval', rng));
+    return;
+  }
   if (shape === 'palmate') {
     const lobes = p.lobes || 7, fan = p.fan ?? 2.4, len = p.length ?? 1;
     const lobeW = 2 * len * Math.sin(fan / lobes / 2) * 1.05;
@@ -56,12 +73,12 @@ export function addLeaf(b, p, rng) {
 }
 
 /** @private */
-function addStrip(b, p, rng) {
+function addStrip(b, p, rng, rect = null) {
   const prevCard = b.cardMode;
   b.cardMode = true;
   const len = p.length ?? 1, wid = p.width ?? 0.4;
-  const seg = p.segments || 4, curl = p.curl ?? 0.15, fold = p.fold ?? 0.12;
-  const prof = PROFILES[p.shape || 'oval'] || PROFILES.oval;
+  const seg = rect ? Math.min(3, p.segments || 3) : (p.segments || 4), curl = p.curl ?? 0.15, fold = p.fold ?? 0.12;
+  const prof = rect ? () => 1 : (PROFILES[p.shape || 'oval'] || PROFILES.oval);
   const c0 = toColor(p.color ?? 0x3f7a35), c1 = toColor(p.tipColor ?? p.color ?? 0x3f7a35);
   const j = 1 + (rng() - 0.5) * 2 * (p.jitter ?? 0.08);
   c0.multiplyScalar(j); c1.multiplyScalar(j);
@@ -75,9 +92,9 @@ function addStrip(b, p, rng) {
     const y = -curl * len * t * t;
     const w = w0 + (w1 - w0) * t;
     col.copy(c0).lerp(c1, t);
-    const l = b.vert(x, y + hw * fold, -hw, col, 0, t, w);
-    const m = b.vert(x, y, 0, col, 0.5, t, w);
-    const r = b.vert(x, y + hw * fold, hw, col, 1, t, w);
+    const l = b.vert(x, y + hw * fold, -hw, col, rect ? tileU(rect, 0) : 0, rect ? tileV(rect, t) : t, w, !!rect);
+    const m = b.vert(x, y, 0, col, rect ? tileU(rect, 0.5) : 0.5, rect ? tileV(rect, t) : t, w, !!rect);
+    const r = b.vert(x, y + hw * fold, hw, col, rect ? tileU(rect, 1) : 1, rect ? tileV(rect, t) : t, w, !!rect);
     if (prev) {
       b.quad(prev.l, prev.m, m, l);
       b.quad(prev.m, prev.r, r, m);
@@ -97,6 +114,6 @@ export function createLeaf(rngOrSeed, params = {}) {
   const rng = toRng(rngOrSeed);
   const b = new MeshBuilder();
   addLeaf(b, params, rng);
-  return b.build({ mirrorCards: params.doubleSided !== false });
+  return b.build({ mirrorCards: !params.atlas && params.doubleSided !== false });
 }
 

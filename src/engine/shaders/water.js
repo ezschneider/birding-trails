@@ -20,6 +20,7 @@ uniform float uTime;
 uniform vec3 uColor;
 uniform vec3 uShallow;
 uniform vec3 uFoam;
+uniform vec3 uBed;
 uniform float uOpacity;
 uniform float uFlow;
 uniform vec3 uSunDir;
@@ -47,26 +48,34 @@ void main() {
   vec3 n = normalize( vec3( ( h0 - hx ) * 1.4, 1.0, ( h0 - hy ) * 1.4 ) );
   vec3 v = normalize( cameraPosition - vWorld );
 
-  float centre = smoothstep( 0.0, 0.3, vUv.x ) * smoothstep( 1.0, 0.7, vUv.x );
-  vec3 body = mix( uShallow, uColor, centre );
+  // r: 0 at the centreline, ~0.85 at the waterline (ribbon is wider than the carved channel), 1 at the ribbon edge
+  float r = abs( vUv.x * 2.0 - 1.0 );
+  float shallow = smoothstep( 0.3, 0.82, r );
+  vec3 body = mix( uColor, uShallow, shallow * 0.8 );
   float fres = pow( 1.0 - clamp( dot( n, v ), 0.0, 1.0 ), 3.0 );
-  vec3 sky = 0.55 * mix( uSkyHorizon, uSkyTop, clamp( reflect( -v, n ).y * 1.5, 0.0, 1.0 ) );
-  vec3 col = mix( body, sky, clamp( 0.05 + fres * 0.4, 0.0, 0.32 ) );
+  // canopy-tinted sky, muted: the stream sits under trees so the reflection stays dark and green
+  vec3 sky = 0.38 * mix( uSkyHorizon, uSkyTop, clamp( reflect( -v, n ).y * 1.5, 0.0, 1.0 ) ) * vec3( 0.8, 0.95, 0.85 );
+  vec3 col = mix( body, sky, clamp( 0.04 + fres * 0.3, 0.0, 0.25 ) );
+  // the bed shows through in the shallows
+  col = mix( col, uBed * ( 0.85 + 0.3 * h0 ), shallow * 0.75 );
 
   // sun glints on the moving ripples
   vec3 hv = normalize( v + uSunDir );
   float spec = pow( max( dot( n, hv ), 0.0 ), 140.0 );
-  col += uSunColor * min( spec, 1.0 ) * 0.45;
+  col += uSunColor * min( spec, 1.0 ) * 0.3;
 
-  // bright streaks and foam along the banks and over the ripple crests
-  float streak = smoothstep( 0.85, 1.3, h0 ) * 0.18;
-  float bank = 1.0 - smoothstep( 0.0, 0.16, min( vUv.x, 1.0 - vUv.x ) );
-  float foam = bank * smoothstep( 0.35, 0.75, atmoNoise( vec2( vUv.x * 14.0, vUv.y * 0.9 - uTime * uFlow * 0.5 ) ) );
-  col = mix( col, uFoam, clamp( streak + foam * 0.45, 0.0, 0.5 ) );
-  col = min( col, vec3( 0.75 ) ); // never let water clip to white
+  // flow ripples: crests streaming downstream
+  col = mix( col, uFoam, smoothstep( 0.9, 1.35, h0 ) * 0.14 );
+  // shoreline foam
+  float shoreLine = smoothstep( 0.55, 0.8, r ) * ( 1.0 - smoothstep( 0.8, 0.95, r ) );
+  float foamN = smoothstep( 0.4, 0.8, atmoNoise( vec2( vUv.x * 16.0, vUv.y * 1.1 - uTime * uFlow * 0.5 ) ) );
+  col = mix( col, uFoam, clamp( shoreLine * ( 0.15 + 0.5 * foamN ), 0.0, 0.6 ) );
+  col = min( col, vec3( 0.7 ) ); // never let water clip to white
 
-  float alpha = uOpacity * mix( 0.5, 1.0, smoothstep( 0.0, 0.22, min( vUv.x, 1.0 - vUv.x ) ) );
-  gl_FragColor = vec4( col, clamp( alpha + fres * 0.2, 0.0, 1.0 ) );
+  // opaque in the deep middle, translucent in the shallows, fully faded before the ribbon edge
+  float alpha = uOpacity * mix( 1.0, 0.45, shallow ) * ( 1.0 - smoothstep( 0.72, 0.93, r ) * 0.9 );
+  alpha *= 1.0 - smoothstep( 0.9, 1.0, r );
+  gl_FragColor = vec4( col, clamp( alpha + fres * 0.1 * ( 1.0 - shallow ), 0.0, 1.0 ) );
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   #include <fog_fragment>
@@ -76,7 +85,7 @@ void main() {
  * Flowing stream/lagoon water: ripple normals scrolling downstream (uv.y runs downstream), sky fresnel
  * reflection, sun glints, bank foam, height fog. Replaces the terrain kit default; pass it as `material`
  * to createStream / createLagoon. Advance with `material.uniforms.uTime.value` (water.update does).
- * @param {{color?: number, shallow?: number, foam?: number, opacity?: number, flow?: number}} [o]
+ * @param {{color?: number, shallow?: number, foam?: number, bed?: number, opacity?: number, flow?: number}} [o]
  * @returns {THREE.ShaderMaterial}
  */
 export function createFlowingWaterMaterial(o = {}) {
@@ -91,6 +100,7 @@ export function createFlowingWaterMaterial(o = {}) {
       uColor: { value: new THREE.Color(o.color ?? 0x1a3a30) },
       uShallow: { value: new THREE.Color(o.shallow ?? 0x4a6a55) },
       uFoam: { value: new THREE.Color(o.foam ?? 0xb9cdbf) },
+      uBed: { value: new THREE.Color(o.bed ?? 0x3a3326) },
       uOpacity: { value: o.opacity ?? 0.88 },
       uFlow: { value: o.flow ?? 0.9 },
     }]),

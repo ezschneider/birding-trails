@@ -58,7 +58,7 @@ export function buildLianas(env, trees) {
     for (let s = 0; s < strands; s++) {
       const g = createLiana(rng, {
         from, to, sag: sag * (1 + s * 0.12), radius: rad * (s ? 0.7 : 1), segments: 12, wobble: 0.5 + s * 0.2, color: col,
-        leaves: s === 0 && withLeaves ? { count: 9, size: 0.34, color: 0x356a2c, tipColor: 0x6f9a3a } : null,
+        leaves: null,
       });
       add(g, (from.x + to.x) / 2, (from.z + to.z) / 2);
     }
@@ -77,7 +77,7 @@ export function buildLianas(env, trees) {
     const g = createLiana(rng, {
       from: { x, y: t.y + top, z }, to: { x: x + (rng() - 0.5) * 1.4, y: gy + low, z: z + (rng() - 0.5) * 1.4 },
       sag: -0.15, radius: 0.035 + rng() * 0.035, segments: 10, wobble: 0.55, color: COLORS[Math.floor(rng() * COLORS.length)],
-      leaves: rng() < 0.3 ? { count: 7, size: 0.28, color: 0x356a2c, tipColor: 0x6f9a3a } : null,
+      leaves: null,
     });
     add(g, x, z);
   }

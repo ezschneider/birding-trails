@@ -2,15 +2,15 @@ import * as THREE from 'three';
 import { createRosette, createSpecies } from '../../../engine/flora-kit/index.js';
 import { makeNoise2D } from '../../../engine/util/noise.js';
 import { mulberry32 } from '../../../engine/util/rng.js';
-import { makeMaterial, makeLayer, place, settle, smooth, makeTransform } from './common.js';
+import { makeFoliage, makeLayer, place, settle, smooth, makeTransform } from './common.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
 
 /** Colour schemes: lime/green with a pale vase, green with a red heart, wine-red rosette. */
 const SCHEMES = [
-  { base: 0x3d6b2a, tip: 0x8bab45, center: 0xd2d878, length: 0.62, leafCount: 15, width: 0.09 },
-  { base: 0x44752c, tip: 0x7ca03c, center: 0xc4301f, length: 0.7, leafCount: 16, width: 0.1 },
-  { base: 0x6b2c2c, tip: 0xb5503a, center: 0xe0602c, length: 0.55, leafCount: 13, width: 0.085 },
+  { base: 0x3d6b2a, tip: 0x8bab45, center: 0xd2d878, length: 0.62, leafCount: 15, width: 0.17 },
+  { base: 0x44752c, tip: 0x7ca03c, center: 0xc4301f, length: 0.7, leafCount: 16, width: 0.19 },
+  { base: 0x6b2c2c, tip: 0xb5503a, center: 0xe0602c, length: 0.55, leafCount: 13, width: 0.16 },
 ];
 
 /**
@@ -22,12 +22,13 @@ const SCHEMES = [
 export function buildBromeliads(env, trees) {
   const species = createSpecies({
     generator: (rng, p) => createRosette(rng, {
-      leafCount: p.leafCount, length: p.length, width: p.width, arch: 0.38, innerPitch: 1.4, outerPitch: 0.25,
-      colors: { base: p.base, tip: p.tip, center: p.center },
+      leafCount: p.leafCount, length: p.length, width: p.width, arch: 0.4, innerPitch: 1.4, outerPitch: 0.25,
+      colors: { base: p.base, tip: p.tip, center: p.center }, atlas: { tile: 'strap' },
     }),
     params: (i) => SCHEMES[i + 1],
-    farParams: (p) => (i) => ({ ...p(i), leafCount: Math.ceil(p(i).leafCount * 0.4), width: p(i).width * 1.6 }),
-    variants: 2, seed: 21, lodDistance: 16, cullDistance: 58,
+    farParams: (p) => (i) => ({ ...p(i), leafCount: Math.ceil(p(i).leafCount * 0.4), width: p(i).width * 1.5 }),
+    impostorParams: (p) => (i) => ({ ...p(i), leafCount: 5, width: p(i).width * 2.2 }),
+    variants: 2, seed: 21, lodDistance: 16, impostorDistance: 38, cullDistance: 62,
   });
 
   // Ground rosettes: patchy clumps.
@@ -80,9 +81,7 @@ export function buildBromeliads(env, trees) {
     }
   }
 
-  const { material, depth } = makeMaterial({
-    translucency: 0.5, wind: { strength: 0.12, frequency: 1.1, flutter: 0.2 },
-  });
-  const layer = makeLayer(species, ground.concat(epi), material, { cellSize: 160, depth });
+  const material = makeFoliage(env, { translucency: 0.5, wind: { strength: 0.12, frequency: 1.1, flutter: 0.2 } });
+  const layer = makeLayer(species, ground.concat(epi), material, { cellSize: 200 });
   return { layers: [layer], count: ground.length + epi.length };
 }

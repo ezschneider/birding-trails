@@ -9,7 +9,7 @@ import { mulberry32 } from './util/rng.js';
  * 64 m: a 400x400 m trail has ~40 occupied cells, so a 3-variant species costs about 120 draw
  * calls before culling and ~30-50 with a 120 m cull distance. Use bigger cells (96-128) for
  * species that are visible far away, smaller (32-48) for dense ground cover with a short
- * cull distance. LOD/cull switches happen per cell (not per instance).
+ * cull distance. LOD/cull switches happen per cell (not per instance), with hysteresis.
  */
 
 /**
@@ -129,21 +129,32 @@ export function scatter(o) {
  * @typedef {object} FloraLayer
  * @property {THREE.Group} group add to the scene
  * @property {(camera: THREE.Vector3) => void} update call once per frame (allocation-free)
- * @property {(scale: number) => void} setDistanceScale multiplies LOD/cull distances (quality)
+ * @property {(scale: number, lodScale?: number) => void} setDistanceScale multiplies cull distances by `scale` and
+ *   LOD-switch distances by `lodScale` (defaults to `scale`); see QUALITY_DISTANCE_SCALE / QUALITY_LOD_SCALE
  * @property {number} cellCount occupied cells
  * @property {number} instanceCount total instances
+ * @property {number} visibleInstances instances in cells currently drawn (any LOD), refreshed by `update`
  * @property {() => void} dispose frees instance buffers (geometries belong to the species)
  */
 
+/** Relative width of the hysteresis band around each LOD/cull distance. */
+const LOD_HYSTERESIS = 0.06;
+
 /**
  * Builds static InstancedMeshes (matrices written once) grouped into square cells.
+ * LOD levels per cell: 0 near, 1 far, 2 impostor, 3 culled. Decided from the cell centre distance
+ * (cull: nearest cell edge) with hysteresis, so a cell never flickers between levels; visibility flags
+ * are only written when a cell changes level. Shadows: near and far meshes cast, impostors never do.
+ * If `material.userData.depthMaterial` exists (createFoliageMaterial) it becomes each mesh's
+ * `customDepthMaterial` so shadows get alpha holes.
  * @param {THREE.BufferGeometry|THREE.BufferGeometry[]|import('./flora-kit/variants.js').Species} species
- *   one geometry, K variant geometries, or a Species with far LOD
+ *   one geometry, K variant geometries, or a Species with far / impostor LOD
  * @param {Transform[]} transforms from {@link scatter}
- * @param {THREE.Material} material e.g. createFloraMaterial()
+ * @param {THREE.Material} material e.g. createFloraMaterial() or createFoliageMaterial()
  * @param {object} [o]
  * @param {number} [o.cellSize=64] metres; see the module note on draw-call tradeoffs
- * @param {number} [o.lodDistance] overrides species.lodDistance
+ * @param {number} [o.lodDistance] overrides species.lodDistance (near -> far)
+ * @param {number} [o.impostorDistance] overrides species.impostorDistance (far -> impostor)
  * @param {number} [o.cullDistance] overrides species.cullDistance
  * @param {boolean} [o.castShadow=false]
  * @param {boolean} [o.receiveShadow=false]
@@ -159,7 +170,9 @@ export function toInstancedMeshes(species, transforms, material, o = {}) {
   const K = sp.near.length;
   const cellSize = o.cellSize ?? 64;
   const baseLod = o.lodDistance ?? sp.lodDistance, baseCull = o.cullDistance ?? sp.cullDistance;
+  const baseImp = o.impostorDistance ?? sp.impostorDistance ?? Infinity;
   const group = new THREE.Group();
+  const depthMat = material.userData && material.userData.depthMaterial || null;
 
   /** @type {Map<string, Transform[][]>} */
   const cells = new Map();
@@ -171,7 +184,7 @@ export function toInstancedMeshes(species, transforms, material, o = {}) {
   }
 
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3();
-  const make = (geo, list) => {
+  const make = (geo, list, cast) => {
     const mesh = new THREE.InstancedMesh(geo, material, list.length);
     mesh.instanceMatrix.setUsage(THREE.StaticDrawUsage);
     for (let i = 0; i < list.length; i++) {
@@ -179,51 +192,78 @@ export function toInstancedMeshes(species, transforms, material, o = {}) {
       mesh.setMatrixAt(i, m.compose(p.set(t.x, t.y, t.z), q.set(t.qx, t.qy, t.qz, t.qw), s.set(t.sx, t.sy, t.sz)));
     }
     mesh.instanceMatrix.needsUpdate = true;
-    mesh.castShadow = !!o.castShadow;
+    mesh.castShadow = cast;
     mesh.receiveShadow = !!o.receiveShadow;
+    if (depthMat) mesh.customDepthMaterial = depthMat;
     mesh.matrixAutoUpdate = false;
     mesh.computeBoundingSphere();
     group.add(mesh);
     return mesh;
   };
 
-  /** @type {{cx:number, cz:number, r:number, near:THREE.InstancedMesh[], far:THREE.InstancedMesh[]}[]} */
+  const hasFar = !!sp.far, hasImp = !!sp.impostor;
+  /** @type {{cx:number, cz:number, r:number, n:number, level:number, lv:THREE.InstancedMesh[][]}[]} */
   const cellList = [];
   for (const [id, lists] of cells) {
     const [ix, iz] = id.split(',').map(Number);
-    const near = [], far = [];
+    const near = [], far = [], imp = [];
+    let n = 0;
     for (let k = 0; k < K; k++) {
       if (!lists[k].length) continue;
-      near.push(make(sp.near[k], lists[k]));
-      if (sp.far) far.push(make(sp.far[k], lists[k]));
+      n += lists[k].length;
+      near.push(make(sp.near[k], lists[k], !!o.castShadow));
+      if (hasFar) far.push(make(sp.far[k], lists[k], !!o.castShadow));
+      if (hasImp) imp.push(make(sp.impostor[k], lists[k], false));
     }
-    cellList.push({ cx: (ix + 0.5) * cellSize, cz: (iz + 0.5) * cellSize, r: cellSize * 0.7072, near, far });
+    cellList.push({ cx: (ix + 0.5) * cellSize, cz: (iz + 0.5) * cellSize, r: cellSize * 0.7072, n, level: -1, lv: [near, far, imp] });
   }
+  // start hidden; the first update() picks the levels
+  for (const ch of group.children) ch.visible = false;
 
-  let scale = 1;
-  const hasFar = !!sp.far;
-  const update = (cam) => {
-    const lod = baseLod * scale, cull = baseCull * scale;
-    for (let i = 0; i < cellList.length; i++) {
-      const c = cellList[i];
-      const dx = c.cx - cam.x, dz = c.cz - cam.z;
-      const d = Math.sqrt(dx * dx + dz * dz);
-      const visible = d - c.r < cull;
-      const useFar = hasFar && d - c.r > lod;
-      for (let k = 0; k < c.near.length; k++) c.near[k].visible = visible && !useFar;
-      if (hasFar) for (let k = 0; k < c.far.length; k++) c.far[k].visible = visible && useFar;
-    }
-  };
-
-  return {
+  let scale = 1, lodScale = 1;
+  const thr = new Float32Array(3); // boundary distance after level 0, 1, 2 (level 2 -> culled)
+  let visibleInstances = 0;
+  const layer = {
     group,
-    update,
-    setDistanceScale(v) { scale = v; },
+    update(cam) {
+      const cull = baseCull * scale, imp = baseImp * lodScale, lod = baseLod * lodScale;
+      // absent levels collapse onto the next boundary so the loop below steps straight through them
+      thr[2] = cull;
+      thr[1] = hasImp ? Math.min(imp, cull) : cull;
+      thr[0] = hasFar ? Math.min(lod, thr[1]) : thr[1];
+      let vis = 0;
+      for (let i = 0; i < cellList.length; i++) {
+        const c = cellList[i];
+        const dx = c.cx - cam.x, dz = c.cz - cam.z;
+        const d = Math.sqrt(dx * dx + dz * dz);
+        const dEdge = d - c.r;
+        let lv = c.level < 0 ? 0 : c.level;
+        // move outward when clearly beyond a boundary, inward when clearly inside it (hysteresis)
+        while (lv < 3 && (lv === 2 ? dEdge : d) > thr[lv] * (1 + LOD_HYSTERESIS)) lv++;
+        while (lv > 0 && (lv === 3 ? dEdge : d) < thr[lv - 1] * (1 - LOD_HYSTERESIS)) lv--;
+        if (lv !== c.level) {
+          c.level = lv;
+          // levels without meshes fall back to the next more detailed one
+          let eff = lv;
+          if (eff === 2 && !hasImp) eff = 1;
+          if (eff === 1 && !hasFar) eff = 0;
+          for (let L = 0; L < 3; L++) {
+            const arr = c.lv[L], on = L === eff;
+            for (let k = 0; k < arr.length; k++) arr[k].visible = on;
+          }
+        }
+        if (lv < 3) vis += c.n;
+      }
+      layer.visibleInstances = vis;
+    },
+    setDistanceScale(v, lodV = v) { scale = v; lodScale = lodV; },
     cellCount: cellList.length,
     instanceCount: transforms.length,
+    visibleInstances: 0,
     dispose() {
       for (const ch of group.children) /** @type {THREE.InstancedMesh} */ (ch).dispose();
       group.clear();
     },
   };
+  return layer;
 }

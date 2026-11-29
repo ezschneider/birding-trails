@@ -37,7 +37,7 @@ export function buildFlora(ctx, terrain) {
     if (p.layers) layers.push(...p.layers); else layers.push(p);
   }
   const out = /** @type {any} */ (layers.map((l) => l.group));
-  const apply = (q) => { const s = { high: 1, medium: 0.75, low: 0.5 }[q] ?? 1; for (const l of layers) l.setDistanceScale(s); };
+  const apply = (q) => { const s = { high: 1, medium: 0.75, low: 0.5 }[q] ?? 1; const l2 = { high: 1, medium: 0.8, low: 0.6 }[q] ?? 1; for (const l of layers) l.setDistanceScale(s, l2); };
   apply(env.quality);
   out.update = (cam) => { for (let i = 0; i < layers.length; i++) layers[i].update(cam); };
   out.setQuality = apply;

@@ -1,8 +1,8 @@
-import { createPalm, createSpecies, MeshBuilder } from '../../../engine/flora-kit/index.js';
+import { createPalm, createSpecies, MeshBuilder, tileRect } from '../../../engine/flora-kit/index.js';
 import { addTube } from '../../../engine/flora-kit/builder.js';
 import { makeNoise2D } from '../../../engine/util/noise.js';
 import { mulberry32 } from '../../../engine/util/rng.js';
-import { makeMaterial, makeLayer, place, settle, merge, makeTransform, smooth } from './common.js';
+import { makeFoliage, makeLayer, place, settle, merge, makeTransform, smooth } from './common.js';
 
 const HEIGHTS = [7, 11];
 
@@ -19,18 +19,19 @@ export function buildJucaraPalms(env) {
       const palm = createPalm(seed, {
         height: H, trunkRadius: 0.012, lean: p.lean, leafCount: p.leaves, leafLength: p.leafLength,
         leafletCount: p.leaflets, leafletLength: p.leafletLength, leafletWidth: p.leafletWidth,
-        droop: 2.0, leafletDroop: 0.95, trunkColor: 0x8d8872, leafColor: 0x2b6227, leafTipColor: 0x77a23c,
+        droop: 2.0, leafletDroop: 0.5, trunkColor: 0x8d8872, leafColor: 0x2b6227, leafTipColor: 0x86b04a, atlas: { tile: 'pinnate' },
       });
       const dirA = mulberry32(seed)() * Math.PI * 2;
       const at = (y) => { const t = y / H; return { x: Math.cos(dirA) * p.lean * t * t, y, z: Math.sin(dirA) * p.lean * t * t }; };
       const b = new MeshBuilder();
+      b.uvRemap = tileRect('solid');
       const wf = (q) => 0.3 * (q.y / H) ** 2;
       // Ringed stem: pale segments separated by dark leaf scars every 0.3 m.
       const top = H - 0.85;
       for (let y = 0; y < top; y += 0.45) {
         const y1 = Math.min(top, y + 0.39), r = 0.058 * (1.25 - 0.25 * Math.min(1, y / 1.2));
-        addTube(b, [at(y), at(y1)], [r, r], { sides: 5, color0: 0x9a9680, color1: 0xa8a48e, windFn: wf, capEnd: false });
-        if (y1 < top) addTube(b, [at(y1), at(Math.min(top, y + 0.45))], [r * 1.12, r * 1.12], { sides: 5, color0: 0x4a4436, color1: 0x4a4436, windFn: wf, capEnd: false });
+        addTube(b, [at(y), at(y1)], [r, r], { sides: 5, color0: 0x6b6853, color1: 0x74715b, windFn: wf, capEnd: false });
+        if (y1 < top) addTube(b, [at(y1), at(Math.min(top, y + 0.45))], [r * 1.12, r * 1.12], { sides: 5, color0: 0x5c5744, color1: 0x5c5744, windFn: wf, capEnd: false });
       }
       // Crownshaft: smooth green sheath below the leaves.
       const pts = [], radii = [];
@@ -39,11 +40,12 @@ export function buildJucaraPalms(env) {
       return merge([palm, b.build()]);
     },
     params: (i) => ({
-      height: HEIGHTS[i], lean: 0.25 + i * 0.2, leaves: 7, leafLength: 2.8 + i * 0.3, leaflets: 10,
-      leafletLength: 0.6, leafletWidth: 0.055,
+      height: HEIGHTS[i], lean: 0.25 + i * 0.2, leaves: 7, leafLength: 3.0 + i * 0.3, leaflets: 12,
+      leafletLength: 0.5, leafletWidth: 0.055,
     }),
-    farParams: (p) => (i) => ({ ...p(i), leaves: 6, leaflets: 7, leafletWidth: 0.11 }),
-    variants: 2, seed: 41, lodDistance: 26, cullDistance: 80,
+    farParams: (p) => (i) => ({ ...p(i), leaves: 6, leaflets: 8 }),
+    impostorParams: (p) => (i) => ({ ...p(i), leaves: 4, leaflets: 4 }),
+    variants: 2, seed: 41, lodDistance: 26, impostorDistance: 60, cullDistance: 90,
   });
 
   const patch = makeNoise2D(411);
@@ -72,9 +74,7 @@ export function buildJucaraPalms(env) {
   }
   settle(palms, env.groundAt, 0.3, 0.05);
 
-  const { material, depth } = makeMaterial({
-    translucency: 0.7, wind: { strength: 0.35, frequency: 0.8, flutter: 0.3 },
-  });
-  const layer = makeLayer(species, palms, material, { cellSize: 160, depth });
+  const material = makeFoliage(env, { translucency: 0.7, wind: { strength: 0.35, frequency: 0.8, flutter: 0.3 } });
+  const layer = makeLayer(species, palms, material, { cellSize: 200 });
   return { layers: [layer], count: palms.length };
 }

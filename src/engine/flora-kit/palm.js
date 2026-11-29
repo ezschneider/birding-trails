@@ -1,5 +1,6 @@
 import { MeshBuilder, toRng, toColor, frame, range, addTube } from './builder.js';
 import { addFrond } from './fern.js';
+import { tileRect } from './leaf-atlas.js';
 
 /**
  * @typedef {object} PalmParams
@@ -16,6 +17,7 @@ import { addFrond } from './fern.js';
  * @property {import('./builder.js').ColorLike} [trunkColor=0x6b5a45]
  * @property {import('./builder.js').ColorLike} [leafColor=0x2f6a2a]
  * @property {import('./builder.js').ColorLike} [leafTipColor=0x5a9a3a]
+ * @property {import('./leaf-atlas.js').AtlasRef} [atlas] textured fronds ('pinnate' tile ribbons, see FrondParams.atlas); leafletCount sets ribbon count
  */
 
 /**
@@ -29,6 +31,7 @@ export function createPalm(rngOrSeed, p = {}) {
   const rng = toRng(rngOrSeed);
   const H = p.height ?? 6, R = p.trunkRadius ?? 0.1, lean = p.lean ?? 0.4, n = p.leafCount ?? 9;
   const b = new MeshBuilder();
+  if (p.atlas) b.uvRemap = tileRect('solid');
   const dirA = rng() * Math.PI * 2;
   const top = { x: Math.cos(dirA) * lean, y: H, z: Math.sin(dirA) * lean };
   const steps = Math.max(6, Math.round(H * 2));
@@ -49,8 +52,8 @@ export function createPalm(rngOrSeed, p = {}) {
         pinnaCount: p.leafletCount ?? 16, pinnaLength: p.leafletLength ?? 0.4, pinnaWidth: p.leafletWidth ?? 0.04,
         leafletPitch: -(p.leafletDroop ?? 0.6), sweep: 0.8,
         color: p.leafColor ?? 0x2f6a2a, tipColor: p.leafTipColor ?? 0x5a9a3a,
-        rachisColor: 0x6a7a35, windBase: 0.3,
+        rachisColor: 0x6a7a35, windBase: 0.3, atlas: p.atlas,
       }));
   }
-  return b.build();
+  return b.build({ mirrorCards: !p.atlas });
 }

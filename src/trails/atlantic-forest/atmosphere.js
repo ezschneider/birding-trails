@@ -16,7 +16,7 @@ export const CLEARINGS = [
  */
 export default {
   sun: { azimuth: 62, elevation: 15, color: '#ffdcaa', intensity: 3.0 },
-  hemi: { sky: '#b4d0c0', ground: '#3b4b38', intensity: 1.2 },
+  hemi: { sky: '#b8d4c0', ground: '#5a6e44', intensity: 1.55 },
   sky: {
     top: '#5f8fb4',
     mid: '#9fbfbc',
