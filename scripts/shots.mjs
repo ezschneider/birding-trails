@@ -26,7 +26,7 @@ let page = await open(BASE_URL);
 await page.waitForSelector('.trail-card img');
 await page.waitForFunction(() => [...document.images].every((i) => i.complete));
 await page.waitForTimeout(500);
-await page.screenshot({ path: 'shots/home.png' });
+await page.screenshot({ path: 'shots/home.png', timeout: 300000 });
 await page.close();
 console.log('shots/home.png');
 
@@ -36,7 +36,7 @@ for (const id of ids) {
     page = await open(`${BASE_URL}#/${id}?view=${n}`); // fresh page = full load
     await page.waitForFunction(() => window.__sceneReady === true, null, { timeout: 120000 });
     const file = `shots/${id}/view-${n}.png`;
-    await page.screenshot({ path: file });
+    await page.screenshot({ path: file, timeout: 300000 });
     console.log(file);
     await page.close();
   }

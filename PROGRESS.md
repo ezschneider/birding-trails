@@ -1,12 +1,12 @@
 # PROGRESS
 
 ## Current phase
-Phase 2 — Flora (critic round 2 failed; leaf-atlas rework in progress)
+Phase 3 — Gallery (next)
 
 ## Phases
 - [x] 0 Foundation
 - [x] 1 Terrain and atmosphere (3 critic rounds; no CRITICAL left)
-- [ ] 2 Flora
+- [x] 2 Flora (3 critic rounds; leaf atlas)
 - [ ] 3 Gallery
 - [ ] 4 Sound, touch, guided tour
 - [ ] 5 Polish
@@ -29,9 +29,11 @@ Phase 2 — Flora (critic round 2 failed; leaf-atlas rework in progress)
 - CI builds inside node:22-alpine (lockfile is musl; sharp needs matching platform).
 - Only one agent should run `shots`/stop `dev` at a time (parallel runs collided).
 
-## Unresolved critic findings (Phase 2 round 2 — FAIL)
-- [CRIT] canopy = flat opaque paper triangles -> engine adding procedural leaf atlas + alpha cutout + crown clusters, then flora redo
-- [CRIT] ~90% trunks thin same-width poles; few buttresses -> flora
-- [MAJOR] bare ground patches; signature species not readable; stream ribbon edges (atmosphere)
-- [MINOR] juçara rings too white; path shadows too dark
-- Perf: ~125 draw calls, ~2.5M tris on high (target <=120 / <=1.5M) -> LOD work in engine
+## Unresolved critic findings (Phase 2 round 3 — PASS, carry to Phase 5)
+- [MAJOR] canopy single flat layer; trunks still evenly spaced/similar -> flora (3 tiers, emergents, clustering)
+- [MAJOR] ground flat-shaded faceted slabs (v1 left bank), needs litter texture/normal detail -> atmosphere
+- [MAJOR] stream still reads hard-edged teal tube (v3/v4) -> atmosphere (water)
+- [MAJOR] trunks flat faces, no bark; pale buttress triangles at distance -> flora
+- [MINOR] path litter floating discs; few epiphytes/tree ferns visible; home card placeholder
+- Engine bug: createFoliageMaterial overrides onBeforeCompile without chaining shared-uniform installer (worked around in flora/common.js makeFoliage)
+- Perf: 113-133 draw calls, 1.8-2.2M tris high (terrain ~0.8M) -> Phase 5
