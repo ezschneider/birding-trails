@@ -59,11 +59,11 @@ void main() {
   gl_Position = projectionMatrix * mv;
 }`;
 const BEAM_FRAG = /* glsl */`
-uniform float uTime; uniform float uIntensity; uniform float uPulse; uniform float uPhase; uniform vec3 uColor;
+uniform float uTime; uniform float uIntensity; uniform float uPulse; uniform float uPhase; uniform vec3 uColor; uniform float uH;
 varying vec3 vN; varying vec3 vV; varying float vY; varying float vDist;
 void main() {
-  float edge = pow(abs(dot(normalize(vN), normalize(vV))), 1.6);
-  float a = smoothstep(0.0, 0.18, vY) * (1.0 - smoothstep(0.55, 1.0, vY));
+  float edge = pow(abs(dot(normalize(vN), normalize(vV))), 2.6);
+  float a = smoothstep(0.0, 1.5 / uH, vY) * smoothstep(0.0, 0.5 / uH, 1.0 - vY) * (1.0 - smoothstep(0.55, 1.0, vY));
   a *= edge * uIntensity * (1.0 - uPulse * 0.3 + uPulse * 0.3 * sin(uTime * 2.0 + uPhase));
   a *= 1.0 - smoothstep(70.0, 140.0, vDist);
   a *= smoothstep(0.6, 2.5, vDist);
@@ -168,7 +168,7 @@ export function buildStationMesh(st, texture, aspect, style) {
     blending: THREE.AdditiveBlending, fog: false,
     uniforms: {
       uTime: beamTime, uIntensity: { value: 0.3 }, uPulse: { value: 1 }, uPhase: { value: st.index * 1.7 },
-      uColor: { value: new THREE.Color(1.0, 0.86, 0.52) },
+      uColor: { value: new THREE.Color(1.0, 0.86, 0.52) }, uH: { value: beamH },
     },
   });
   const beam = new THREE.Mesh(beamGeo, beamMat);

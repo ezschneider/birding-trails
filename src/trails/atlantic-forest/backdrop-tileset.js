@@ -47,3 +47,33 @@ export default {
     return e;
   }),
 };
+
+/**
+ * Ridge / far layers: a continuous cauliflower-like canopy mass (overlapping lobed crowns from the ground up, no
+ * visible trunks or gaps) with only a few emergent crowns poking above it.
+ */
+export const ridgeTileset = {
+  ...base,
+  id: 'atlantic-forest-ridge',
+  understory: 0.04,
+  count: 30,
+  wall: [
+    {
+      weight: 9, height: [0.5, 0.82],
+      draw(g, rng, { x, y, h, v }) {
+        const r = h * 0.5;
+        lobedCrown(g, rng, x, y - h * 0.5, r, v, 6);
+        crown(g, rng, x, y - r * 0.3, r * 1.1, v * 0.85, 0.9); // fills the base so no ground gap shows
+      },
+    },
+    {
+      weight: 1.5, height: [0.88, 0.98],
+      draw(g, rng, { x, y, h, v }) {
+        const r = h * 0.16;
+        crown(g, rng, x, y - h * 0.4, h * 0.42, v * 0.9, 0.9);
+        trunk(g, x, y - h * 0.4, y - h + r, h * 0.02, v * 0.8, 0, 1.6);
+        lobedCrown(g, rng, x, y - h + r * 0.8, r * 1.5, v, 5);
+      },
+    },
+  ],
+};

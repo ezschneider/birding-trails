@@ -56,18 +56,23 @@ void main() {
   float ndv = clamp( dot( n, v ), 0.0, 1.0 );
   // Schlick Fresnel, F0 ~0.03: bright and mirror-like at grazing angles, dark when looking straight down
   float fres = 0.03 + 0.97 * pow( 1.0 - ndv, 5.0 );
-  // fake environment from the atmosphere preset: pale canopy-sky, brighter toward the sky
+  // fake environment: the banks and trunks mirror dark green-brown near both edges; only the channel centre
+  // shows the pale canopy-sky, tinted green-grey. Streaks stretched along the view mimic mirrored trunks, and the
+  // ripple normals distort them so they shimmer.
   vec3 rd = reflect( -v, n );
-  vec3 env = mix( uSkyHorizon, uSkyTop, clamp( rd.y * 1.4, 0.0, 1.0 ) );
-  env = mix( env, vec3( 0.55, 0.62, 0.38 ), 0.3 ) * ( 0.5 + 0.4 * clamp( rd.y * 2.0 + h0 * 0.3, 0.0, 1.0 ) );
-  vec3 col = mix( body, env, clamp( fres * 1.0, 0.0, 0.55 ) );
+  vec3 sky = mix( uSkyHorizon, uSkyTop, clamp( rd.y * 1.4, 0.0, 1.0 ) ) * vec3( 0.62, 0.78, 0.62 ) * 0.8;
+  vec3 darkReflected = vec3( 0.045, 0.06, 0.03 );
+  float edgeD = 1.0 - r / 0.85;
+  float t = smoothstep( 0.0, 0.38, edgeD );
+  float trunks = atmoNoise( vec2( vUv.x * 11.0 + ( n.x * 6.0 ), vUv.y * 0.22 - uTime * 0.02 + n.z * 2.0 ) );
+  t *= 1.0 - 0.75 * smoothstep( 0.42, 0.7, trunks );
+  vec3 refl = mix( darkReflected, sky, t );
+  vec3 col = mix( body, refl, clamp( fres * 1.2, 0.0, 0.5 ) );
 
-  // sharp sun glint on the moving ripples, plus sparkle where the canopy lets light through
+  // sharp sun glint on the moving ripples only (no sunfleck or shadow patterns on the water)
   vec3 hv = normalize( v + uSunDir );
   float ndh = max( dot( n, hv ), 0.0 );
-  col += uSunColor * ( pow( ndh, 90.0 ) * 0.3 + pow( ndh, 500.0 ) * 1.8 );
-  float spark = smoothstep( 0.8, 0.95, atmoNoise( vWorld.xz * 5.5 + vec2( 0.0, -uTime * 0.6 ) ) * 0.6 + h0 * 0.4 );
-  col += uSunColor * vec3( 1.0, 0.9, 0.6 ) * spark * 0.35 * ( 0.3 + fres );
+  col += uSunColor * ( pow( ndh, 90.0 ) * 0.12 + pow( ndh, 500.0 ) * 1.2 ) * t;
 
   // thin foam streaks on the crests and along the waterline
   col = mix( col, uFoam, smoothstep( 1.0, 1.4, h0 ) * 0.1 );

@@ -254,12 +254,12 @@ export function buildCanopyTrees(env) {
   const distant = createSpecies({ generator: gen, params: impostorOf(baseParams), variants: VARIANTS.length, seed: 13 });
   const dTrees = scatter({
     bounds: env.terrain.bounds, heightAt: env.groundAt, zones: env.zones, zoneDensity: { near: 0, mid: 0, far: 1 },
-    count: Math.round(1300 * env.k), rng: 4601, minSpacing: 7, slopeMax: 0.85, scaleRange: [0.8, 1.5], scaleYRange: [0.8, 1.15],
+    count: Math.round(2600 * env.k), rng: 4601, minSpacing: 5, slopeMax: 0.85, scaleRange: [0.8, 1.5], scaleYRange: [0.8, 1.15],
     densityAt: (x, z) => 0.25 + 0.75 * grove(x, z) * open(x, z),
     avoid: (x, z) => env.streamD(x, z) < 4,
   });
   for (const t of dTrees) {
-    const r = rng(), vi = r < 0.62 ? 0 : r < 0.92 ? 1 : 2;
+    const r = rng(), vi = r < 0.5 ? 0 : r < 0.97 ? 1 : 2;
     t.rand = (vi + 0.5) / K;
     const k = vi === 0 ? 0.9 : 1; // understory-tier trees are drawn a bit bigger so they register at distance
     t.sy *= k;
@@ -287,7 +287,7 @@ export function buildCanopyTrees(env) {
     const n = tr.variant === 2 ? 3 : 2;
     for (let i = 0; i < n; i++) {
       if (roofRng() > 0.85 * Math.min(1, env.k + 0.25)) continue;
-      const a = roofRng() * 6.283, d = (0.4 + roofRng() * 0.6) * (tr.variant === 2 ? 6 : 4.5);
+      const a = roofRng() * 6.283, d = (0.15 + roofRng() * 0.5) * (tr.variant === 2 ? 3.6 : 3);
       const x = tr.x + Math.cos(a) * d, z = tr.z + Math.sin(a) * d;
       if (env.blocked(x, z, 3.0, 0) || env.viewD(x, z) < 2) continue;
       const s = 0.75 + roofRng() * 0.45, yy = tr.y + tr.height * (0.68 + roofRng() * 0.24);
