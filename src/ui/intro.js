@@ -5,7 +5,7 @@ import { t } from '../i18n/index.js';
  * Reappears whenever pointer lock is released.
  * @param {HTMLElement} root
  * @param {{title: string, onEnter: () => void, onBack: () => void}} opts
- * @returns {{show: () => void, hide: () => void, dispose: () => void}}
+ * @returns {{visible: boolean, show: () => void, hide: () => void, dispose: () => void}}
  */
 export function createIntro(root, { title, onEnter, onBack }) {
   const el = document.createElement('div');
@@ -25,6 +25,7 @@ export function createIntro(root, { title, onEnter, onBack }) {
 
   root.append(el, back);
   return {
+    get visible() { return !el.classList.contains('hidden'); },
     show() { el.classList.remove('hidden'); back.hidden = false; btn.textContent = t('trail.resume'); },
     hide() { el.classList.add('hidden'); back.hidden = true; },
     dispose() { el.remove(); back.remove(); },

@@ -23,6 +23,7 @@ async function open(url) {
 
 fs.mkdirSync('shots', { recursive: true });
 let page = await open(BASE_URL);
+const stationsOnly = !!process.env.STATIONS_ONLY; // STATIONS_ONLY=1 skips the view shots
 await page.waitForSelector('.trail-card img');
 await page.waitForFunction(() => [...document.images].every((i) => i.complete));
 await page.waitForTimeout(500);
@@ -32,7 +33,7 @@ console.log('shots/home.png');
 
 for (const id of ids) {
   fs.mkdirSync(path.join('shots', id), { recursive: true });
-  for (let n = 1; n <= 6; n++) {
+  for (let n = 1; n <= (stationsOnly ? 0 : 6); n++) {
     page = await open(`${BASE_URL}#/${id}?view=${n}`); // fresh page = full load
     await page.waitForFunction(() => window.__sceneReady === true, null, { timeout: 120000 });
     const file = `shots/${id}/view-${n}.png`;
@@ -40,5 +41,42 @@ for (const id of ids) {
     console.log(file);
     await page.close();
   }
+}
+// Photo stations: camera in front of each one, then the overlay (desktop + 390 px) and the notebook.
+const ready = (p) => p.waitForFunction(() => window.__sceneReady === true && window.__galleryReady === true, null, { timeout: 180000 });
+const mobile = await browser.newContext({ viewport: { width: 390, height: 844 } });
+for (const id of ids) {
+  const dir = path.join('shots', id);
+  for (let n = 1; n <= 6; n++) {
+    page = await open(`${BASE_URL}#/${id}?station=${n}`);
+    await ready(page);
+    await page.screenshot({ path: `${dir}/station-${n}.png`, timeout: 300000 });
+    console.log(`${dir}/station-${n}.png`);
+    await page.close();
+  }
+  page = await open(`${BASE_URL}#/${id}?station=1&open=1`);
+  await ready(page);
+  await page.waitForSelector('.po-img img[data-full="1"]', { timeout: 60000 });
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: `${dir}/overlay.png`, timeout: 300000 });
+  console.log(`${dir}/overlay.png`);
+  await page.close();
+
+  page = await mobile.newPage();
+  page.on('pageerror', (e) => console.error('pageerror:', e.message));
+  await page.goto(`${BASE_URL}#/${id}?station=1&open=1`, { waitUntil: 'load', timeout: 90000 });
+  await ready(page);
+  await page.waitForSelector('.po-img img[data-full="1"]', { timeout: 60000 });
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: `${dir}/overlay-390.png`, timeout: 300000 });
+  console.log(`${dir}/overlay-390.png`);
+  await page.close();
+
+  page = await open(`${BASE_URL}#/${id}?station=1&notebook=1`);
+  await ready(page);
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: `${dir}/notebook.png`, timeout: 300000 });
+  console.log(`${dir}/notebook.png`);
+  await page.close();
 }
 await browser.close();

@@ -198,11 +198,6 @@ export function makeFoliage(env, o = {}) {
     atlas: env.atlas, softNormals: !!o.soft, translucency: o.translucency ?? 0.4,
     underside: o.underside ?? null, alphaTest: o.alphaTest ?? 0.45, alphaToCoverage: false,
   });
-  // createFoliageMaterial replaces onBeforeCompile without chaining the shared-uniform installer (fog, wind time...).
-  forEachFoliageMaterial(material, (m) => {
-    const base = THREE.Material.prototype.onBeforeCompile, own = m.onBeforeCompile;
-    if (own !== base) m.onBeforeCompile = function onBeforeCompile(shader, r) { base.call(this, shader, r); own.call(this, shader, r); };
-  });
   if (o.moss && applyMoss) applyMoss(material, o.moss);
   if (o.wind) forEachFoliageMaterial(material, (m) => applyWind(m, { weight: 'attribute', flutter: 0.25, ...o.wind }));
   return material;

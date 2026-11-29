@@ -28,5 +28,5 @@ for (const id of fs.readdirSync(trailsDir)) {
     if (!fs.existsSync(file)) await makeImage(file, palette[i % palette.length], b.commonName, b.scientificName);
   }
   const cover = path.join(trailsDir, id, 'cover.jpg');
-  if (!fs.existsSync(cover)) await makeImage(cover, '#2f5d3a', id.replace(/-/g, ' '), 'Trilhas de Passarinhada', 1200, 800);
+  if (!fs.existsSync(cover)) await sharp(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800"><rect width="100%" height="100%" fill="#2f5d3a"/></svg>')).jpeg().toFile(cover); // see scripts/cover-placeholder.mjs for a nicer one
 }

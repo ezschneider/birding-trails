@@ -59,14 +59,21 @@ export function createEnv(ctx, terrain) {
   // Extra clear radius per viewpoint: raised cameras (3-5 m) and the rim overview need open space around them.
   const viewPad = viewpoints.map((p, i) => (i === 5 ? 32 : p.position.y > 3 ? 2.5 : 0));
   /** Distance to the closest viewpoint camera position. */
-  const viewD = (x, z) => {
+  // Photo stations are planned before the flora: plants keep clear of their frame, post and sight line.
+  const discs = ctx?.stationClearance ?? [];
+  const stationD = (x, z) => {
     let m = Infinity;
+    for (let i = 0; i < discs.length; i++) m = Math.min(m, Math.hypot(x - discs[i].x, z - discs[i].z) - discs[i].radius);
+    return m;
+  };
+  const viewD = (x, z) => {
+    let m = stationD(x, z) + 3.2; // < 3.2 inside a station disc (viewD guards most species)
     for (let i = 0; i < views.length; i++) m = Math.min(m, Math.hypot(x - views[i].x, z - views[i].z) - viewPad[i]);
     return m;
   };
 
   const blocked = (x, z, trailClear, streamClear = 2.2) =>
-    trailD(x, z) < trailClear || streamD(x, z) < streamClear || bridgeD(x, z) < 3.5;
+    trailD(x, z) < trailClear || streamD(x, z) < streamClear || bridgeD(x, z) < 3.5 || stationD(x, z) < 0;
 
   const atlas = createLeafAtlas({ quality });
 

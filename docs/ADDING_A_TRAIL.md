@@ -94,3 +94,20 @@ LOD in `toInstancedMeshes`: per cell, levels near -> far -> impostor -> culled
 (`createSpecies({farParams, lodDistance, impostorParams, impostorDistance, cullDistance})`), centre-distance based with
 6% hysteresis, flags written only on change, impostors never cast shadows. Call
 `layer.setDistanceScale(QUALITY_DISTANCE_SCALE[q], QUALITY_LOD_SCALE[q])`; `layer.visibleInstances` is a cheap metric.
+
+## Photo stations (`src/engine/gallery/`)
+
+`world.js` loads nothing itself: `main.js` fetches `trail.dataUrl` (birds.json) and passes `birds` to `createWorld`.
+`planStations({terrain, birds, atmosphere})` places one station per bird in trail order (evenly spaced between 8% and 92%
+of `trail.length`, with jitter) by `habitat`, using only terrain (`sampleTrail`, `distanceToTrail`, `water.bodies[].polyline`,
+`water.streamDistance`, `groundAt`, `crossing.deck`; the `water` bird snaps to the nearest bank, so it may take a slot out of
+order). Trail-specific hooks:
+
+- `ctx.stationClearance` (passed to `buildFlora`): `{x, z, radius}[]` discs (frame, sight line, visitor spot) that plants
+  must avoid. Respect it in `avoid` callbacks (the Atlantic Forest does so in `flora/env.js`: `blocked` and `viewD`).
+- `trail.stationStyle` (optional): `'rustic' | 'floating'` or `{ style, byHabitat: {canopy: 'floating'}, wood: 0x4a3322 }`.
+  Default: wooden post/frame for low habitats, a snag trunk for `trunk`, a floating frame for `canopy`/`sky`.
+- Clearings for the `clearing` habitat come from `trail.atmosphere.shafts.spots`.
+- Thumbnails: `scripts/thumbs.mjs` writes `photos/thumbs/<file>` (800 px wide); the scene only loads those, the full photo
+  loads when the overlay opens. Photos keep their natural aspect ratio everywhere.
+- Debug URL params: `?station=N` (camera in front of station N), `&open=1` (overlay), `&notebook=1` (field notebook).

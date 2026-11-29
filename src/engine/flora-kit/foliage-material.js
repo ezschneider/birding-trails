@@ -51,7 +51,12 @@ export function createFoliageMaterial(o) {
     const c = new THREE.Color(o.underside.color);
     under.value.set(c.r, c.g, c.b, o.underside.amount ?? 0.7);
   }
-  mat.onBeforeCompile = function onBeforeCompile(shader) {
+  // Chain to whatever hook the material had (the shared-uniform installer on Material.prototype, resolved at
+  // compile time so install order does not matter). applyWind/applyMoss chain to this one in turn.
+  const ownHook = Object.prototype.hasOwnProperty.call(mat, 'onBeforeCompile') ? mat.onBeforeCompile : null;
+  mat.onBeforeCompile = function onBeforeCompile(shader, renderer) {
+    const base = ownHook || THREE.Material.prototype.onBeforeCompile;
+    if (base) base.call(this, shader, renderer);
     if (under) {
       shader.uniforms.uFoliageUnder = under;
       shader.fragmentShader = shader.fragmentShader

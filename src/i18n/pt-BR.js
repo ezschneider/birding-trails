@@ -10,6 +10,9 @@ export default {
   home: {
     birdCount: '{count} aves',
     birdCountOne: '1 ave',
+    progress: '{seen}/{total} aves vistas',
+    progressOne: '{seen}/1 ave vista',
+    totalProgress: 'Total: {seen} de {total} aves vistas',
   },
   trail: {
     enter: 'Entrar na trilha',
@@ -18,6 +21,21 @@ export default {
     loading: 'Carregando...',
     loadError: 'Não foi possível carregar a trilha.',
     notFound: 'Trilha não encontrada.',
-    instructions: 'Clique para capturar o mouse. Use W A S D para andar, Shift para correr e o mouse para olhar. Esc libera o mouse.',
+    instructions: 'Clique para capturar o mouse. Use W A S D para andar, Shift para correr e o mouse para olhar. Pressione E perto de uma moldura para ver a foto e Tab para abrir o caderno de campo. Esc libera o mouse.',
+  },
+  gallery: {
+    prompt: 'Pressione E / toque para ver',
+    lookUp: 'Algo brilha no alto: olhe para cima',
+    close: 'Fechar',
+    photoAlt: 'Foto de {name}',
+    photoLoading: 'Carregando foto em alta resolução...',
+    notebook: 'Caderno de campo',
+    notebookOpen: 'Caderno de campo ({seen}/{total}). Atalho: Tab',
+    notebookSummary: '{seen} de {total} aves vistas',
+    notebookHelp: 'Escolha uma ave para ir até a foto dela.',
+    seen: 'Vista',
+    missing: 'Ainda não vista',
+    goTo: 'Ir até a foto: {name}',
+    seenMark: 'Vista',
   },
 };

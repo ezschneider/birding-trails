@@ -4,6 +4,8 @@ import { trails } from './trails/index.js';
 import { showHome } from './ui/home.js';
 import { createIntro } from './ui/intro.js';
 import { createWorld } from './engine/world.js';
+import { loadBirds } from './engine/gallery/birds.js';
+import { createGalleryUI } from './ui/gallery-ui.js';
 
 const app = document.getElementById('app');
 let disposeCurrent = () => {};
@@ -61,8 +63,12 @@ async function route() {
   if (token !== routeToken) return; // route changed while loading
 
   const view = parseInt(params.get('view'), 10) || null;
-  const world = createWorld(trail, app, { view });
+  const station = parseInt(params.get('station'), 10) || null; // debug: stand in front of station N
+  const birds = await loadBirds(trail.dataUrl);
+  if (token !== routeToken) return;
+  const world = createWorld(trail, app, { view, station, birds });
   let intro = null;
+  let ui = null;
   if (!world.frozen) {
     intro = createIntro(app, {
       title: t(trail.titleKey),
@@ -70,9 +76,19 @@ async function route() {
       onBack: goHome,
     });
     world.controls.on('lock', () => intro.hide());
-    world.controls.on('unlock', () => intro.show());
+    // A gallery modal releases pointer lock on purpose: the intro must not pop up for it.
+    world.controls.on('unlock', () => { if (!ui?.modalOpen) intro.show(); });
   }
+  ui = createGalleryUI(app, world.gallery, {
+    controls: world.controls,
+    teleportTo: (i) => world.teleportTo(i),
+    isActive: () => !intro || !intro.visible,
+    onRelockFailed: () => intro?.show(),
+  });
+  if (station && params.get('open') === '1') ui.open(station - 1);
+  if (params.get('notebook') === '1') ui.openNotebook();
   disposeCurrent = () => {
+    ui.dispose();
     intro?.dispose();
     world.dispose();
   };

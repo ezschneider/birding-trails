@@ -1,13 +1,13 @@
 # PROGRESS
 
 ## Current phase
-Phase 3 — Gallery (next)
+Phase 4 — Sound, touch, guided tour + corridor/detail zones (next)
 
 ## Phases
 - [x] 0 Foundation
 - [x] 1 Terrain and atmosphere (3 critic rounds; no CRITICAL left)
 - [x] 2 Flora (3 critic rounds; leaf atlas)
-- [ ] 3 Gallery
+- [x] 3 Gallery (stations by habitat, overlay, notebook, ?station=N&open=1&notebook=1)
 - [ ] 4 Sound, touch, guided tour
 - [ ] 5 Polish
 - [ ] 6 Delivery
@@ -26,7 +26,10 @@ Phase 3 — Gallery (next)
 
 ## Open issues
 - ?bench=1 not implemented yet (Phase 5). Controls untested headless.
+- USER DECISION (2026-11-29): restrict walkable area to a corridor (~8-10 m from trail axis, wider at bridge/stations, soft push-back). Detail zones: 0-15 m full, 15-40 m reduced density + far LOD, >40 m painted backdrop cards (procedural forest silhouettes, layered in fog). Terrain mesh dense only near trail. Apply after Phase 3.
 - CI builds inside node:22-alpine (lockfile is musl; sharp needs matching platform).
+- Water station sits at the bridge (out of data order); guided tour should visit stations in trail order.
+- Keyboard flow (E/Tab/Esc/pointer-lock restore/focus trap) not yet browser-tested.
 - Only one agent should run `shots`/stop `dev` at a time (parallel runs collided).
 
 ## Unresolved critic findings (Phase 2 round 3 — PASS, carry to Phase 5)
