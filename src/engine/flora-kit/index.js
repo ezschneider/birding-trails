@@ -19,3 +19,4 @@ export { createFoliageMaterial, forEachFoliageMaterial } from './foliage-materia
 export { createLeafAtlas, tileRect, resolveTile, tileU, tileV, ATLAS_TILE_NAMES } from './leaf-atlas.js';
 export { createCrownCluster, addCrownCluster } from './crown.js';
 export { MeshBuilder, toRng } from './builder.js';
+export { createBackdrop, backdropPaint, BACKDROP_TILESETS, DEFAULT_BACKDROP_LAYERS } from './backdrop.js';

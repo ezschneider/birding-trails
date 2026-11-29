@@ -18,6 +18,7 @@ import { mulberry32 } from './util/rng.js';
  * @property {number} qx @property {number} qy @property {number} qz @property {number} qw rotation
  * @property {number} sx @property {number} sy @property {number} sz scale
  * @property {number} rand stable random in [0,1), used to pick the variant
+ * @property {number} [zone] 0 near, 1 mid, 2 far (set when `zones` was given)
  */
 
 /**
@@ -36,7 +37,17 @@ import { mulberry32 } from './util/rng.js';
  * @property {number} [rotationRandom=Math.PI*2] random yaw range (0 = no yaw)
  * @property {number} [tiltRandom=0] random extra tilt (radians)
  * @property {number} [yOffset=0] added to the terrain height
+ * @property {{zoneIndexAt:(x:number,z:number)=>number}} [zones] from `createZones(trail)`: enables per-zone density
+ *   (`zoneDensity`) and tags each transform with `zone` (0 near, 1 mid, 2 far). Note `count` is spread over all
+ *   `bounds`, so with zones pass a bounds/count pair sized for the near+mid area.
+ * @property {{near?:number, mid?:number, far?:number}} [zoneDensity] acceptance multipliers per zone (default 1/0.35/0)
  */
+
+/**
+ * Default minimum LOD level per zone for {@link toInstancedMeshes} (`zoneLod`): near instances may use any level,
+ * mid instances only far/impostor geometry (levels 1+), far-zone instances are normally never scattered.
+ */
+export const ZONE_LOD = Object.freeze([0, 1, 1]);
 
 const UP = new THREE.Vector3(0, 1, 0);
 const _qa = new THREE.Quaternion();
@@ -71,12 +82,19 @@ export function scatter(o) {
   const yaw = o.rotationRandom ?? Math.PI * 2, tilt = o.tiltRandom ?? 0, align = o.alignToNormal ?? 0;
   const out = [];
   const needNormal = align > 0 || slopeMax < Math.PI / 2;
+  const zd = o.zoneDensity || {};
+  const zoneMult = [zd.near ?? 1, zd.mid ?? 0.35, zd.far ?? 0];
 
   for (let k = 0; k < order.length && out.length < o.count; k++) {
     const ci = order[k] % nx, cj = (order[k] / nx) | 0;
     const x = b.minX + (ci + rng()) * cell, z = b.minZ + (cj + rng()) * cell;
     const roll = rng(); // always consume to keep determinism independent of rejections
     if (x > b.maxX || z > b.maxZ) continue;
+    let zone = 0;
+    if (o.zones) {
+      zone = o.zones.zoneIndexAt(x, z);
+      if (roll > zoneMult[zone]) continue;
+    }
     if (o.densityAt && roll > o.densityAt(x, z)) continue;
     if (o.avoid && o.avoid(x, z)) continue;
     const y = o.heightAt(x, z);
@@ -119,7 +137,7 @@ export function scatter(o) {
     const sy = o.scaleYRange ? o.scaleYRange[0] + (o.scaleYRange[1] - o.scaleYRange[0]) * rng() : 1;
     out.push({
       x, y: y + (o.yOffset || 0), z, qx: _qa.x, qy: _qa.y, qz: _qa.z, qw: _qa.w,
-      sx: s, sy: s * sy, sz: s, rand: rng(),
+      sx: s, sy: s * sy, sz: s, rand: rng(), zone,
     });
   }
   return out;
@@ -156,6 +174,8 @@ const LOD_HYSTERESIS = 0.06;
  * @param {number} [o.lodDistance] overrides species.lodDistance (near -> far)
  * @param {number} [o.impostorDistance] overrides species.impostorDistance (far -> impostor)
  * @param {number} [o.cullDistance] overrides species.cullDistance
+ * @param {readonly number[]} [o.zoneLod] minimum LOD level per transform zone (see {@link ZONE_LOD}); transforms are
+ *   split into separate cells per minimum level. A level the species lacks falls back to the next more detailed one.
  * @param {boolean} [o.castShadow=false]
  * @param {boolean} [o.receiveShadow=false]
  * @returns {FloraLayer}
@@ -174,10 +194,12 @@ export function toInstancedMeshes(species, transforms, material, o = {}) {
   const group = new THREE.Group();
   const depthMat = material.userData && material.userData.depthMaterial || null;
 
+  const zoneLod = o.zoneLod || null;
   /** @type {Map<string, Transform[][]>} */
   const cells = new Map();
   for (const t of transforms) {
-    const id = Math.floor(t.x / cellSize) + ',' + Math.floor(t.z / cellSize);
+    const minLv = zoneLod ? zoneLod[t.zone ?? 0] ?? 0 : 0;
+    const id = Math.floor(t.x / cellSize) + ',' + Math.floor(t.z / cellSize) + ',' + minLv;
     let c = cells.get(id);
     if (!c) { c = []; for (let k = 0; k < K; k++) c.push([]); cells.set(id, c); }
     c[Math.min(K - 1, Math.floor(t.rand * K))].push(t);
@@ -205,7 +227,7 @@ export function toInstancedMeshes(species, transforms, material, o = {}) {
   /** @type {{cx:number, cz:number, r:number, n:number, level:number, lv:THREE.InstancedMesh[][]}[]} */
   const cellList = [];
   for (const [id, lists] of cells) {
-    const [ix, iz] = id.split(',').map(Number);
+    const [ix, iz, minLv] = id.split(',').map(Number);
     const near = [], far = [], imp = [];
     let n = 0;
     for (let k = 0; k < K; k++) {
@@ -215,7 +237,7 @@ export function toInstancedMeshes(species, transforms, material, o = {}) {
       if (hasFar) far.push(make(sp.far[k], lists[k], !!o.castShadow));
       if (hasImp) imp.push(make(sp.impostor[k], lists[k], false));
     }
-    cellList.push({ cx: (ix + 0.5) * cellSize, cz: (iz + 0.5) * cellSize, r: cellSize * 0.7072, n, level: -1, lv: [near, far, imp] });
+    cellList.push({ cx: (ix + 0.5) * cellSize, cz: (iz + 0.5) * cellSize, r: cellSize * 0.7072, n, level: -1, shown: -1, minLv, lv: [near, far, imp] });
   }
   // start hidden; the first update() picks the levels
   for (const ch of group.children) ch.visible = false;
@@ -241,10 +263,12 @@ export function toInstancedMeshes(species, transforms, material, o = {}) {
         // move outward when clearly beyond a boundary, inward when clearly inside it (hysteresis)
         while (lv < 3 && (lv === 2 ? dEdge : d) > thr[lv] * (1 + LOD_HYSTERESIS)) lv++;
         while (lv > 0 && (lv === 3 ? dEdge : d) < thr[lv - 1] * (1 - LOD_HYSTERESIS)) lv--;
-        if (lv !== c.level) {
-          c.level = lv;
+        c.level = lv;
+        const shown = lv === 3 ? 3 : lv < c.minLv ? c.minLv : lv; // zone minimum LOD (mid zone: far/impostor only)
+        if (shown !== c.shown) {
+          c.shown = shown;
           // levels without meshes fall back to the next more detailed one
-          let eff = lv;
+          let eff = shown;
           if (eff === 2 && !hasImp) eff = 1;
           if (eff === 1 && !hasFar) eff = 0;
           for (let L = 0; L < 3; L++) {

@@ -6,6 +6,16 @@ import { createIntro } from './ui/intro.js';
 import { createWorld } from './engine/world.js';
 import { loadBirds } from './engine/gallery/birds.js';
 import { createGalleryUI } from './ui/gallery-ui.js';
+import { createMenu } from './ui/menu.js';
+
+const TOUR_KEY = 'birding-trails.tour';
+function getTourPref(isTouch) {
+  try { const v = localStorage.getItem(TOUR_KEY); if (v === 'on' || v === 'off') return v === 'on'; } catch { /* storage unavailable */ }
+  return isTouch;
+}
+function saveTourPref(on) {
+  try { localStorage.setItem(TOUR_KEY, on ? 'on' : 'off'); } catch { /* storage unavailable */ }
+}
 
 const app = document.getElementById('app');
 let disposeCurrent = () => {};
@@ -64,30 +74,84 @@ async function route() {
 
   const view = parseInt(params.get('view'), 10) || null;
   const station = parseInt(params.get('station'), 10) || null; // debug: stand in front of station N
+  const tourSpeed = parseFloat(params.get('tourSpeed')) || 1;   // debug: guided-tour time acceleration
   const birds = await loadBirds(trail.dataUrl);
   if (token !== routeToken) return;
-  const world = createWorld(trail, app, { view, station, birds });
+  const world = createWorld(trail, app, { view, station, birds, tourSpeed });
+  const { tour, audio, controls } = world;
+  const isTouch = world.touch;
   let intro = null;
   let ui = null;
+  let menu = null;
+
+  // Guided tour mode: default on touch devices, a persisted toggle on desktop.
+  let tourMode = getTourPref(isTouch);
+  const setTourMode = (on) => {
+    tourMode = on;
+    saveTourPref(on);
+    if (on) { if (intro && !intro.visible) tour.start(); else if (!intro) tour.start(); } else tour.stop();
+    menu?.refresh();
+  };
+  const begin = () => {
+    audio.start();
+    if (tourMode && (tour.state === 'off' || tour.state === 'done')) tour.start();
+    else if (tourMode && tour.state === 'paused') tour.resume();
+  };
+
   if (!world.frozen) {
     intro = createIntro(app, {
       title: t(trail.titleKey),
-      onEnter: () => world.controls.lock(),
+      touch: isTouch,
+      onEnter: () => { if (isTouch) { intro.hide(); begin(); } else controls.lock(); },
       onBack: goHome,
+      onMenu: () => menu?.open(),
     });
-    world.controls.on('lock', () => intro.hide());
+    controls.on('lock', () => { intro.hide(); begin(); });
     // A gallery modal releases pointer lock on purpose: the intro must not pop up for it.
-    world.controls.on('unlock', () => { if (!ui?.modalOpen) intro.show(); });
+    controls.on('unlock', () => { if (!ui?.modalOpen) { tour.pause(); intro.show(); } });
   }
+  const onGesture = () => audio.start();
+  window.addEventListener('pointerdown', onGesture, { once: true });
+  window.addEventListener('keydown', onGesture, { once: true });
+
   ui = createGalleryUI(app, world.gallery, {
-    controls: world.controls,
-    teleportTo: (i) => world.teleportTo(i),
+    controls,
+    teleportTo: (i) => { tour.pause(); world.teleportTo(i); },
     isActive: () => !intro || !intro.visible,
     onRelockFailed: () => intro?.show(),
+    onModalOpen: (kind) => { if (kind !== 'photo') tour.pause(); },
+    onModalClose: (kind) => {
+      // Closing the photo a tour stop opened sends the tour on after a short beat.
+      if (kind === 'photo' && tour.state === 'dwell') setTimeout(() => { if (tour.state === 'dwell') tour.resume(); }, 600);
+    },
+  });
+  menu = createMenu(app, {
+    ui, world, isTouch,
+    tourOn: () => tourMode,
+    setTourOn: setTourMode,
+    tourPaused: () => !tour.active,
+    toggleTourPause: () => { if (tour.active) tour.pause(); else if (tour.state === 'paused') tour.resume(); else tour.start(); },
+    onBack: goHome,
+  });
+  tour.on('state', () => menu.refresh());
+  tour.on('stop', (st) => {
+    if (st) ui.open(st.index);
+    else { ui.close(); tour.resume(); } // dwell timed out
+  });
+  tour.on('end', () => {
+    const note = document.createElement('div');
+    note.className = 'g-hint g-toast';
+    note.setAttribute('role', 'status');
+    note.textContent = t('menu.tourEnd');
+    app.appendChild(note);
+    setTimeout(() => note.remove(), 8000);
   });
   if (station && params.get('open') === '1') ui.open(station - 1);
   if (params.get('notebook') === '1') ui.openNotebook();
   disposeCurrent = () => {
+    window.removeEventListener('pointerdown', onGesture);
+    window.removeEventListener('keydown', onGesture);
+    menu.dispose();
     ui.dispose();
     intro?.dispose();
     world.dispose();

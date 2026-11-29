@@ -7,15 +7,21 @@ import { t } from '../i18n/index.js';
  * @param {{title: string, onEnter: () => void, onBack: () => void}} opts
  * @returns {{visible: boolean, show: () => void, hide: () => void, dispose: () => void}}
  */
-export function createIntro(root, { title, onEnter, onBack }) {
+export function createIntro(root, { title, onEnter, onBack, onMenu, touch = false }) {
   const el = document.createElement('div');
   el.className = 'overlay';
   el.innerHTML = '<h1></h1><p class="instr"></p><button class="btn" type="button"></button>';
   el.querySelector('h1').textContent = title;
-  el.querySelector('.instr').textContent = t('trail.instructions');
+  el.querySelector('.instr').textContent = t(touch ? 'trail.instructionsTouch' : 'trail.instructions');
   const btn = el.querySelector('.btn');
   btn.textContent = t('trail.enter');
   btn.addEventListener('click', onEnter);
+
+  const menuBtn = document.createElement('button');
+  menuBtn.className = 'link menu-link';
+  menuBtn.type = 'button';
+  menuBtn.textContent = t('menu.title');
+  menuBtn.addEventListener('click', () => onMenu?.());
 
   const back = document.createElement('button');
   back.className = 'link';
@@ -23,11 +29,11 @@ export function createIntro(root, { title, onEnter, onBack }) {
   back.textContent = '← ' + t('trail.backHome');
   back.addEventListener('click', onBack);
 
-  root.append(el, back);
+  root.append(el, back, menuBtn);
   return {
     get visible() { return !el.classList.contains('hidden'); },
-    show() { el.classList.remove('hidden'); back.hidden = false; btn.textContent = t('trail.resume'); },
-    hide() { el.classList.add('hidden'); back.hidden = true; },
-    dispose() { el.remove(); back.remove(); },
+    show() { el.classList.remove('hidden'); back.hidden = false; menuBtn.hidden = false; btn.textContent = t('trail.resume'); },
+    hide() { el.classList.add('hidden'); back.hidden = true; menuBtn.hidden = true; },
+    dispose() { el.remove(); back.remove(); menuBtn.remove(); },
   };
 }

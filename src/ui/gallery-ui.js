@@ -29,7 +29,7 @@ function el(tag, className, text) {
  * }} opts isActive: false while the intro screen covers the scene
  * @returns {{open: (i: number) => void, openNotebook: () => void, close: () => void, readonly modalOpen: boolean, dispose: () => void}}
  */
-export function createGalleryUI(root, gallery, { controls, teleportTo, isActive, onRelockFailed }) {
+export function createGalleryUI(root, gallery, { controls, teleportTo, isActive, onRelockFailed, onModalClose, onModalOpen }) {
   const stations = gallery.stations;
   const total = stations.length;
   let modal = null; // { kind, el, returnFocus, wasLocked }
@@ -75,6 +75,7 @@ export function createGalleryUI(root, gallery, { controls, teleportTo, isActive,
     if (modal) closeModal(false);
     const wasLocked = controls.locked;
     modal = { kind, el: node, returnFocus: document.activeElement, wasLocked };
+    onModalOpen?.(kind);
     if (wasLocked) document.exitPointerLock?.();
     root.appendChild(node);
     hintEl.hidden = true;
@@ -86,13 +87,14 @@ export function createGalleryUI(root, gallery, { controls, teleportTo, isActive,
   /** @param {boolean} relock request pointer lock again if it was active before */
   function closeModal(relock = true) {
     if (!modal) return;
-    const { el: node, returnFocus, wasLocked } = modal;
+    const { el: node, returnFocus, wasLocked, kind } = modal;
     modal = null;
     node.remove();
     if (returnFocus && document.contains(returnFocus) && !wasLocked) returnFocus.focus?.();
     else document.activeElement?.blur?.();
     refreshPrompt();
     hintEl.hidden = !(hintSt && !near);
+    onModalClose?.(kind);
     if (relock && wasLocked) {
       controls.lock();
       setTimeout(() => { if (!controls.locked) onRelockFailed?.(); }, 350);
@@ -228,6 +230,11 @@ export function createGalleryUI(root, gallery, { controls, teleportTo, isActive,
     open,
     openNotebook,
     close: () => closeModal(),
+    /** Shows a custom dialog node (menu) with the same focus / pointer-lock handling. */
+    showModal(node, kind = 'menu') { openModal(kind, node); },
+    closeModal: (relock = true) => closeModal(relock),
+    hud,
+    prompt,
     get modalOpen() { return !!modal; },
     refresh() { refreshHud(); refreshPrompt(); },
     dispose() {

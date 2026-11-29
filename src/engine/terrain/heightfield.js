@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { smoothstep } from './polyline.js';
+import { buildAdaptiveGeometry, ADAPTIVE_RESOLUTION } from './adaptive.js';
 
 /**
  * @typedef {{minX:number, maxX:number, minZ:number, maxZ:number}} Bounds
@@ -11,14 +12,32 @@ import { smoothstep } from './polyline.js';
 export const TERRAIN_SEGMENTS = { high: 640, medium: 448, low: 288 };
 
 /**
+ * Detail focus list for the adaptive terrain, derived from a `buildTerrain()` result: the trail (full detail within
+ * 25 m), the water bodies (within 6 m) and anything the trail lists in `terrain.lodFocus` (`TerrainFocus[]`).
+ * @param {{trail?: {polyline: object}, water?: {streamDistance: Function}, lodFocus?: object[]}} terrain
+ * @returns {import('./adaptive.js').TerrainFocus[]}
+ */
+export function terrainFocus(terrain) {
+  const f = [];
+  if (terrain.trail?.polyline) f.push({ polyline: terrain.trail.polyline, radius: 25 });
+  if (terrain.water?.streamDistance) f.push({ distance: terrain.water.streamDistance, radius: 6 });
+  if (terrain.lodFocus) f.push(...terrain.lodFocus);
+  return f;
+}
+
+/**
  * Builds a vertex-coloured heightfield mesh with analytic-style normals (central differences).
+ * With `opts.focus` (see {@link terrainFocus}) the mesh is adaptive: ~0.5 m spacing near the focus features, down to
+ * 8 m far away, crack-free (see adaptive.js). Without it, a uniform grid is used.
  * @param {(x:number, z:number) => number} heightAt
  * @param {Bounds} bounds
- * @param {{quality?: 'high'|'medium'|'low', segments?: number, colorAt?: ColorAt}} [opts]
- *   segments overrides the quality-derived resolution
- * @returns {THREE.Mesh}
+ * @param {{quality?: 'high'|'medium'|'low', segments?: number, colorAt?: ColorAt,
+ *   focus?: import('./adaptive.js').TerrainFocus[]}} [opts]
+ *   segments overrides the quality-derived resolution (and forces the uniform grid)
+ * @returns {THREE.Mesh} `mesh.userData.triangles` holds the triangle count
  */
 export function buildTerrainMesh(heightAt, bounds, opts = {}) {
+  if (opts.focus?.length && !opts.segments) return buildAdaptiveMesh(heightAt, bounds, opts);
   const segments = opts.segments ?? TERRAIN_SEGMENTS[opts.quality ?? 'high'] ?? 240;
   const w = bounds.maxX - bounds.minX;
   const d = bounds.maxZ - bounds.minZ;
@@ -72,6 +91,23 @@ export function buildTerrainMesh(heightAt, bounds, opts = {}) {
   geo.setIndex(new THREE.BufferAttribute(idx, 1));
   const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true }));
   mesh.name = 'terrain';
+  mesh.userData.triangles = segments * segments * 2;
+  return mesh;
+}
+
+function buildAdaptiveMesh(heightAt, bounds, opts) {
+  const defaultColor = (x, z, h, slope, out) => {
+    out.setHSL(0.27, 0.35, 0.18 + 0.06 * smoothstep(0, 12, h));
+    out.lerp(_rock, smoothstep(0.5, 1, slope));
+  };
+  const geo = buildAdaptiveGeometry(heightAt, bounds, {
+    focus: opts.focus,
+    resolution: ADAPTIVE_RESOLUTION[opts.quality ?? 'high'],
+    colorAt: opts.colorAt ?? defaultColor,
+  });
+  const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true }));
+  mesh.name = 'terrain';
+  mesh.userData.triangles = geo.index.count / 3;
   return mesh;
 }
 

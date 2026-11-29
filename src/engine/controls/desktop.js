@@ -11,17 +11,21 @@ const SENSITIVITY = 0.0022;
  * @param {{heightAt:(x:number,z:number)=>number, bounds:{minX:number,maxX:number,minZ:number,maxZ:number}}} terrain
  * @param {{x:number,z:number,radius:number}[]} [colliders] circular trunk colliders (pushed out of each frame)
  */
-export function createDesktopControls(camera, dom, terrain, colliders = []) {
+export function createDesktopControls(camera, dom, terrain, colliders = [], opts = {}) {
+  const corridor = opts.corridor ?? null;
   camera.rotation.order = 'YXZ';
   let yaw = 0, pitch = 0, bobT = 0;
   let locked = false;
   const keys = { w: false, a: false, s: false, d: false, shift: false };
-  const listeners = { lock: [], unlock: [] };
+  const listeners = { lock: [], unlock: [], input: [] };
+  const axes = { f: 0, r: 0, run: false }; // external (touch) movement input
+  const emitInput = () => { const a = listeners.input; for (let i = 0; i < a.length; i++) a[i](); };
 
   function applyRotation() { camera.rotation.set(pitch, yaw, 0); }
 
   function onMove(e) {
     if (!locked) return;
+    if (Math.abs(e.movementX) + Math.abs(e.movementY) > 3) emitInput();
     yaw -= e.movementX * SENSITIVITY;
     pitch -= e.movementY * SENSITIVITY;
     pitch = Math.max(-1.45, Math.min(1.45, pitch));
@@ -37,7 +41,7 @@ export function createDesktopControls(camera, dom, terrain, colliders = []) {
       default:
     }
   }
-  const onKeyDown = (e) => setKey(e, true);
+  const onKeyDown = (e) => { setKey(e, true); if (e.code.startsWith("Key") && "WASD".includes(e.code[3]) || e.code.startsWith("Arrow")) emitInput(); };
   const onKeyUp = (e) => setKey(e, false);
   function onLockChange() {
     locked = document.pointerLockElement === dom;
@@ -52,9 +56,13 @@ export function createDesktopControls(camera, dom, terrain, colliders = []) {
 
   return {
     get locked() { return locked; },
+    /** Analog movement from touch: f forward, r right (-1..1), run. */
+    setAxes(f, r, run) { axes.f = f; axes.r = r; axes.run = run; if (f !== 0 || r !== 0) emitInput(); },
+    /** Rotates the view by pixel-like deltas (touch drag). */
+    look(dx, dy) { yaw -= dx * SENSITIVITY * 1.4; pitch = Math.max(-1.45, Math.min(1.45, pitch - dy * SENSITIVITY * 1.4)); applyRotation(); emitInput(); },
     /** Requests pointer lock. */
     lock() { dom.requestPointerLock?.(); },
-    /** @param {'lock'|'unlock'} ev @param {() => void} fn */
+    /** @param {'lock'|'unlock'|'input'} ev (input: the visitor moved or looked by hand) @param {() => void} fn */
     on(ev, fn) { listeners[ev].push(fn); },
     /** Places the camera at a position looking at a target (plain {x,y,z} objects). */
     setPose(position, target) {
@@ -70,13 +78,13 @@ export function createDesktopControls(camera, dom, terrain, colliders = []) {
     },
     /** @param {number} dt seconds */
     update(dt) {
-      const f = (keys.w ? 1 : 0) - (keys.s ? 1 : 0);
-      const r = (keys.d ? 1 : 0) - (keys.a ? 1 : 0);
+      const f = Math.max(-1, Math.min(1, (keys.w ? 1 : 0) - (keys.s ? 1 : 0) + axes.f));
+      const r = Math.max(-1, Math.min(1, (keys.d ? 1 : 0) - (keys.a ? 1 : 0) + axes.r));
       const p = camera.position;
       let moving = false;
       if (f !== 0 || r !== 0) {
         const len = Math.hypot(f, r);
-        const speed = (keys.shift ? RUN_SPEED : WALK_SPEED) * dt / len;
+        const speed = ((keys.shift || axes.run) ? RUN_SPEED : WALK_SPEED) * dt / Math.max(1, len);
         const sy = Math.sin(yaw), cy = Math.cos(yaw);
         // forward = (-sin yaw, -cos yaw); right = (cos yaw, -sin yaw)
         p.x += (-sy * f + cy * r) * speed;
@@ -94,10 +102,11 @@ export function createDesktopControls(camera, dom, terrain, colliders = []) {
           }
         }
       }
+      if (corridor && moving) corridor.push(p, dt);
       const b = terrain.bounds;
       if (p.x < b.minX) p.x = b.minX; else if (p.x > b.maxX) p.x = b.maxX;
       if (p.z < b.minZ) p.z = b.minZ; else if (p.z > b.maxZ) p.z = b.maxZ;
-      if (moving) bobT += dt * (keys.shift ? 11 : 7.5);
+      if (moving) bobT += dt * ((keys.shift || axes.run) ? 11 : 7.5);
       const bob = moving ? Math.sin(bobT) * 0.035 : 0;
       p.y = terrain.heightAt(p.x, p.z) + EYE_HEIGHT + bob;
     },

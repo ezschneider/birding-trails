@@ -111,3 +111,52 @@ order). Trail-specific hooks:
 - Thumbnails: `scripts/thumbs.mjs` writes `photos/thumbs/<file>` (800 px wide); the scene only loads those, the full photo
   loads when the overlay opens. Photos keep their natural aspect ratio everywhere.
 - Debug URL params: `?station=N` (camera in front of station N), `&open=1` (overlay), `&notebook=1` (field notebook).
+
+## Adaptive terrain (`terrain/adaptive.js`, `heightfield.js`)
+
+`world.js` calls `buildTerrainMesh(ground, bounds, { quality, colorAt, focus: terrainFocus(terrain) })`. The mesh is made of
+8 m blocks whose resolution depends on the distance to the trail (`terrain.trail.polyline`, full detail within 25 m, 0.5 m
+spacing on `high`) and to water (`terrain.water.streamDistance`, within 6 m); rings at 45 / 70 / 110 m use 1 / 2 / 4 m and
+the rest 8 m. Seams are crack-free (the finer block edge snaps to the coarser one). Trails need nothing: extra detail
+spots can be listed in `terrain.lodFocus = [{ distance: (x, z) => metres, radius }]`. `mesh.userData.triangles` has the count
+(atlantic-forest, `high`: ~820k -> ~230k). Pass `segments` to get the old uniform grid.
+
+## Detail zones (`terrain/zones.js`, `scatter.js`)
+
+The visitor stays within ~15 m of the trail, so cost goes where they can see it:
+
+```js
+const zones = createZones(trail);                       // near 0-15 m, mid 15-40 m, far > 40 m (override: {nearMax, midMax})
+zones.zoneAt(x, z);                                     // 'near' | 'mid' | 'far' ; zones.zoneIndexAt -> 0|1|2 ; zones.distance(x, z)
+const transforms = scatter({ ..., zones, zoneDensity: { near: 1, mid: 0.3, far: 0 } });   // per-species multipliers, tags t.zone
+const layer = toInstancedMeshes(species, transforms, mat, { zoneLod: ZONE_LOD });         // mid instances: far/impostor geometry only
+// or compose manually: densityAt: zones.densityAt({ near: 1, mid: 0.3, far: 0 }, baseDensityFn)
+```
+
+`count` in `scatter` is spread over all `bounds`; size it for the near+mid area. A species without far geometry shows its near
+mesh in the mid zone. `zoneLod` splits cells per minimum level (a few more draw calls); `far` is normally 0 density.
+
+## Backdrop (`flora-kit/backdrop.js`)
+
+Painted forest wall for everything beyond the mid zone: one draw call per layer, no per-frame cost. Each layer is a ring of
+quads at a minimum distance from the trail that follows the terrain, textured with a generated grey-scale silhouette strip
+(trunks, crowns, palms, tree ferns, lianas; alpha cutout). `tint` multiplies it and the scene fog gives atmospheric perspective,
+so make nearer layers darker. `kind: 'canopy'` makes a hanging crown band above the visitor.
+
+```js
+// in the trail definition (src/trails/<id>/index.js); world.js builds it
+backdrop: {
+  seed: 5, tileset: 'rainforest',                  // or 'savanna' or a custom { id, wall: [...], canopy: [...] } (see backdropPaint)
+  wind: { strength: 0.6 },                         // optional sway via applyWind (uv.y weight); default off
+  layers: [
+    { distance: 45,  height: 38, tint: 0x1d3322, density: 1 },
+    { distance: 70,  height: 55, tint: 0x28442f, density: 1 },
+    { distance: 110, height: 80, tint: 0x375a43, density: 0.9 },
+    { distance: 55,  height: 26, tint: 0x16281b, kind: 'canopy', baseY: 16 },
+  ],                                               // omitted -> DEFAULT_BACKDROP_LAYERS
+}
+```
+
+Or call `createBackdrop({ trail, heightAt, layers, seed, tileset, quality, wind })` yourself and `scene.add(result.group)`.
+A custom tileset element is `{ weight, height: [minFrac, maxFrac], draw(ctx, rng, {x, y, h, v, u}) }` painting grey-scale with
+the `backdropPaint` helpers (`crown`, `trunk`, `frond`, `liana`, `blob`).
