@@ -51,34 +51,46 @@ void main() {
   // r: 0 at the centreline, ~0.85 at the waterline (ribbon is wider than the carved channel), 1 at the ribbon edge
   float r = abs( vUv.x * 2.0 - 1.0 );
   float shallow = smoothstep( 0.2, 0.8, r );
-  vec3 body = mix( uColor, uShallow, shallow * 0.8 );
-  float fres = pow( 1.0 - clamp( dot( n, v ), 0.0, 1.0 ), 3.0 );
-  // canopy-tinted sky, muted: the stream sits under trees so the reflection stays dark and green
-  vec3 sky = 0.38 * mix( uSkyHorizon, uSkyTop, clamp( reflect( -v, n ).y * 1.5, 0.0, 1.0 ) ) * vec3( 0.8, 0.95, 0.85 );
-  vec3 col = mix( body, sky, clamp( 0.03 + fres * 0.3, 0.0, 0.2 ) );
+  // tea-brown body: darker amber in the middle, lighter amber over the shallows
+  vec3 body = mix( uColor, uShallow, shallow * 0.85 );
+  body *= 0.9 + 0.25 * h0;
+  float ndv = clamp( dot( n, v ), 0.0, 1.0 );
+  float fres = pow( 1.0 - ndv, 3.0 );
+  // fake environment: bright green-gold canopy near the horizon, pale sky above, warmed by the sun colour
+  vec3 rd = reflect( -v, n );
+  vec3 env = mix( uSkyHorizon, uSkyTop, clamp( rd.y * 1.3, 0.0, 1.0 ) );
+  env = mix( env * vec3( 0.8, 0.82, 0.5 ), uSunColor * vec3( 0.9, 0.8, 0.4 ), 0.3 ) * 0.6;
+  // base reflectance plus Fresnel: the grazing view along the trail turns the surface bright
+  float refl = clamp( 0.05 + fres * 0.5, 0.0, 0.45 );
+  vec3 col = mix( body, env, refl * ( 1.0 - 0.5 * shallow ) );
   // the bed shows through in the shallows
-  col = mix( col, uBed * ( 0.8 + 0.35 * h0 ), shallow * 0.55 + 0.2 );
+  col = mix( col, uBed * ( 0.9 + 0.35 * h0 ), shallow * 0.4 + 0.1 );
 
-  // sun glints on the moving ripples
+  // sun glints on the moving ripples: broad sheen plus sparkling flecks where the light breaks through the canopy
   vec3 hv = normalize( v + uSunDir );
-  float spec = pow( max( dot( n, hv ), 0.0 ), 140.0 );
-  col += uSunColor * min( spec, 1.0 ) * 0.18;
+  float ndh = max( dot( n, hv ), 0.0 );
+  col += uSunColor * ( pow( ndh, 60.0 ) * 0.25 + pow( ndh, 400.0 ) * 1.6 );
+  float spark = smoothstep( 0.82, 0.96, atmoNoise( vWorld.xz * 5.5 + vec2( 0.0, -uTime * 0.6 ) ) * 0.6 + h0 * 0.4 );
+  col += uSunColor * vec3( 1.0, 0.85, 0.55 ) * spark * 0.5;
 
   // flow ripples: crests streaming downstream
-  col = mix( col, uFoam, smoothstep( 0.9, 1.35, h0 ) * 0.1 );
-  // shoreline foam
+  col = mix( col, uFoam, smoothstep( 0.9, 1.35, h0 ) * 0.12 );
+  // lighter wet rim along the waterline
   float shoreLine = smoothstep( 0.55, 0.8, r ) * ( 1.0 - smoothstep( 0.8, 0.95, r ) );
   float foamN = smoothstep( 0.4, 0.8, atmoNoise( vec2( vUv.x * 16.0, vUv.y * 1.1 - uTime * uFlow * 0.5 ) ) );
-  col = mix( col, uFoam, clamp( shoreLine * ( 0.05 + 0.3 * foamN ), 0.0, 0.3 ) );
-  col = min( col, vec3( 0.5 ) ); // never let water clip to white
+  col = mix( col, uFoam, clamp( shoreLine * ( 0.12 + 0.35 * foamN ), 0.0, 0.45 ) );
+  col = min( col, vec3( 0.85 ) );
 
   // opaque in the deep middle, translucent in the shallows, fully faded before the ribbon edge
-  float alpha = uOpacity * mix( 1.0, 0.35, shallow ) * ( 1.0 - smoothstep( 0.55, 0.93, r ) * 0.9 );
+  float alpha = uOpacity * mix( 1.0, 0.5, shallow ) * ( 1.0 - smoothstep( 0.6, 0.95, r ) * 0.85 );
   alpha *= 1.0 - smoothstep( 0.9, 1.0, r );
-  gl_FragColor = vec4( col, clamp( alpha + fres * 0.1 * ( 1.0 - shallow ), 0.0, 1.0 ) );
+  gl_FragColor = vec4( col, clamp( alpha + fres * 0.2 * ( 1.0 - shallow ), 0.0, 1.0 ) );
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
-  #include <fog_fragment>
+  // water keeps more of its colour under fog so it does not wash out to a grey band
+  #ifdef USE_FOG
+  gl_FragColor.rgb = mix( gl_FragColor.rgb, atmoFogColor( vFogWorld ), atmoFogAmount( vFogWorld ) * 0.55 );
+  #endif
 }`;
 
 /**
@@ -97,11 +109,11 @@ export function createFlowingWaterMaterial(o = {}) {
     fog: true,
     uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
       uTime: { value: 0 },
-      uColor: { value: new THREE.Color(o.color ?? 0x232d1c) },
-      uShallow: { value: new THREE.Color(o.shallow ?? 0x4a3f26) },
-      uFoam: { value: new THREE.Color(o.foam ?? 0x98a28c) },
-      uBed: { value: new THREE.Color(o.bed ?? 0x2e251a) },
-      uOpacity: { value: o.opacity ?? 0.8 },
+      uColor: { value: new THREE.Color(o.color ?? 0x3a2a12) },
+      uShallow: { value: new THREE.Color(o.shallow ?? 0x7d5a26) },
+      uFoam: { value: new THREE.Color(o.foam ?? 0x9c8450) },
+      uBed: { value: new THREE.Color(o.bed ?? 0x5a4222) },
+      uOpacity: { value: o.opacity ?? 0.92 },
       uFlow: { value: o.flow ?? 0.9 },
     }]),
   });

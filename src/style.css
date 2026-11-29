@@ -61,10 +61,10 @@ button:focus-visible { outline: 3px solid #ffe08a; outline-offset: 2px; }
   color: #fff; cursor: pointer; background: rgba(14, 24, 17, .85); border: 1px solid #8fbf7a; border-radius: 50%; }
 .g-close:hover { background: #3a6131; }
 
-.po-card { margin: 0; width: 100%; height: 100%; display: grid; grid-template-rows: minmax(0, 1fr) auto;
-  padding: 12px 12px 0; }
-.po-img { position: relative; min-height: 0; margin-top: 44px; }
-.po-img img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; }
+.po-card { margin: 0; width: 100%; height: 100%; display: flex; flex-direction: column; justify-content: center; align-items: center;
+  padding: 56px 12px 8px; }
+.po-img { display: flex; justify-content: center; width: 100%; }
+.po-img img { display: block; width: min(100%, calc((100vh - 260px) * var(--ar, 1.5))); width: min(100%, calc((100dvh - 260px) * var(--ar, 1.5))); height: auto; aspect-ratio: var(--ar, 1.5); object-fit: contain; }
 .po-cap { padding: 14px 8px 18px; text-align: center; max-width: 52rem; margin: 0 auto; }
 .po-title { margin: 0; font-size: clamp(1.3rem, 4.5vw, 1.9rem); font-weight: 600; color: #fff; }
 .po-sci { margin: .15rem 0 .4rem; font-size: 1.05rem; color: #d3e4cb; }
@@ -93,7 +93,7 @@ button:focus-visible { outline: 3px solid #ffe08a; outline-offset: 2px; }
   .nb-entry { grid-template-columns: 72px 1fr; }
   .nb-entry img { width: 72px; }
   .nb-status { grid-column: 2; text-align: left; }
-  .po-card { padding: 8px 8px 0; }
+  .po-card { padding: 56px 8px 8px; }
 }
 @media (prefers-reduced-motion: reduce) { .trail-card { transition: none; } }
 
@@ -121,3 +121,6 @@ button:focus-visible { outline: 3px solid #ffe08a; outline-offset: 2px; }
   .g-hint { bottom: 22vh; }
   .g-hud { top: 10px; right: 10px; }
 }
+
+/* ?clean=1 debug mode (cover capture): hide every overlay and HUD element */
+body.clean .overlay, body.clean .g-hud, body.clean .g-prompt, body.clean .g-hint, body.clean .touch-layer, body.clean .link { display: none !important; }

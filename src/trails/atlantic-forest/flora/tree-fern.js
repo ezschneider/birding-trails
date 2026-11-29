@@ -34,13 +34,13 @@ export function buildTreeFerns(env) {
     densityAt: (x, z) => {
       const n = clump(x * 0.05 + 7, z * 0.05) * 0.5 + 0.5;
       const wet = env.riparian(x, z);
-      return (0.3 + 0.5 * smooth(0.4, 0.75, n) + 0.55 * wet) * smooth(2.0, 3.4, env.trailD(x, z));
+      return (0.3 + 0.5 * smooth(0.4, 0.75, n) + 0.55 * wet) * smooth(2.9, 4.2, env.trailD(x, z));
     },
-    avoid: (x, z) => env.blocked(x, z, 2.3, 2.6) || env.viewD(x, z) < 2.0,
+    avoid: (x, z) => env.blocked(x, z, 2.9, 2.6) || env.viewD(x, z) < 2.0,
   });
   const fr = mulberry32(6202);
   for (let v = 0; v < 5; v++) {
-    for (const p of env.focus(v, 2, fr, 2.4, 2.8)) {
+    for (const p of env.focus(v, 2, fr, 2.9, 2.8)) {
       transforms.push(makeTransform(env.groundAt, p.x, p.z, { yaw: fr() * 6.28, scale: 1 + fr() * 0.3, rand: fr() }));
     }
   }
@@ -53,7 +53,7 @@ export function buildTreeFerns(env) {
       const dx = q.x - p.x, dz = q.z - p.z, l = Math.hypot(dx, dz) || 1;
       const off = 2.7 + tr() * 2.8;
       const x = p.x - (dz / l) * off * side + (tr() - 0.5) * 1.5, z = p.z + (dx / l) * off * side + (tr() - 0.5) * 1.5;
-      if (env.blocked(x, z, 2.4, 2.6) || env.viewD(x, z) < 2.0) continue;
+      if (env.blocked(x, z, 2.9, 2.6) || env.viewD(x, z) < 2.0) continue;
       transforms.push(makeTransform(env.groundAt, x, z, { yaw: tr() * 6.28, scale: 1.0 + tr() * 0.4, rand: tr() }));
     }
   }

@@ -139,6 +139,7 @@ export function createGalleryUI(root, gallery, { controls, teleportTo, isActive,
     const wrap = el('div', 'po-img');
     const img = el('img');
     img.alt = t('gallery.photoAlt', { name: b.commonName });
+    img.addEventListener('load', () => { if (img.naturalWidth && !img.dataset.ar) { img.dataset.ar = '1'; wrap.style.setProperty('--ar', String(img.naturalWidth / img.naturalHeight)); } });
     img.src = b.thumbUrl; // shown immediately (blurry) until the full photo arrives
     img.decoding = 'async';
     wrap.appendChild(img);

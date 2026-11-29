@@ -1,7 +1,7 @@
 # PROGRESS
 
 ## Current phase
-Phase 5 — Polish (next): flora adopts zones+backdrop, Phase 2 MAJORs, perf, critic loop
+Phase 5 — Polish, cycle 2 of max 4
 
 ## Phases
 - [x] 0 Foundation
@@ -32,11 +32,11 @@ Phase 5 — Polish (next): flora adopts zones+backdrop, Phase 2 MAJORs, perf, cr
 - Terrain adaptive mesh: 819k -> 257k tris. Zones (near<15, mid<40, far) + backdrop cards available; flora not yet using them.
 - Only one agent should run `shots`/stop `dev` at a time (parallel runs collided).
 
-## Unresolved critic findings (Phase 2 round 3 — PASS, carry to Phase 5)
-- [MAJOR] canopy single flat layer; trunks still evenly spaced/similar -> flora (3 tiers, emergents, clustering)
-- [MAJOR] ground flat-shaded faceted slabs (v1 left bank), needs litter texture/normal detail -> atmosphere
-- [MAJOR] stream still reads hard-edged teal tube (v3/v4) -> atmosphere (water)
-- [MAJOR] trunks flat faces, no bark; pale buttress triangles at distance -> flora
-- [MINOR] path litter floating discs; few epiphytes/tree ferns visible; home card placeholder
-- Engine bug: createFoliageMaterial overrides onBeforeCompile without chaining shared-uniform installer (worked around in flora/common.js makeFoliage)
-- Perf: 113-133 draw calls, 1.8-2.2M tris high (terrain ~0.8M) -> Phase 5
+## Unresolved critic findings (Phase 5 cycle 1: 0 CRIT, 4 MAJOR — cycle 2 in progress)
+- [MAJOR] v1 camera clips big leaf on trail -> flora (trail clearance)
+- [MAJOR] v6 black impostor crown -> flora
+- [MAJOR] creek reads flat grey (v3/v4/st6); water station has no water in view -> atmosphere + gallery
+- [MAJOR] canopy card rectangular edges / floating clusters (st1/st2) -> flora
+- [MINOR] close ground blurry; backdrop grey blocks v4; overlay-390 gap; home card art (scripts/cover.mjs)
+- Perf (cycle 1): high 83/107 dc, 1.0M/1.32M tris; low 79/96 dc, 438k tris. Gzip main 165 kB, trail 34 kB.
+  Engine merging cells by quality in progress.

@@ -5,6 +5,7 @@ import { showHome } from './ui/home.js';
 import { createIntro } from './ui/intro.js';
 import { createWorld } from './engine/world.js';
 import { resolveQuality } from './engine/renderer.js';
+import { setScatterQuality } from './engine/scatter.js';
 import { loadBirds } from './engine/gallery/birds.js';
 import { createGalleryUI } from './ui/gallery-ui.js';
 import { createMenu } from './ui/menu.js';
@@ -75,11 +76,13 @@ async function route() {
 
   const view = parseInt(params.get('view'), 10) || null;
   const station = parseInt(params.get('station'), 10) || null; // debug: stand in front of station N
+  if (params.get('clean') === '1') document.body.classList.add('clean');
   const tourSpeed = parseFloat(params.get('tourSpeed')) || 1;   // debug: guided-tour time acceleration
   const benchOn = params.get('bench') === '1';
   const benchTime = benchOn ? Math.max(3, parseFloat(params.get('benchTime')) || 30) : 0; // debug: seconds of walk
   const birds = await loadBirds(trail.dataUrl);
   const quality = await resolveQuality(params.get('quality')); // forced > stored > heuristics + probe
+  setScatterQuality(quality); // flora cell size, baking and LOD collapse follow the quality level
   if (token !== routeToken) return;
   const world = createWorld(trail, app, {
     view, station, birds, tourSpeed, quality, bench: benchTime, dynamicResolution: params.get('dynres') !== '0',
@@ -155,6 +158,7 @@ async function route() {
   if (station && params.get('open') === '1') ui.open(station - 1);
   if (params.get('notebook') === '1') ui.openNotebook();
   disposeCurrent = () => {
+    document.body.classList.remove('clean');
     window.removeEventListener('pointerdown', onGesture);
     window.removeEventListener('keydown', onGesture);
     menu.dispose();

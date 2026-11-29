@@ -3,8 +3,36 @@ import { resolveSpots } from '../../../engine/atmosphere/spots.js';
 import { CLEARINGS } from '../atmosphere.js';
 import viewpoints from '../viewpoints.js';
 import { createLeafAtlas } from '../../../engine/flora-kit/index.js';
+import { tileRect } from '../../../engine/flora-kit/leaf-atlas.js';
 import { createZones } from '../../../engine/terrain/zones.js';
 import { smooth, setActiveZones } from './common.js';
+
+/**
+ * The cluster tiles are drawn with leaves overhanging the tile border, which leaves hard rectangular edges on every
+ * crown card. Multiplies their alpha by an irregular rounded mask so each card ends in a soft, leafy outline.
+ * @param {{texture: import('three').DataTexture, size: number}} atlas
+ */
+function roundClusterTiles(atlas) {
+  const tex = atlas.texture, data = tex.image?.data, size = atlas.size;
+  if (!data) return;
+  const T = size / 4;
+  const names = ['cluster0', 'cluster1', 'cluster2', 'clusterFine'];
+  names.forEach((name, n) => {
+    const r = tileRect(name);
+    const x0 = Math.round((r.u0 + r.u1 - 0.25) / 2 * size), y0 = Math.round((r.v0 + r.v1 - 0.25) / 2 * size);
+    const ph = n * 1.7;
+    for (let y = 0; y < T; y++) {
+      for (let x = 0; x < T; x++) {
+        const dx = (x + 0.5) / T - 0.5, dy = (y + 0.5) / T - 0.5, a = Math.atan2(dy, dx);
+        const edge = 0.385 + 0.035 * Math.sin(a * 3 + ph) + 0.02 * Math.sin(a * 7 + ph * 2);
+        const m = 1 - smooth(edge - 0.1, edge, Math.hypot(dx, dy));
+        const i = ((y0 + y) * size + x0 + x) * 4 + 3;
+        data[i] = Math.round(data[i] * m);
+      }
+    }
+  });
+  tex.needsUpdate = true;
+}
 
 /** Density multiplier per quality level. */
 const DENSITY = { high: 1, medium: 0.72, low: 0.5 };
@@ -75,7 +103,7 @@ export function createEnv(ctx, terrain) {
 
   const views = viewpoints.map((p) => p.position);
   // Extra clear radius per viewpoint: raised cameras (3-5 m) and the rim overview need open space around them.
-  const viewPad = viewpoints.map((p, i) => (i === 5 ? 32 : p.position.y > 3 ? 2.5 : 0));
+  const viewPad = viewpoints.map((p, i) => (i === 5 ? 32 : p.position.y > 3 ? 2.5 : 1.5));
   /** Distance to the closest viewpoint camera position. */
   // Photo stations are planned before the flora: plants keep clear of their frame, post and sight line.
   const discs = ctx?.stationClearance ?? [];
@@ -94,6 +122,7 @@ export function createEnv(ctx, terrain) {
     trailD(x, z) < trailClear || streamD(x, z) < streamClear || bridgeD(x, z) < 3.5 || stationD(x, z) < 0;
 
   const atlas = createLeafAtlas({ quality });
+  roundClusterTiles(atlas);
 
   return {
     quality, atlas,

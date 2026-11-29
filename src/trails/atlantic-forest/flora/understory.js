@@ -64,7 +64,7 @@ const MIXES = [
   ['tallsapling', 'sapling', 'fern', 'bigleaf', 'grass'],
 ];
 const FRINGE = [
-  { mix: ['smallfern', 'grass', 'broadleaf'], r: 0.55 },
+  { mix: ["smallfern", "grass", "smallfern"], r: 0.55 },
   { mix: ['smallfern', 'smallfern', 'grass'], r: 0.55 },
 ];
 
@@ -138,7 +138,7 @@ export function buildUnderstory(env) {
       const gap = 1 - env.closedness(x, z);
       return Math.min(1, 0.6 + 0.4 * smooth(0.3, 0.7, n) + 0.4 * gap + 0.3 * env.riparian(x, z));
     },
-    avoid: (x, z) => env.blocked(x, z, 2.2, 2.3) || env.viewD(x, z) < 3.2,
+    avoid: (x, z) => env.blocked(x, z, 3.6, 2.3) || env.viewD(x, z) < 3.2,
   });
   settle(pTransforms, env.groundAt, 0.6, 0.03);
 
@@ -150,7 +150,7 @@ export function buildUnderstory(env) {
   const fT = place(env, {
     count: 3600, rng: 9401, minSpacing: 0.8, scaleRange: [0.8, 1.3], alignToNormal: 0.4, zoneDensity: { near: 1, mid: 0 },
     densityAt: (x, z) => 0.95 * (1 - smooth(3.5, 6, env.trailD(x, z))),
-    avoid: (x, z) => env.blocked(x, z, 1.35, 2.0) || env.viewD(x, z) < 1.2 || env.trailD(x, z) > 6.5,
+    avoid: (x, z) => env.blocked(x, z, 1.5, 2.0) || env.viewD(x, z) < 1.0 || env.trailD(x, z) > 6.5,
   });
   settle(fT, env.groundAt, 0.4, 0.03);
 
@@ -166,13 +166,13 @@ export function buildUnderstory(env) {
     densityAt: (x, z) => {
       const n = clump(x * 0.06 + 40, z * 0.06) * 0.5 + 0.5;
       return Math.min(1, (0.2 + 0.9 * env.riparian(x, z) * smooth(0.2, 0.5, n) + 0.7 * (1 - env.closedness(x, z)) * smooth(0.3, 0.55, n)
-        + 0.35 * smooth(0.5, 0.7, n)) * smooth(1.6, 3.2, env.trailD(x, z)));
+        + 0.35 * smooth(0.5, 0.7, n)) * smooth(2.8, 4.2, env.trailD(x, z)));
     },
-    avoid: (x, z) => env.blocked(x, z, 1.7, 2.3) || env.viewD(x, z) < 3.2,
+    avoid: (x, z) => env.blocked(x, z, 2.8, 2.3) || env.viewD(x, z) < 3.2,
   });
   const fr = mulberry32(9502);
   for (let v = 0; v < 5; v++) {
-    for (const p of env.focus(v, 3, fr, 1.8, 2.4)) hTransforms.push(makeTransform(env.groundAt, p.x, p.z, { yaw: fr() * 6.28, scale: 1 + fr() * 0.3, rand: fr() }));
+    for (const p of env.focus(v, 3, fr, 2.8, 2.4)) hTransforms.push(makeTransform(env.groundAt, p.x, p.z, { yaw: fr() * 6.28, scale: 1 + fr() * 0.3, rand: fr() }));
   }
   settle(hTransforms, env.groundAt, 0.4, 0.03);
 

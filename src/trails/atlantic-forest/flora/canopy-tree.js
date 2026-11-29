@@ -5,7 +5,7 @@ import { MeshBuilder, toColor } from '../../../engine/flora-kit/builder.js';
 import { tileRect } from '../../../engine/flora-kit/leaf-atlas.js';
 import { makeNoise2D } from '../../../engine/util/noise.js';
 import { mulberry32 } from '../../../engine/util/rng.js';
-import { makeFoliage, makeLayer, merge, place, smooth, tintGeometry } from './common.js';
+import { makeFoliage, makeLayer, merge, place, smooth, tintGeometry, liftNormals } from './common.js';
 
 /**
  * Three crown tiers: understory trees (8-12 m), canopy trees (19-26 m) and a few buttressed emergents
@@ -135,6 +135,7 @@ export function buildCanopyTrees(env) {
       const dirA = mulberry32(seed)() * Math.PI * 2; // first draw of createBranchingTree = lean direction
       const top = { x: Math.cos(dirA) * p.lean, z: Math.sin(dirA) * p.lean };
       tintGeometry(g, rng, { amount: 0.2, freq: 1.5, vertical: 0.3 });
+      liftNormals(g, 0.3);
       return merge([g, buildTrunk(seed, p, top)]);
   };
   const baseParams = (i) => ({ ...VARIANTS[i], colors: CROWN_COLORS[i], ringStep: 0.8, finRows: 6 });
@@ -262,26 +263,32 @@ export function buildCanopyTrees(env) {
 
   // --- canopy roof: sparse crown blobs at varying height (tier between understory and emergents) ---
   const roofSpecies = createSpecies({
-    generator: (rng, p) => createCrownCluster(rng, {
+    generator: (rng, p) => liftNormals(createCrownCluster(rng, {
       radius: p.radius, height: p.radius * 0.75, cardCount: p.cards, cardSize: p.radius * 0.85, tile,
       color: p.color, tipColor: p.tipColor, bottomFlat: 0.8, outward: 0.6,
-    }),
+    }), 0.35),
     params: () => ({ radius: 6.0, cards: 22, ...CROWN_COLORS[1] }),
     farParams: (p) => (i) => ({ ...p(i), cards: 14, radius: 6.8 }),
     impostorParams: (p) => (i) => ({ ...p(i), cards: 5, radius: 7.2 }),
     variants: 1, seed: 91, lodDistance: 50, impostorDistance: 100, cullDistance: 120,
   });
-  const roofNoise = makeNoise2D(4909);
-  const roof = place(env, {
-    count: 1200, rng: 4401, scaleRange: [0.8, 1.3], tiltRandom: 0.1, rotationRandom: Math.PI * 2, scaleYRange: [0.75, 1.1],
-    zoneDensity: { near: 1, mid: 0.7 },
-    heightAt: (x, z) => env.groundAt(x, z) + 14 + 9 * (roofNoise(x * 0.045, z * 0.045) * 0.5 + 0.5),
-    densityAt: (x, z) => {
-      const g = smooth(0.55, 1.1, env.closedness(x, z));
-      const n = roofNoise(x * 0.09 + 50, z * 0.09) * 0.5 + 0.5;
-      return g * (0.3 + 0.55 * smooth(0.25, 0.6, n)) * open(x, z) ** 0.5;
-    },
-  });
+  // Crown blobs hang off the crown volumes of real trees (never free-floating): around each canopy / emergent
+  // tree, in its upper third, so every blob has a trunk below it.
+  const roofRng = mulberry32(4401);
+  const roof = [];
+  for (const tr of trees) {
+    if (tr.variant === 0 || env.zones.zoneIndexAt(tr.x, tr.z) > 1) continue;
+    const n = tr.variant === 2 ? 3 : 2;
+    for (let i = 0; i < n; i++) {
+      if (roofRng() > 0.85 * Math.min(1, env.k + 0.25)) continue;
+      const a = roofRng() * 6.283, d = (0.4 + roofRng() * 0.6) * (tr.variant === 2 ? 6 : 4.5);
+      const x = tr.x + Math.cos(a) * d, z = tr.z + Math.sin(a) * d;
+      if (env.blocked(x, z, 3.0, 0) || env.viewD(x, z) < 2) continue;
+      const s = 0.75 + roofRng() * 0.45, yy = tr.y + tr.height * (0.68 + roofRng() * 0.24);
+      const q = roofRng() * 6.283;
+      roof.push({ x, y: yy, z, qx: 0, qy: Math.sin(q / 2), qz: 0, qw: Math.cos(q / 2), sx: s, sy: s * (0.75 + roofRng() * 0.3), sz: s, rand: roofRng() });
+    }
+  }
   const roofMat = makeFoliage(env, { soft: true, translucency: 0.7, wind: { strength: 0.6, frequency: 0.5, flutter: 0.3 } });
   const roofLayer = makeLayer(roofSpecies, roof, roofMat, { cellSize: 300 });
   return { layers: [trunkLayer, roofLayer, distantLayer], colliders, trees };

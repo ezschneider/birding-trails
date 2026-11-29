@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { mulberry32 } from './util/rng.js';
 
 /**
@@ -48,6 +49,19 @@ import { mulberry32 } from './util/rng.js';
  * mid instances only far/impostor geometry (levels 1+), far-zone instances are normally never scattered.
  */
 export const ZONE_LOD = Object.freeze([0, 1, 1]);
+
+/** Cell-size multiplier per quality level: bigger cells mean fewer draw calls (applied to cell sizes below 1024 m). */
+export const QUALITY_CELL_SCALE = Object.freeze({ high: 1, medium: 1.5, low: 2 });
+/** Cells with at most this many instances are baked into one merged mesh per LOD level (0 = never). */
+export const QUALITY_BAKE_MAX = Object.freeze({ high: 0, medium: 12, low: 40 });
+/** Casting flora stops casting shadows beyond this distance (m) per quality level. */
+export const QUALITY_SHADOW_DISTANCE = Object.freeze({ high: 90, medium: 70, low: 60 });
+let defaultQuality = 'high';
+/**
+ * Sets the quality level used by {@link toInstancedMeshes} when `o.quality` is not given. Call before building flora.
+ * @param {'high'|'medium'|'low'} q
+ */
+export function setScatterQuality(q) { defaultQuality = QUALITY_CELL_SCALE[q] ? q : 'high'; }
 
 const UP = new THREE.Vector3(0, 1, 0);
 const _qa = new THREE.Quaternion();
@@ -170,7 +184,13 @@ const LOD_HYSTERESIS = 0.06;
  * @param {Transform[]} transforms from {@link scatter}
  * @param {THREE.Material} material e.g. createFloraMaterial() or createFoliageMaterial()
  * @param {object} [o]
- * @param {number} [o.cellSize=64] metres; see the module note on draw-call tradeoffs
+ * @param {number} [o.cellSize=64] metres (before the quality multiplier QUALITY_CELL_SCALE); see the module note
+ * @param {{x:number,z:number}} [o.cellOrigin] offset of the cell grid (default 0,0); cells span origin + i * cellSize
+ * @param {'high'|'medium'|'low'} [o.quality] default: set by {@link setScatterQuality}. Scales cell size, enables baking of
+ *   sparse cells (QUALITY_BAKE_MAX) and, on low, collapses LOD: near mesh, then the impostor (the far level is skipped)
+ * @param {number} [o.bakeMax] cells with at most this many instances become one merged mesh per LOD level (1 draw instead of
+ *   one per variant; per-instance wind still works since the shader reads an identity instanceMatrix)
+ * @param {number} [o.shadowDistance=QUALITY_SHADOW_DISTANCE] casting meshes stop casting beyond this camera distance (hysteresis, per cell)
  * @param {number} [o.lodDistance] overrides species.lodDistance (near -> far)
  * @param {number} [o.impostorDistance] overrides species.impostorDistance (far -> impostor)
  * @param {number} [o.cullDistance] overrides species.cullDistance
@@ -188,7 +208,13 @@ export function toInstancedMeshes(species, transforms, material, o = {}) {
       ? { near: species, far: null, lodDistance: Infinity, cullDistance: Infinity }
       : species;
   const K = sp.near.length;
-  const cellSize = o.cellSize ?? 64;
+  const quality = o.quality && QUALITY_CELL_SCALE[o.quality] ? o.quality : defaultQuality;
+  const baseCell = o.cellSize ?? 64;
+  const cellSize = baseCell < 1024 ? baseCell * QUALITY_CELL_SCALE[quality] : baseCell;
+  const ox = o.cellOrigin?.x ?? 0, oz = o.cellOrigin?.z ?? 0;
+  const bakeMax = o.bakeMax ?? QUALITY_BAKE_MAX[quality];
+  const shadowDist = o.shadowDistance ?? QUALITY_SHADOW_DISTANCE[quality];
+  const collapse = quality === 'low' && !!sp.far && !!sp.impostor;
   const baseLod = o.lodDistance ?? sp.lodDistance, baseCull = o.cullDistance ?? sp.cullDistance;
   const baseImp = o.impostorDistance ?? sp.impostorDistance ?? Infinity;
   const group = new THREE.Group();
@@ -199,7 +225,7 @@ export function toInstancedMeshes(species, transforms, material, o = {}) {
   const cells = new Map();
   for (const t of transforms) {
     const minLv = zoneLod ? zoneLod[t.zone ?? 0] ?? 0 : 0;
-    const id = Math.floor(t.x / cellSize) + ',' + Math.floor(t.z / cellSize) + ',' + minLv;
+    const id = Math.floor((t.x - ox) / cellSize) + ',' + Math.floor((t.z - oz) / cellSize) + ',' + minLv;
     let c = cells.get(id);
     if (!c) { c = []; for (let k = 0; k < K; k++) c.push([]); cells.set(id, c); }
     c[Math.min(K - 1, Math.floor(t.rand * K))].push(t);
@@ -223,6 +249,30 @@ export function toInstancedMeshes(species, transforms, material, o = {}) {
     return mesh;
   };
 
+  const bakedGeos = [];
+  /** One merged mesh (identity instance) from several variant lists; null when the geometries are incompatible. */
+  const bake = (geos, lists, cast) => {
+    const parts = [];
+    for (let k = 0; k < lists.length; k++) {
+      for (const t of lists[k]) {
+        parts.push(geos[k].clone().applyMatrix4(m.compose(p.set(t.x, t.y, t.z), q.set(t.qx, t.qy, t.qz, t.qw), s.set(t.sx, t.sy, t.sz))));
+      }
+    }
+    const merged = parts.length ? mergeGeometries(parts, false) : null;
+    for (const g of parts) g.dispose();
+    if (!merged) return null;
+    const mesh = new THREE.InstancedMesh(merged, material, 1);
+    mesh.setMatrixAt(0, m.identity());
+    mesh.castShadow = cast;
+    mesh.receiveShadow = !!o.receiveShadow;
+    if (depthMat) mesh.customDepthMaterial = depthMat;
+    mesh.matrixAutoUpdate = false;
+    mesh.computeBoundingSphere();
+    group.add(mesh);
+    bakedGeos.push(merged);
+    return mesh;
+  };
+
   const hasFar = !!sp.far, hasImp = !!sp.impostor;
   /** @type {{cx:number, cz:number, r:number, n:number, level:number, lv:THREE.InstancedMesh[][]}[]} */
   const cellList = [];
@@ -230,14 +280,28 @@ export function toInstancedMeshes(species, transforms, material, o = {}) {
     const [ix, iz, minLv] = id.split(',').map(Number);
     const near = [], far = [], imp = [];
     let n = 0;
-    for (let k = 0; k < K; k++) {
-      if (!lists[k].length) continue;
-      n += lists[k].length;
-      near.push(make(sp.near[k], lists[k], !!o.castShadow));
-      if (hasFar) far.push(make(sp.far[k], lists[k], !!o.castShadow));
-      if (hasImp) imp.push(make(sp.impostor[k], lists[k], false));
+    for (let k = 0; k < K; k++) n += lists[k].length;
+    const cast = !!o.castShadow;
+    const buildFar = hasFar && !collapse;
+    let baked = false;
+    if (n <= bakeMax && n > 0) {
+      const a = bake(sp.near, lists, cast);
+      const f = a && buildFar ? bake(sp.far, lists, cast) : null;
+      const im = a && hasImp ? bake(sp.impostor, lists, false) : null;
+      if (a && (!buildFar || f) && (!hasImp || im)) {
+        near.push(a); if (f) far.push(f); if (im) imp.push(im);
+        baked = true;
+      } else for (const mesh of [a, f, im]) if (mesh) { group.remove(mesh); mesh.dispose(); }
     }
-    cellList.push({ cx: (ix + 0.5) * cellSize, cz: (iz + 0.5) * cellSize, r: cellSize * 0.7072, n, level: -1, shown: -1, minLv, lv: [near, far, imp] });
+    if (!baked) {
+      for (let k = 0; k < K; k++) {
+        if (!lists[k].length) continue;
+        near.push(make(sp.near[k], lists[k], cast));
+        if (buildFar) far.push(make(sp.far[k], lists[k], cast));
+        if (hasImp) imp.push(make(sp.impostor[k], lists[k], false));
+      }
+    }
+    cellList.push({ cx: ox + (ix + 0.5) * cellSize, cz: oz + (iz + 0.5) * cellSize, r: cellSize * 0.7072, n, level: -1, shown: -1, minLv, cast: cast ? 1 : -1, lv: [near, far, imp] });
   }
   // start hidden; the first update() picks the levels
   for (const ch of group.children) ch.visible = false;
@@ -253,6 +317,7 @@ export function toInstancedMeshes(species, transforms, material, o = {}) {
       thr[2] = cull;
       thr[1] = hasImp ? Math.min(imp, cull) : cull;
       thr[0] = hasFar ? Math.min(lod, thr[1]) : thr[1];
+      if (collapse) thr[0] = Math.min(lod, thr[1]); // low: near -> impostor directly (no far meshes exist)
       let vis = 0;
       for (let i = 0; i < cellList.length; i++) {
         const c = cellList[i];
@@ -270,10 +335,18 @@ export function toInstancedMeshes(species, transforms, material, o = {}) {
           // levels without meshes fall back to the next more detailed one
           let eff = shown;
           if (eff === 2 && !hasImp) eff = 1;
-          if (eff === 1 && !hasFar) eff = 0;
+          if (eff === 1 && !(hasFar && !collapse)) eff = collapse ? 2 : 0;
           for (let L = 0; L < 3; L++) {
             const arr = c.lv[L], on = L === eff;
             for (let k = 0; k < arr.length; k++) arr[k].visible = on;
+          }
+        }
+        // shadow casting only near the camera (hysteresis); flags are written on change only
+        if (c.cast !== -1 && shadowDist !== Infinity) {
+          const want = d - c.r < shadowDist * (c.cast === 1 ? 1 + LOD_HYSTERESIS : 1 - LOD_HYSTERESIS);
+          if ((want ? 1 : 0) !== c.cast) {
+            c.cast = want ? 1 : 0;
+            for (let L = 0; L < 2; L++) { const arr = c.lv[L]; for (let k = 0; k < arr.length; k++) arr[k].castShadow = want; }
           }
         }
         if (lv < 3) vis += c.n;
@@ -287,6 +360,7 @@ export function toInstancedMeshes(species, transforms, material, o = {}) {
     dispose() {
       for (const ch of group.children) /** @type {THREE.InstancedMesh} */ (ch).dispose();
       group.clear();
+      for (const g of bakedGeos) g.dispose();
     },
   };
   return layer;

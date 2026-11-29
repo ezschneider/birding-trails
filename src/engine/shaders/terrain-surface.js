@@ -69,8 +69,10 @@ const GROUND_FRAG = /* glsl */ `
       micro = mTop * tw.y + mX * tw.x + mZ * tw.z;
     }
     // procedural relief (metres): hummocks, leaf-litter lumps and fine grain; drives the normal perturbation below
+    float nearB = 1.0 - smoothstep( 2.0, 9.0, camDist );
     gBump = ( ( atmoNoise( wp2 * 0.55 + 70.0 ) - 0.5 ) * 0.22 * ( 1.0 - smoothstep( 40.0, 110.0, camDist ) )
-            + ( atmoNoise( wp2 * 2.2 ) * 0.7 + atmoNoise( wp2 * 4.1 + 9.0 ) * 0.3 - 0.5 ) * 0.07 * ( 1.0 - smoothstep( 8.0, 40.0, camDist ) ) );
+            + ( atmoNoise( wp2 * 2.2 ) * 0.7 + atmoNoise( wp2 * 4.1 + 9.0 ) * 0.3 - 0.5 ) * 0.07 * ( 1.0 - smoothstep( 8.0, 40.0, camDist ) )
+            + ( atmoNoise( wp2 * 14.0 ) - 0.5 ) * 0.025 * nearB );
     vec3 base = diffuseColor.rgb;
     base *= 0.85 + 0.3 * n0;
 
@@ -93,6 +95,14 @@ const GROUND_FRAG = /* glsl */ `
       base = mix( base, uHumus * 0.6, twig * 0.5 * close );
       base += uLitter * 0.18 * speck * close;
       base *= 0.9 + 0.2 * g3 * close + 0.1 * ( 1.0 - close );
+      // very near the camera (< ~8 m): finer grain and pebble flecks, so the ground does not blur when stretched
+      float near = 1.0 - smoothstep( 1.5, 8.0, camDist );
+      float g4 = atmoNoise( cp * 58.0 + 5.0 );
+      float g5 = atmoNoise( cp * 120.0 + 17.0 );
+      float pebble = smoothstep( 0.66, 0.8, atmoNoise( cp * 24.0 + 40.0 ) );
+      base *= 1.0 + ( ( g4 - 0.5 ) * 0.55 + ( g5 - 0.5 ) * 0.4 ) * near;
+      base = mix( base, base * 0.55, smoothstep( 0.62, 0.8, g4 ) * 0.5 * near );
+      base += uLitter * 0.12 * pebble * near;
     }
     // second detail scale (~0.3-0.6 m): leaf-sized patches that carry texture across the mid-ground where the
     // crisp layer has faded, so the foreground does not smear
@@ -127,6 +137,9 @@ const GROUND_FRAG = /* glsl */ `
     float bk = 1.0 - smoothstep( bHalf, bHalf + 2.4, df.y );
     vec3 bankCol = mix( uBank * 0.4, uBank * 0.8, smoothstep( bHalf, bHalf + 1.6, df.y ) ) * ( 0.8 + 0.4 * n3 ); // wet dark band
     base = mix( base, bankCol, bk * 0.9 );
+    // lighter wet-sand rim right at the waterline
+    float wetRim = smoothstep( bHalf - 0.1, bHalf + 0.1, df.y ) * ( 1.0 - smoothstep( bHalf + 0.15, bHalf + 0.8, df.y ) );
+    base = mix( base, uBank * vec3( 1.7, 1.55, 1.3 ) * ( 0.85 + 0.3 * n3 ), wetRim * 0.55 );
     gBump *= 1.0 - 0.5 * bk;
 
     // canopy-filtered light: drifting dapple, lifted into warm pools at clearings

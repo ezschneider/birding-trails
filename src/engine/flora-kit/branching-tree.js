@@ -22,6 +22,7 @@ import { tileRect } from './leaf-atlas.js';
  * @typedef {object} TreeParams
  * @property {number} [height=12] trunk height (m)
  * @property {number} [trunkRadius=0.35] radius at breast height
+ * @property {number} [trunkSides] radial segments of the trunk tube (default 11/7/5 by radius; branches keep the defaults)
  * @property {number} [lean=0.5] horizontal drift of the trunk top (m)
  * @property {number} [buttress=0] number of flared base fins (0 = none)
  * @property {number} [buttressHeight=2.5] fin height (m)
@@ -85,7 +86,7 @@ export function createBranchingTree(rngOrSeed, p = {}) {
     }
   };
 
-  const tube = (pts, radii) => addTube(b, pts, radii, { sides: radii[0] > 0.45 ? 11 : radii[0] > 0.12 ? 7 : 5, color0: bark, color1: twig, windFn: (q) => windAt(q) });
+  const tube = (pts, radii, sides) => addTube(b, pts, radii, { sides: sides ?? (radii[0] > 0.45 ? 11 : radii[0] > 0.12 ? 7 : 5), color0: bark, color1: twig, windFn: (q) => windAt(q) });
 
   // Trunk: gentle S-curve towards the crown, flared base.
   const dirA = rng() * Math.PI * 2;
@@ -98,7 +99,7 @@ export function createBranchingTree(rngOrSeed, p = {}) {
     const flare = 1 + (p.buttress ? 0.35 : 0.2) * Math.pow(Math.max(0, 1 - t * 5), 2);
     trunkR.push(R * flare * (1 - 0.45 * t));
   }
-  tube(trunkPts, trunkR);
+  tube(trunkPts, trunkR, p.trunkSides);
 
   // Buttress fins: curved triangular plates, double-sided cards.
   if (p.buttress) {

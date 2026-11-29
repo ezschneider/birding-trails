@@ -261,6 +261,15 @@ export function createBackdrop(o) {
     });
     const wind = layer.wind ?? o.wind;
     if (wind) applyWind(material, { weight: 'uv', strength: 0.5, frequency: 0.6, flutter: 0, heightRange: 1, ...(wind === true ? {} : wind) });
+    // Cards within ~30 m of the camera (e.g. viewpoints at the rim) fade out instead of showing as dark slabs.
+    const prevCompile = material.onBeforeCompile;
+    material.onBeforeCompile = (shader, renderer) => {
+      prevCompile?.(shader, renderer);
+      shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>',
+        '#include <map_fragment>\n  diffuseColor.a *= smoothstep( 22.0, 38.0, vFogDepth );');
+    };
+    const prevKey = material.customProgramCacheKey?.bind(material);
+    material.customProgramCacheKey = () => `${prevKey ? prevKey() : ''}|backdropNear`;
     const geo = buildRing(poly, cx, cz, extent, o.heightAt, layer, kind, bury);
     const mesh = new THREE.Mesh(geo.geometry, material);
     mesh.name = `backdrop-${kind}-${layer.distance}`;
@@ -395,10 +404,11 @@ function paintStrip(tileset, kind, W, H, seed, density, groundFrac, anisotropy) 
     }
     const band = tileset.understory ?? 0.1;
     if (band > 0) {
-      g.fillStyle = gray(0.32); g.fillRect(0, baseY - H * band * 0.3, W, H);
-      for (let i = 0; i < W / 18; i++) {
-        const x = rng() * W, r = H * band * (0.4 + 0.7 * rng());
-        wrap((xx) => blob(g, xx, baseY - H * band * 0.25 - rng() * H * band * 0.5, r, r * 0.6, 0.3 + 0.2 * rng()), x, r);
+      // Ragged understory: overlapping bushes of varying size, no flat-topped slab (that read as boxes).
+      g.fillStyle = gray(0.32); g.fillRect(0, baseY + H * band * 0.1, W, H);
+      for (let i = 0; i < W / 10; i++) {
+        const x = rng() * W, big = rng() < 0.15 ? 1.8 : 1, r = H * band * (0.25 + 0.55 * rng()) * big;
+        wrap((xx) => blob(g, xx, baseY - H * band * 0.1 - rng() * H * band * 0.6 * big, r, r * (0.55 + 0.3 * rng()), 0.28 + 0.28 * rng()), x, r);
       }
     }
   }

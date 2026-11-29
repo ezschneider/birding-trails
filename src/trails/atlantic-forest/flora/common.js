@@ -275,3 +275,20 @@ export function makeFoliage(env, o = {}) {
   if (o.wind) forEachFoliageMaterial(material, (m) => applyWind(m, { weight: 'attribute', flutter: 0.25, ...o.wind }));
   return material;
 }
+
+/**
+ * Blends vertex normals toward world up (sky-lit crowns: no black undersides or back faces from above).
+ * @param {THREE.BufferGeometry} g
+ * @param {number} k 0..1
+ */
+export function liftNormals(g, k) {
+  const n = g.attributes.normal;
+  if (!n) return g;
+  for (let i = 0; i < n.count; i++) {
+    const x = n.getX(i) * (1 - k), y = n.getY(i) * (1 - k) + k, z = n.getZ(i) * (1 - k);
+    const l = Math.hypot(x, y, z) || 1;
+    n.setXYZ(i, x / l, y / l, z / l);
+  }
+  n.needsUpdate = true;
+  return g;
+}

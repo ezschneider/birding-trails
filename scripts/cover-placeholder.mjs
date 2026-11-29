@@ -16,3 +16,8 @@ const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800">
   <rect width="100%" height="100%" fill="url(#g)"/>${leaves}</svg>`;
 await sharp(Buffer.from(svg)).jpeg({ quality: 88 }).toFile(out);
 console.log('cover', out);
+// Mark it as generated so scripts/cover.mjs may replace it later.
+const { createHash } = await import('node:crypto');
+const { readFileSync, writeFileSync } = await import('node:fs');
+const { dirname, join } = await import('node:path');
+writeFileSync(join(dirname(out), '.cover-generated'), JSON.stringify({ sha256: createHash('sha256').update(readFileSync(out)).digest('hex') }) + '\n');

@@ -37,10 +37,10 @@ export function buildBromeliads(env, trees) {
     count: 450, rng: 5201, minSpacing: 0.9, scaleRange: [0.7, 1.45], alignToNormal: 0.4, tiltRandom: 0.15,
     densityAt: (x, z) => {
       const n = patch(x * 0.08, z * 0.08) * 0.5 + 0.5;
-      const edge = smooth(1.6, 3.5, env.trailD(x, z));
+      const edge = smooth(2.8, 4.2, env.trailD(x, z));
       return (0.18 + 0.9 * smooth(0.4, 0.7, n)) * edge * (env.closedness(x, z) * 0.5 + 0.5);
     },
-    avoid: (x, z) => env.blocked(x, z, 1.6, 2.4),
+    avoid: (x, z) => env.blocked(x, z, 2.8, 2.4),
   });
   settle(ground, env.groundAt, 0.35, 0.02);
 
@@ -76,7 +76,7 @@ export function buildBromeliads(env, trees) {
   // Guaranteed specimens near every viewpoint.
   const fr = mulberry32(5404);
   for (let v = 0; v < 5; v++) {
-    for (const p of env.focus(v, 4, fr, 1.9, 2.4)) {
+    for (const p of env.focus(v, 4, fr, 2.8, 2.4)) {
       const t = makeTransform(env.groundAt, p.x, p.z, { yaw: fr() * 6.28, scale: 1.1 + fr() * 0.5, rand: fr(), align: 0.4 });
       t.y -= 0.02;
       ground.push(t);

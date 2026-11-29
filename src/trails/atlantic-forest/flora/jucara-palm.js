@@ -56,17 +56,17 @@ export function buildJucaraPalms(env) {
       const near = 1 - smooth(6, 30, env.trailD(x, z));
       return (0.15 + 0.6 * smooth(0.35, 0.7, n) + 0.6 * near) * (0.5 + 0.5 * env.closedness(x, z));
     },
-    avoid: (x, z) => env.blocked(x, z, 2.3, 2.6) || env.viewD(x, z) < 2.0,
+    avoid: (x, z) => env.blocked(x, z, 2.9, 2.6) || env.viewD(x, z) < 2.0,
   });
   const rng = mulberry32(7202);
-  for (let v = 0; v < 5; v++) for (const p of env.focus(v, 1, rng, 2.4, 2.8)) centres.push({ x: p.x, z: p.z });
+  for (let v = 0; v < 5; v++) for (const p of env.focus(v, 1, rng, 3.0, 2.8)) centres.push({ x: p.x, z: p.z });
   const palms = [];
   for (const c of centres) {
     const n = 2 + Math.floor(rng() * 3);
     for (let i = 0; i < n; i++) {
       const a = rng() * Math.PI * 2, r = i === 0 ? 0 : 1.2 + rng() * 3.0;
       const x = c.x + Math.cos(a) * r, z = c.z + Math.sin(a) * r;
-      if (env.blocked(x, z, 2.3, 2.6) || env.viewD(x, z) < 2.0) continue;
+      if (env.blocked(x, z, 2.9, 2.6) || env.viewD(x, z) < 2.0) continue;
       const young = rng() < 0.4;
       const s = young ? 0.3 + rng() * 0.3 : 0.75 + rng() * 0.4;
       palms.push(makeTransform(env.groundAt, x, z, { yaw: rng() * 6.28, scale: s, rand: rng() }));

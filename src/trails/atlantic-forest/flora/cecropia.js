@@ -69,11 +69,11 @@ export function buildCecropias(env) {
       const edge = 1 - smooth(2.5, 9, env.trailD(x, z));
       return Math.min(1, 0.16 + 0.7 * gap + 0.45 * env.riparian(x, z) * smooth(0.3, 0.6, n) + 0.22 * edge * smooth(0.5, 0.8, n));
     },
-    avoid: (x, z) => env.blocked(x, z, 2.4, 2.8) || env.viewD(x, z) < 2.4,
+    avoid: (x, z) => env.blocked(x, z, 2.9, 2.8) || env.viewD(x, z) < 2.4,
   });
   const fr = mulberry32(8202);
   for (const v of [0, 1, 4]) {
-    for (const p of env.focus(v, 1, fr, 2.6, 3.0)) transforms.push(makeTransform(env.groundAt, p.x, p.z, { yaw: fr() * 6.28, scale: 1.05 + fr() * 0.2, rand: fr() }));
+    for (const p of env.focus(v, 1, fr, 3.0, 3.0)) transforms.push(makeTransform(env.groundAt, p.x, p.z, { yaw: fr() * 6.28, scale: 1.05 + fr() * 0.2, rand: fr() }));
   }
   settle(transforms, env.groundAt, 0.8, 0.1);
 

@@ -321,6 +321,9 @@ function drawCluster(ctx, rng, T, o) {
   }
   leaves.sort((p, q) => p.depth - q.depth);
   ctx.translate(T / 2, T / 2);
+  // keep every leaf inside the tile with transparent padding (no clipped straight edges, no mip bleed)
+  const fit = Math.min(1, T * 0.44 / (R + o.size * 1.1));
+  ctx.scale(fit, fit);
   for (const l of leaves) {
     const ang = o.radial ? Math.atan2(l.x, -l.y) + (rng() - 0.5) * 0.9 : rng() * 6.283;
     const s = o.size * (0.75 + rng() * 0.5);

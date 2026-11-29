@@ -64,8 +64,8 @@ export function planStations({ terrain, birds, atmosphere, seed = 7 }) {
   }
 
   /** Nearest point on any water polyline: {x, z, d}. */
-  const NS = { x: 0, z: 0, d: Infinity };
-  function nearestWater(x, z) {
+  const NS = { x: 0, z: 0, d: Infinity, tx: 0, tz: 0 };
+  function nearestWater(x, z, avoidDeck = false) {
     NS.d = Infinity;
     for (const b of bodies) {
       const pl = b.polyline;
@@ -74,7 +74,8 @@ export function planStations({ terrain, birds, atmosphere, seed = 7 }) {
         const ax = pl.x[i], az = pl.z[i], bx = pl.x[i + 1] - ax, bz = pl.z[i + 1] - az;
         const u = Math.max(0, Math.min(1, ((x - ax) * bx + (z - az) * bz) / (bx * bx + bz * bz || 1)));
         const px = ax + bx * u, pz = az + bz * u, d = Math.hypot(x - px, z - pz);
-        if (d < NS.d) { NS.d = d; NS.x = px; NS.z = pz; }
+        if (avoidDeck && crossing && Math.hypot(px - crossing.x, pz - crossing.z) < deckR + 2.5) continue; // not under the bridge
+        if (d < NS.d) { const sl = Math.hypot(bx, bz) || 1; NS.d = d; NS.x = px; NS.z = pz; NS.tx = bx / sl; NS.tz = bz / sl; }
       }
     }
     return NS;
@@ -106,7 +107,7 @@ export function planStations({ terrain, birds, atmosphere, seed = 7 }) {
     const waterD = (t) => {
       sample(t);
       if (crossing && Math.hypot(P.x - crossing.x, P.z - crossing.z) < deckR + 4) return Infinity;
-      return nearestWater(P.x, P.z).d;
+      return nearestWater(P.x, P.z, true).d;
     };
     if (waterD(slots[waterIdx]) > 14) {
       let bestT = slots[waterIdx], bestD = Infinity;
@@ -174,19 +175,27 @@ export function planStations({ terrain, birds, atmosphere, seed = 7 }) {
   /** On the bank of the nearest stream point, facing the trail. */
   function placeWater(t) {
     sample(t);
-    const w = nearestWater(P.x, P.z);
+    const w = nearestWater(P.x, P.z, true);
     if (w.d === Infinity || w.d > 40) return null;
-    const px = P.x, pz = P.z, sx = w.x, sz = w.z;
+    const px = P.x, pz = P.z, sx = w.x, sz = w.z, tx = w.tx, tz = w.tz;
     const dx = (px - sx) / (w.d || 1), dz = (pz - sz) / (w.d || 1);
-    for (const extra of [1.6, 2.2, 3]) {
+    // On the bank, ~1.2 m from the water edge. The sign faces a point up or down the bank (and a little toward the
+    // trail) so the visitor looking at it has the creek running right behind it.
+    for (const extra of [1.2, 1.6, 2.2]) {
       const off = streamHalf + extra;
       const x = sx + dx * off, z = sz + dz * off;
       if (!inBounds(x, z) || (crossing && Math.hypot(x - crossing.x, z - crossing.z) < deckR + 0.5)) continue;
-      if (terrain.water.streamDistance(x, z) < streamHalf + 0.6) continue;
+      if (terrain.water.streamDistance(x, z) < streamHalf + 0.4) continue;
       if (placed.some((s) => Math.hypot(x - s.x, z - s.z) < 9)) continue;
-      const toTrail = Math.hypot(px - x, pz - z);
-      // The visitor stands on the trail when it is close, otherwise on the bank itself.
-      return toTrail <= 8 ? { x, z, ax: px, az: pz } : { x, z, ax: x + dx * 4, az: z + dz * 4 };
+      for (const sgn of [1, -1]) {
+        let fx = dx * 0.5 + tx * sgn * 0.85, fz = dz * 0.5 + tz * sgn * 0.85;
+        const fl = Math.hypot(fx, fz) || 1;
+        fx /= fl; fz /= fl;
+        const vx = x + fx * 3.4, vz = z + fz * 3.4;
+        if (terrain.water.streamDistance(vx, vz) < 1.9) continue;
+        if (crossing && Math.hypot(vx - crossing.x, vz - crossing.z) < deckR) continue;
+        return { x, z, ax: x + fx * 4, az: z + fz * 4 };
+      }
     }
     return null;
   }
