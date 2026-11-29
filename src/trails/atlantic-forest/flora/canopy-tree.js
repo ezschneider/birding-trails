@@ -26,6 +26,12 @@ const CROWN_COLORS = [
   { color: 0x1f4a2a, tipColor: 0x739c3c },
 ];
 
+/** Lightened, slightly desaturated crown colours for far geometry (aerial perspective). */
+const HAZE = new THREE.Color(0x86a578);
+const haze = (c, k) => ({
+  color: new THREE.Color(c.color).lerp(HAZE, k).getHex(), tipColor: new THREE.Color(c.tipColor).lerp(HAZE, k * 0.7).getHex(),
+});
+
 /**
  * Own trunk with many radial segments, bark fluting, dark vertex-colour streaks, and tapering buttress wedges whose
  * colour follows the trunk and darkens toward the tips and the ground.
@@ -125,7 +131,7 @@ export function buildCanopyTrees(env) {
         buttressHeight: p.buttressHeight, buttressReach: p.buttressReach,
         levels: p.levels, branchCount: p.branches, crownStart: p.crownStart, crownLength: p.crown, spread: 1.0, upBias: 0.3,
         lengthRatio: 0.66, barkColor: p.bark, barkTipColor: p.tip, atlas: { tile },
-        leaf: { cluster: { radius: p.radius, height: p.radius * 1.1, cardCount: p.cards, tile, ...p.colors } },
+        leaf: { cluster: { radius: p.radius, height: p.radius * 1.1, cardCount: p.cards, tile, ...(p.cardSize ? { cardSize: p.cardSize } : {}), ...(p.haze ? haze(p.colors, p.haze) : p.colors) } },
       });
       // The kit builds trunk first (tube: steps x sides quads + cap), then buttress cards (4 rows x 2 tris per fin).
       const R = p.trunkRadius, ts = Math.max(6, Math.round(p.height / 1.5));
@@ -135,15 +141,15 @@ export function buildCanopyTrees(env) {
       const dirA = mulberry32(seed)() * Math.PI * 2; // first draw of createBranchingTree = lean direction
       const top = { x: Math.cos(dirA) * p.lean, z: Math.sin(dirA) * p.lean };
       tintGeometry(g, rng, { amount: 0.2, freq: 1.5, vertical: 0.3 });
-      liftNormals(g, 0.3);
+      liftNormals(g, p.lift ?? 0.3);
       return merge([g, buildTrunk(seed, p, top)]);
   };
   const baseParams = (i) => ({ ...VARIANTS[i], colors: CROWN_COLORS[i], ringStep: 0.8, finRows: 6 });
-  const impostorOf = (p) => (i) => ({ ...p(i), cards: 4, radius: p(i).radius * 1.3, levels: 1, branches: 2, sides: 5, ringStep: 5, finRows: 2, buttress: Math.min(p(i).buttress, 4) });
+  const impostorOf = (p) => (i) => ({ ...p(i), cards: 10, radius: p(i).radius * 1.2, cardSize: p(i).radius * 0.75, haze: 0.4, lift: 0.6, levels: 1, branches: 2, sides: 5, ringStep: 5, finRows: 2, buttress: Math.min(p(i).buttress, 4) });
   const species = createSpecies({
     generator: gen,
     params: baseParams,
-    farParams: (p) => (i) => ({ ...p(i), cards: Math.ceil(p(i).cards * 0.4), radius: p(i).radius * 1.15, sides: 9, ringStep: 2.2, finRows: 3 }),
+    farParams: (p) => (i) => ({ ...p(i), cards: Math.ceil(p(i).cards * 0.55), radius: p(i).radius * 1.1, cardSize: p(i).radius * 0.85, haze: 0.2, lift: 0.45, sides: 9, ringStep: 2.2, finRows: 3 }),
     impostorParams: impostorOf,
     variants: VARIANTS.length, seed: 11, lodDistance: 40, impostorDistance: 80, cullDistance: 120,
   });
@@ -264,12 +270,12 @@ export function buildCanopyTrees(env) {
   // --- canopy roof: sparse crown blobs at varying height (tier between understory and emergents) ---
   const roofSpecies = createSpecies({
     generator: (rng, p) => liftNormals(createCrownCluster(rng, {
-      radius: p.radius, height: p.radius * 0.75, cardCount: p.cards, cardSize: p.radius * 0.85, tile,
-      color: p.color, tipColor: p.tipColor, bottomFlat: 0.8, outward: 0.6,
+      radius: p.radius, height: p.radius * 0.75, cardCount: p.cards, cardSize: p.cardSize ?? p.radius * 0.85, tile,
+      ...(p.haze ? haze(p, p.haze) : p), bottomFlat: 0.8, outward: 0.6,
     }), 0.35),
     params: () => ({ radius: 6.0, cards: 22, ...CROWN_COLORS[1] }),
-    farParams: (p) => (i) => ({ ...p(i), cards: 14, radius: 6.8 }),
-    impostorParams: (p) => (i) => ({ ...p(i), cards: 5, radius: 7.2 }),
+    farParams: (p) => (i) => ({ ...p(i), cards: 14, radius: 6.8, cardSize: 5.2, haze: 0.2 }),
+    impostorParams: (p) => (i) => ({ ...p(i), cards: 8, radius: 7.0, cardSize: 4.6, haze: 0.4 }),
     variants: 1, seed: 91, lodDistance: 50, impostorDistance: 100, cullDistance: 120,
   });
   // Crown blobs hang off the crown volumes of real trees (never free-floating): around each canopy / emergent

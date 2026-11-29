@@ -1,7 +1,7 @@
 # PROGRESS
 
 ## Current phase
-Phase 5 — Polish, cycle 2 of max 4
+Phase 5 — Polish, cycle 3 of max 4
 
 ## Phases
 - [x] 0 Foundation
@@ -32,11 +32,9 @@ Phase 5 — Polish, cycle 2 of max 4
 - Terrain adaptive mesh: 819k -> 257k tris. Zones (near<15, mid<40, far) + backdrop cards available; flora not yet using them.
 - Only one agent should run `shots`/stop `dev` at a time (parallel runs collided).
 
-## Unresolved critic findings (Phase 5 cycle 1: 0 CRIT, 4 MAJOR — cycle 2 in progress)
-- [MAJOR] v1 camera clips big leaf on trail -> flora (trail clearance)
-- [MAJOR] v6 black impostor crown -> flora
-- [MAJOR] creek reads flat grey (v3/v4/st6); water station has no water in view -> atmosphere + gallery
-- [MAJOR] canopy card rectangular edges / floating clusters (st1/st2) -> flora
-- [MINOR] close ground blurry; backdrop grey blocks v4; overlay-390 gap; home card art (scripts/cover.mjs)
-- Perf (cycle 1): high 83/107 dc, 1.0M/1.32M tris; low 79/96 dc, 438k tris. Gzip main 165 kB, trail 34 kB.
-  Engine merging cells by quality in progress.
+## Unresolved critic findings (Phase 5 cycle 2: 0 CRIT, 2 MAJOR — cycle 3 in progress)
+- [MAJOR] creek reads as tan path (lit diffusely) -> atmosphere: reflection-based water (dark body + fresnel + ripples)
+- [MAJOR] mid/far impostor crowns = dark grey discs; dark wedge shadow v6 -> flora
+- [MINOR] close ground smear; v6 pole splits frame; shaft rectangles behind boards st3/st4 -> atmosphere
+- Resolved in cycle 2: v1 leaf clipping, card edges, floating clusters, home cover (rendered), overlay-390 gap.
+- Perf (cycle 2): high 80/104 dc ~1.0M tris; low 72/90 dc 438k tris.

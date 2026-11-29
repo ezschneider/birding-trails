@@ -138,8 +138,8 @@ const GROUND_FRAG = /* glsl */ `
     vec3 bankCol = mix( uBank * 0.4, uBank * 0.8, smoothstep( bHalf, bHalf + 1.6, df.y ) ) * ( 0.8 + 0.4 * n3 ); // wet dark band
     base = mix( base, bankCol, bk * 0.9 );
     // lighter wet-sand rim right at the waterline
-    float wetRim = smoothstep( bHalf - 0.1, bHalf + 0.1, df.y ) * ( 1.0 - smoothstep( bHalf + 0.15, bHalf + 0.8, df.y ) );
-    base = mix( base, uBank * vec3( 1.7, 1.55, 1.3 ) * ( 0.85 + 0.3 * n3 ), wetRim * 0.55 );
+    float wetRim = smoothstep( bHalf - 0.05, bHalf + 0.05, df.y ) * ( 1.0 - smoothstep( bHalf + 0.1, bHalf + 0.5, df.y ) );
+    base = mix( base, uBank * 0.32 * ( 0.85 + 0.3 * n3 ), wetRim * 0.8 ); // thin, dark wet band at the waterline
     gBump *= 1.0 - 0.5 * bk;
 
     // canopy-filtered light: drifting dapple, lifted into warm pools at clearings

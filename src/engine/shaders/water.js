@@ -51,45 +51,40 @@ void main() {
   // r: 0 at the centreline, ~0.85 at the waterline (ribbon is wider than the carved channel), 1 at the ribbon edge
   float r = abs( vUv.x * 2.0 - 1.0 );
   float shallow = smoothstep( 0.2, 0.8, r );
-  // tea-brown body: darker amber in the middle, lighter amber over the shallows
-  vec3 body = mix( uColor, uShallow, shallow * 0.85 );
-  body *= 0.9 + 0.25 * h0;
+  // unlit: very dark tannin body, darker than every surrounding surface (no diffuse light, no ground flecks)
+  vec3 body = mix( uColor, uShallow, shallow * 0.6 ) * ( 0.85 + 0.2 * h0 );
   float ndv = clamp( dot( n, v ), 0.0, 1.0 );
-  float fres = pow( 1.0 - ndv, 3.0 );
-  // fake environment: bright green-gold canopy near the horizon, pale sky above, warmed by the sun colour
+  // Schlick Fresnel, F0 ~0.03: bright and mirror-like at grazing angles, dark when looking straight down
+  float fres = 0.03 + 0.97 * pow( 1.0 - ndv, 5.0 );
+  // fake environment from the atmosphere preset: pale canopy-sky, brighter toward the sky
   vec3 rd = reflect( -v, n );
-  vec3 env = mix( uSkyHorizon, uSkyTop, clamp( rd.y * 1.3, 0.0, 1.0 ) );
-  env = mix( env * vec3( 0.8, 0.82, 0.5 ), uSunColor * vec3( 0.9, 0.8, 0.4 ), 0.3 ) * 0.6;
-  // base reflectance plus Fresnel: the grazing view along the trail turns the surface bright
-  float refl = clamp( 0.05 + fres * 0.5, 0.0, 0.45 );
-  vec3 col = mix( body, env, refl * ( 1.0 - 0.5 * shallow ) );
-  // the bed shows through in the shallows
-  col = mix( col, uBed * ( 0.9 + 0.35 * h0 ), shallow * 0.4 + 0.1 );
+  vec3 env = mix( uSkyHorizon, uSkyTop, clamp( rd.y * 1.4, 0.0, 1.0 ) );
+  env = mix( env, vec3( 0.55, 0.62, 0.38 ), 0.3 ) * ( 0.5 + 0.4 * clamp( rd.y * 2.0 + h0 * 0.3, 0.0, 1.0 ) );
+  vec3 col = mix( body, env, clamp( fres * 1.0, 0.0, 0.55 ) );
 
-  // sun glints on the moving ripples: broad sheen plus sparkling flecks where the light breaks through the canopy
+  // sharp sun glint on the moving ripples, plus sparkle where the canopy lets light through
   vec3 hv = normalize( v + uSunDir );
   float ndh = max( dot( n, hv ), 0.0 );
-  col += uSunColor * ( pow( ndh, 60.0 ) * 0.25 + pow( ndh, 400.0 ) * 1.6 );
-  float spark = smoothstep( 0.82, 0.96, atmoNoise( vWorld.xz * 5.5 + vec2( 0.0, -uTime * 0.6 ) ) * 0.6 + h0 * 0.4 );
-  col += uSunColor * vec3( 1.0, 0.85, 0.55 ) * spark * 0.5;
+  col += uSunColor * ( pow( ndh, 90.0 ) * 0.3 + pow( ndh, 500.0 ) * 1.8 );
+  float spark = smoothstep( 0.8, 0.95, atmoNoise( vWorld.xz * 5.5 + vec2( 0.0, -uTime * 0.6 ) ) * 0.6 + h0 * 0.4 );
+  col += uSunColor * vec3( 1.0, 0.9, 0.6 ) * spark * 0.35 * ( 0.3 + fres );
 
-  // flow ripples: crests streaming downstream
-  col = mix( col, uFoam, smoothstep( 0.9, 1.35, h0 ) * 0.12 );
-  // lighter wet rim along the waterline
-  float shoreLine = smoothstep( 0.55, 0.8, r ) * ( 1.0 - smoothstep( 0.8, 0.95, r ) );
-  float foamN = smoothstep( 0.4, 0.8, atmoNoise( vec2( vUv.x * 16.0, vUv.y * 1.1 - uTime * uFlow * 0.5 ) ) );
-  col = mix( col, uFoam, clamp( shoreLine * ( 0.12 + 0.35 * foamN ), 0.0, 0.45 ) );
-  col = min( col, vec3( 0.85 ) );
+  // thin foam streaks on the crests and along the waterline
+  col = mix( col, uFoam, smoothstep( 1.0, 1.4, h0 ) * 0.1 );
+  float shoreLine = smoothstep( 0.6, 0.82, r ) * ( 1.0 - smoothstep( 0.82, 0.95, r ) );
+  float foamN = smoothstep( 0.45, 0.85, atmoNoise( vec2( vUv.x * 16.0, vUv.y * 1.1 - uTime * uFlow * 0.5 ) ) );
+  col = mix( col, uFoam, clamp( shoreLine * 0.35 * foamN, 0.0, 0.3 ) );
+  col = min( col, vec3( 0.9 ) );
 
-  // opaque in the deep middle, translucent in the shallows, fully faded before the ribbon edge
-  float alpha = uOpacity * mix( 1.0, 0.5, shallow ) * ( 1.0 - smoothstep( 0.6, 0.95, r ) * 0.85 );
-  alpha *= 1.0 - smoothstep( 0.9, 1.0, r );
-  gl_FragColor = vec4( col, clamp( alpha + fres * 0.2 * ( 1.0 - shallow ), 0.0, 1.0 ) );
+  // opaque body (so the tan bank never shows through); antialiased fade only at the very edge
+  float aa = fwidth( r ) * 1.5;
+  float alpha = uOpacity * ( 1.0 - smoothstep( 0.9 - aa, 0.9 + aa + 0.04, r ) );
+  gl_FragColor = vec4( col, clamp( alpha, 0.0, 1.0 ) );
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   // water keeps more of its colour under fog so it does not wash out to a grey band
   #ifdef USE_FOG
-  gl_FragColor.rgb = mix( gl_FragColor.rgb, atmoFogColor( vFogWorld ), atmoFogAmount( vFogWorld ) * 0.55 );
+  gl_FragColor.rgb = mix( gl_FragColor.rgb, atmoFogColor( vFogWorld ), atmoFogAmount( vFogWorld ) * 0.4 );
   #endif
 }`;
 
@@ -109,11 +104,11 @@ export function createFlowingWaterMaterial(o = {}) {
     fog: true,
     uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
       uTime: { value: 0 },
-      uColor: { value: new THREE.Color(o.color ?? 0x3a2a12) },
-      uShallow: { value: new THREE.Color(o.shallow ?? 0x7d5a26) },
-      uFoam: { value: new THREE.Color(o.foam ?? 0x9c8450) },
-      uBed: { value: new THREE.Color(o.bed ?? 0x5a4222) },
-      uOpacity: { value: o.opacity ?? 0.92 },
+      uColor: { value: new THREE.Color(o.color ?? 0x1e1a10) },
+      uShallow: { value: new THREE.Color(o.shallow ?? 0x2a2415) },
+      uFoam: { value: new THREE.Color(o.foam ?? 0x6a6040) },
+      uBed: { value: new THREE.Color(o.bed ?? 0x2a2415) },
+      uOpacity: { value: o.opacity ?? 0.97 },
       uFlow: { value: o.flow ?? 0.9 },
     }]),
   });

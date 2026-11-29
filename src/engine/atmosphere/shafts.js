@@ -54,7 +54,7 @@ void main() {
   vec3 r = -toCam / dist;
   // Stacked axial billboards with a gaussian cross-section: no geometric edge is ever visible.
   float cx = vUv.x * 2.0 - 1.0;
-  float chord = exp( -cx * cx * 2.4 ) * smoothstep( 1.0, 0.55, abs( cx ) ) * 0.9;
+  float chord = exp( -cx * cx * 3.4 ) * smoothstep( 1.0, 0.3, abs( cx ) ) * 0.9;
   // beams that would lie across the screen (near-horizontal projection) are never drawn
   chord *= smoothstep( 0.45, 0.8, vVert );
   // soft fade with distance, and for rays that leave the forest toward the sky (no sky streaks over ridges)
