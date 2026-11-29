@@ -29,7 +29,7 @@ export function buildLianas(env, trees) {
 
   /** @type {Map<string, THREE.BufferGeometry[]>} */
   const cells = new Map();
-  const CELL = 64;
+  const CELL = 96;
   const add = (g, x, z) => {
     const id = Math.floor(x / CELL) + ',' + Math.floor(z / CELL);
     const l = cells.get(id);
@@ -53,12 +53,15 @@ export function buildLianas(env, trees) {
     const from = { x: a.x + dx * ra, y: a.y + ha, z: a.z + dz * ra };
     const to = { x: b.x - dx * rb, y: b.y + hb, z: b.z - dz * rb };
     const withLeaves = rng() < 0.35;
-    const g = createLiana(rng, {
-      from, to, sag: 1.0 + d * (0.12 + rng() * 0.12), radius: 0.025 + rng() * 0.04, segments: 10, wobble: 0.25,
-      color: COLORS[Math.floor(rng() * COLORS.length)],
-      leaves: withLeaves ? { count: 9, size: 0.32, color: 0x356a2c, tipColor: 0x6f9a3a } : null,
-    });
-    add(g, (from.x + to.x) / 2, (from.z + to.z) / 2);
+    const sag = 1.0 + d * (0.12 + rng() * 0.12), rad = 0.04 + rng() * 0.06, col = COLORS[Math.floor(rng() * COLORS.length)];
+    const strands = rng() < 0.4 ? 2 : 1;
+    for (let s = 0; s < strands; s++) {
+      const g = createLiana(rng, {
+        from, to, sag: sag * (1 + s * 0.12), radius: rad * (s ? 0.7 : 1), segments: 12, wobble: 0.5 + s * 0.2, color: col,
+        leaves: s === 0 && withLeaves ? { count: 9, size: 0.34, color: 0x356a2c, tipColor: 0x6f9a3a } : null,
+      });
+      add(g, (from.x + to.x) / 2, (from.z + to.z) / 2);
+    }
     made++;
   }
 
@@ -73,24 +76,24 @@ export function buildLianas(env, trees) {
     const low = rng() < 0.7 ? 1.8 + rng() * 2.5 : 0.3;
     const g = createLiana(rng, {
       from: { x, y: t.y + top, z }, to: { x: x + (rng() - 0.5) * 1.4, y: gy + low, z: z + (rng() - 0.5) * 1.4 },
-      sag: -0.15, radius: 0.02 + rng() * 0.025, segments: 9, wobble: 0.35, color: COLORS[Math.floor(rng() * COLORS.length)],
+      sag: -0.15, radius: 0.035 + rng() * 0.035, segments: 10, wobble: 0.55, color: COLORS[Math.floor(rng() * COLORS.length)],
       leaves: rng() < 0.3 ? { count: 7, size: 0.28, color: 0x356a2c, tipColor: 0x6f9a3a } : null,
     });
     add(g, x, z);
   }
 
   // Woody vines spiralling up trunks.
-  const spirals = Math.round(70 * env.k);
+  const spirals = Math.round(160 * env.k);
   for (let n = 0; n < spirals && near.length; n++) {
     const t = near[Math.floor(rng() * near.length)];
-    const turns = 1.5 + rng() * 2, top = 8 + rng() * 14, a0 = rng() * 6.28, dir = rng() < 0.5 ? 1 : -1;
+    const sp = 0.06 + rng() * 0.04, turns = 1.5 + rng() * 2, top = 8 + rng() * 14, a0 = rng() * 6.28, dir = rng() < 0.5 ? 1 : -1;
     const pts = [], rad = [];
     const steps = 24;
     for (let i = 0; i <= steps; i++) {
       const u = i / steps, h = 0.6 + (top - 0.6) * u;
       const a = a0 + dir * turns * Math.PI * 2 * u, r = radiusAt(t, h) + 0.035;
       pts.push({ x: t.x + Math.cos(a) * r, y: t.y + h, z: t.z + Math.sin(a) * r });
-      rad.push(0.05 - 0.02 * u);
+      rad.push(sp - 0.025 * u);
     }
     const b = new MeshBuilder();
     addTube(b, pts, rad, { sides: 5, color0: toColor(0x3f3326), color1: toColor(0x4a4030), windFn: () => 0, capEnd: false });

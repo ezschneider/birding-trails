@@ -13,6 +13,7 @@ Phase 2 — Flora (next). flora-kit + scatter already built (not yet seen in a s
 - [ ] 6 Delivery
 
 ## Decisions
+- GitHub Pages enabled by user (2026-11-29); URL https://ezschneider.github.io/birding-trails/
 - Versions pinned: three 0.170.0, vite 6.0.7, sharp 0.33.5, @playwright/test 1.49.1.
 - Custom subagents in .claude/agents/ are registered (usable via subagent_type).
 - Dockerfile installs font-dejavu so placeholder text renders.
@@ -25,7 +26,6 @@ Phase 2 — Flora (next). flora-kit + scatter already built (not yet seen in a s
 
 ## Open issues
 - ?bench=1 not implemented yet (Phase 5). Controls untested headless.
-- GitHub Pages must be enabled manually by the user (Settings > Pages > Source: GitHub Actions).
 - Only one agent should run `shots`/stop `dev` at a time (parallel runs collided).
 
 ## Unresolved critic findings (Phase 1 round 3)

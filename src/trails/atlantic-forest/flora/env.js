@@ -64,6 +64,9 @@ export function createEnv(ctx, terrain) {
     return m;
   };
 
+  const blocked = (x, z, trailClear, streamClear = 2.2) =>
+    trailD(x, z) < trailClear || streamD(x, z) < streamClear || bridgeD(x, z) < 3.5;
+
   return {
     quality,
     k: DENSITY[quality] ?? 1,
@@ -75,9 +78,26 @@ export function createEnv(ctx, terrain) {
       const d = streamD(x, z);
       return d === Infinity ? 0 : 1 - smooth(6, 14, d);
     },
-    /** True where a woody plant cannot stand: water, trail corridor, bridge. */
-    blocked(x, z, trailClear, streamClear = 2.2) {
-      return trailD(x, z) < trailClear || streamD(x, z) < streamClear || bridgeD(x, z) < 3.5;
+    /**
+     * Guaranteed specimen spots in front of viewpoint `view` (0-4): n points 4-16 m ahead, 1.6-6 m off the
+     * line of sight, outside the trail corridor and water.
+     * @param {() => number} rng
+     */
+    focus(view, n, rng, trailClear = 2.2, waterClear = 2.6) {
+      const p = views[view], t = viewpoints[view].target;
+      let dx = t.x - p.x, dz = t.z - p.z;
+      const l = Math.hypot(dx, dz) || 1;
+      dx /= l; dz /= l;
+      const out = [];
+      for (let k = 0; k < 60 && out.length < n; k++) {
+        const d = 4 + rng() * 12, lat = (rng() < 0.5 ? -1 : 1) * (1.6 + rng() * 4.4);
+        const x = p.x + dx * d - dz * lat, z = p.z + dz * d + dx * lat;
+        if (blocked(x, z, trailClear, waterClear)) continue;
+        out.push({ x, z });
+      }
+      return out;
     },
+    /** True where a woody plant cannot stand: water, trail corridor, bridge. */
+    blocked,
   };
 }

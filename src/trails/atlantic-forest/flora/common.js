@@ -16,15 +16,11 @@ export const smooth = (a, b, x) => {
 
 const UP = new THREE.Vector3(0, 1, 0);
 
-/**
- * Wind shaders read the per-vertex weight from the attribute `windWeight`; the flora kit names it
- * `aWindWeight`. Share the same buffer under both names.
+/** Kept for call-site compatibility: wind.js reads `aWindWeight` directly.
  * @param {THREE.BufferGeometry} g
  * @returns {THREE.BufferGeometry}
  */
 export function aliasWind(g) {
-  const a = g.getAttribute('aWindWeight');
-  if (a && !g.getAttribute('windWeight')) g.setAttribute('windWeight', a);
   return g;
 }
 

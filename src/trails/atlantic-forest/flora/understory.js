@@ -3,34 +3,47 @@ import {
 } from '../../../engine/flora-kit/index.js';
 import { addTube, frame, range } from '../../../engine/flora-kit/builder.js';
 import { makeNoise2D } from '../../../engine/util/noise.js';
-import { makeMaterial, makeLayer, place, settle, merge, smooth } from './common.js';
+import { mulberry32 } from '../../../engine/util/rng.js';
+import { makeMaterial, makeLayer, place, settle, merge, smooth, makeTransform } from './common.js';
 
 /** Moves a geometry to (x, z) with a yaw and uniform scale. */
 const put = (g, x, z, yaw = 0, s = 1) => g.applyMatrix4(frame(x, 0, z, yaw, 0, 0, s));
 
+const fern = (rng, len, fronds, pinnae) => createFernCrown(rng, {
+  frondCount: fronds, trunkHeight: 0, pitchRange: [1.0, 0.15],
+  frond: { length: len * range(rng, 0.9, 1.15), pinnaCount: pinnae, pinnaLength: len * 0.3, pinnaWidth: len * 0.07, bend: 1.6, color: 0x2f6a2c, tipColor: 0x6f9f3d },
+});
+const sapling = (rng, h) => createBranchingTree(rng, {
+  height: h * range(rng, 0.85, 1.15), trunkRadius: 0.03, lean: 0.3, levels: 2, branchCount: 2, crownStart: 0.4,
+  crownLength: h * 0.4, spread: 0.9, upBias: 0.4, barkColor: 0x5a4a38, barkTipColor: 0x4a5a30,
+  leaf: { shape: 'oval', size: 0.3, count: 4, spread: 0.45, color: 0x2f6a2c, tipColor: 0x7aa642 },
+});
+
+/** Ground (~0.5 m), mid (~1.5 m) and shrub/sapling (~4 m) layers. */
 const PARTS = {
-  fern: (rng) => createFernCrown(rng, {
-    frondCount: 7, trunkHeight: 0, pitchRange: [1.0, 0.15],
-    frond: { length: range(rng, 0.85, 1.15), pinnaCount: 9, pinnaLength: 0.3, pinnaWidth: 0.06, bend: 1.6, color: 0x2f6a2c, tipColor: 0x6f9f3d },
-  }),
+  fern: (rng) => fern(rng, 1.0, 5, 6),
+  smallfern: (rng) => fern(rng, 0.55, 6, 6),
   broadleaf: (rng) => createGroundCluster(rng, {
     count: 6, size: range(rng, 0.4, 0.55), stemHeight: range(rng, 0.35, 0.6), radius: 0.2,
     shape: rng() < 0.5 ? 'oval' : 'paddle', color: 0x2a5a2c, tipColor: 0x5f9440,
   }),
-  sapling: (rng) => createBranchingTree(rng, {
-    height: range(rng, 1.6, 2.8), trunkRadius: 0.025, lean: 0.25, levels: 2, branchCount: 2, crownStart: 0.35,
-    crownLength: 0.9, spread: 0.9, upBias: 0.4, barkColor: 0x5a4a38, barkTipColor: 0x4a5a30,
-    leaf: { shape: 'oval', size: 0.24, count: 4, spread: 0.35, color: 0x2f6a2c, tipColor: 0x7aa642 },
+  bigleaf: (rng) => createGroundCluster(rng, {
+    count: 5, size: range(rng, 0.8, 1.1), stemHeight: range(rng, 0.9, 1.4), radius: 0.3,
+    shape: rng() < 0.5 ? 'oval' : 'paddle', color: 0x24522a, tipColor: 0x5a9040,
   }),
-  grass: (rng) => createGrassTuft(rng, { bladeCount: 16, height: range(rng, 0.45, 0.7), radius: 0.12, bend: 0.5, color: 0x356a2a, tipColor: 0x93ad48 }),
+  sapling: (rng) => sapling(rng, 2.2),
+  tallsapling: (rng) => sapling(rng, 4.2),
+  grass: (rng) => createGrassTuft(rng, { bladeCount: 14, height: range(rng, 0.45, 0.7), radius: 0.12, bend: 0.5, color: 0x356a2a, tipColor: 0x93ad48 }),
 };
 
-/** Mixes of ground plants that make up each understory patch variant. */
 const MIXES = [
-  ['fern', 'fern', 'broadleaf', 'grass'],
-  ['fern', 'broadleaf', 'broadleaf', 'sapling'],
-  ['grass', 'grass', 'fern', 'broadleaf', 'grass'],
-  ['sapling', 'sapling', 'fern', 'broadleaf'],
+  ['fern', 'smallfern', 'broadleaf', 'grass'],
+  ['bigleaf', 'bigleaf', 'fern', 'broadleaf', 'grass'],
+  ['tallsapling', 'sapling', 'fern', 'bigleaf', 'grass'],
+];
+const FRINGE = [
+  { mix: ['smallfern', 'grass', 'broadleaf'], r: 0.55 },
+  { mix: ['smallfern', 'smallfern', 'grass'], r: 0.55 },
 ];
 
 /** Heliconia shoot: arching stem, two-ranked paddle leaves, red-and-gold bracts. */
@@ -84,52 +97,68 @@ function createHeliconia(rng, p) {
  * @param {ReturnType<import('./env.js').createEnv>} env
  */
 export function buildUnderstory(env) {
+  const make = (mix, radius) => (rng) => merge(mix.map((name) => {
+    const g = PARTS[name](rng);
+    const a = rng() * 6.28, r = Math.sqrt(rng()) * radius;
+    return put(g, Math.cos(a) * r, Math.sin(a) * r, rng() * 6.28, range(rng, 1.0, 1.35));
+  }));
   const patches = createSpecies({
-    generator: (rng, p) => {
-      const parts = p.mix.map((name) => {
-        const g = PARTS[name](rng);
-        const a = rng() * 6.28, r = Math.sqrt(rng()) * 1.4;
-        return put(g, Math.cos(a) * r, Math.sin(a) * r, rng() * 6.28, range(rng, 1.0, 1.4));
-      });
-      return merge(parts);
-    },
+    generator: (rng, p) => make(p.mix, 1.4)(rng),
     params: (i) => ({ mix: MIXES[i] }),
-    variants: MIXES.length, seed: 61, cullDistance: 44,
+    variants: MIXES.length, seed: 61, cullDistance: 28,
   });
   const clump = makeNoise2D(611);
   const pTransforms = place(env, {
-    count: 2200, rng: 9201, minSpacing: 1.4, scaleRange: [0.9, 1.3], alignToNormal: 0.3, slopeMax: 1.0,
+    count: 2600, rng: 9201, minSpacing: 2.1, scaleRange: [0.9, 1.3], alignToNormal: 0.3, slopeMax: 1.0,
     densityAt: (x, z) => {
       const n = clump(x * 0.09, z * 0.09 + 5) * 0.5 + 0.5;
       const gap = 1 - env.closedness(x, z);
-      return Math.min(1, (0.35 + 0.5 * smooth(0.3, 0.7, n) + 0.4 * gap + 0.3 * env.riparian(x, z)) * smooth(1.3, 3.0, env.trailD(x, z)));
+      return Math.min(1, 0.55 + 0.4 * smooth(0.3, 0.7, n) + 0.4 * gap + 0.3 * env.riparian(x, z));
     },
-    avoid: (x, z) => env.blocked(x, z, 1.55, 2.3) || env.viewD(x, z) < 3.2,
+    avoid: (x, z) => env.blocked(x, z, 2.3, 2.3) || env.viewD(x, z) < 3.2,
   });
   settle(pTransforms, env.groundAt, 0.6, 0.03);
+
+  // Fringe: small plants right up to the trail edge (the walkable corridor itself stays clear).
+  const fringe = createSpecies({
+    generator: (rng, p) => make(p.mix, p.r)(rng),
+    params: (i) => FRINGE[i],
+    variants: FRINGE.length, seed: 63, cullDistance: 30,
+  });
+  const fT = place(env, {
+    count: 3200, rng: 9401, minSpacing: 0.8, scaleRange: [0.8, 1.3], alignToNormal: 0.4,
+    densityAt: (x, z) => 0.95 * (1 - smooth(3.5, 6, env.trailD(x, z))),
+    avoid: (x, z) => env.blocked(x, z, 1.35, 2.0) || env.viewD(x, z) < 1.2 || env.trailD(x, z) > 6.5,
+  });
+  settle(fT, env.groundAt, 0.4, 0.03);
 
   const hel = createSpecies({
     generator: createHeliconia,
     params: (i) => (i === 0
       ? { shoots: 4, size: 1, hanging: false, bract: 0xc8281c, bractTip: 0xf09a20 }
       : { shoots: 3, size: 1.15, hanging: true, bract: 0xb81c1c, bractTip: 0xe8c42a }),
-    variants: 2, seed: 62, cullDistance: 70,
+    variants: 2, seed: 62, cullDistance: 55,
   });
   const hTransforms = place(env, {
-    count: 300, rng: 9301, minSpacing: 3, scaleRange: [0.85, 1.3], slopeMax: 0.9,
+    count: 900, rng: 9301, minSpacing: 2.2, scaleRange: [0.85, 1.3], slopeMax: 0.9,
     densityAt: (x, z) => {
       const n = clump(x * 0.06 + 40, z * 0.06) * 0.5 + 0.5;
-      return Math.min(1, (0.08 + 0.9 * env.riparian(x, z) * smooth(0.25, 0.55, n) + 0.55 * (1 - env.closedness(x, z)) * smooth(0.35, 0.6, n))
-        * smooth(1.5, 3.2, env.trailD(x, z)));
+      return Math.min(1, (0.2 + 0.9 * env.riparian(x, z) * smooth(0.2, 0.5, n) + 0.7 * (1 - env.closedness(x, z)) * smooth(0.3, 0.55, n)
+        + 0.35 * smooth(0.5, 0.7, n)) * smooth(1.6, 3.2, env.trailD(x, z)));
     },
-    avoid: (x, z) => env.blocked(x, z, 1.6, 2.3) || env.viewD(x, z) < 1.5,
+    avoid: (x, z) => env.blocked(x, z, 1.7, 2.3) || env.viewD(x, z) < 3.2,
   });
+  const fr = mulberry32(9502);
+  for (let v = 0; v < 5; v++) {
+    for (const p of env.focus(v, 3, fr, 1.8, 2.4)) hTransforms.push(makeTransform(env.groundAt, p.x, p.z, { yaw: fr() * 6.28, scale: 1 + fr() * 0.3, rand: fr() }));
+  }
   settle(hTransforms, env.groundAt, 0.4, 0.03);
 
   const mat = makeMaterial({ translucency: 0.7, wind: { strength: 0.22, frequency: 1.0, flutter: 0.35 } });
   const layers = [
-    makeLayer(patches, pTransforms, mat.material, { cellSize: 40, depth: mat.depth }),
-    makeLayer(hel, hTransforms, mat.material, { cellSize: 64, depth: mat.depth }),
+    makeLayer(patches, pTransforms, mat.material, { cellSize: 48, depth: mat.depth }),
+    makeLayer(fringe, fT, mat.material, { cellSize: 48, depth: mat.depth }),
+    makeLayer(hel, hTransforms, mat.material, { cellSize: 128, depth: mat.depth }),
   ];
-  return { layers, count: pTransforms.length + hTransforms.length };
+  return { layers, count: pTransforms.length + fT.length + hTransforms.length };
 }

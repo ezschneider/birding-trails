@@ -2,15 +2,15 @@ import * as THREE from 'three';
 import { createRosette, createSpecies } from '../../../engine/flora-kit/index.js';
 import { makeNoise2D } from '../../../engine/util/noise.js';
 import { mulberry32 } from '../../../engine/util/rng.js';
-import { makeMaterial, makeLayer, place, settle, smooth } from './common.js';
+import { makeMaterial, makeLayer, place, settle, smooth, makeTransform } from './common.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
 
 /** Colour schemes: lime/green with a pale vase, green with a red heart, wine-red rosette. */
 const SCHEMES = [
-  { base: 0x3d6b2a, tip: 0x8bab45, center: 0xd2d878, length: 0.62, leafCount: 18, width: 0.085 },
-  { base: 0x44752c, tip: 0x7ca03c, center: 0xc4301f, length: 0.7, leafCount: 20, width: 0.095 },
-  { base: 0x6b2c2c, tip: 0xb5503a, center: 0xe0602c, length: 0.55, leafCount: 16, width: 0.08 },
+  { base: 0x3d6b2a, tip: 0x8bab45, center: 0xd2d878, length: 0.62, leafCount: 15, width: 0.09 },
+  { base: 0x44752c, tip: 0x7ca03c, center: 0xc4301f, length: 0.7, leafCount: 16, width: 0.1 },
+  { base: 0x6b2c2c, tip: 0xb5503a, center: 0xe0602c, length: 0.55, leafCount: 13, width: 0.085 },
 ];
 
 /**
@@ -25,15 +25,15 @@ export function buildBromeliads(env, trees) {
       leafCount: p.leafCount, length: p.length, width: p.width, arch: 0.38, innerPitch: 1.4, outerPitch: 0.25,
       colors: { base: p.base, tip: p.tip, center: p.center },
     }),
-    params: (i) => SCHEMES[i],
-    farParams: (p) => (i) => ({ ...p(i), leafCount: Math.ceil(p(i).leafCount * 0.5), width: p(i).width * 1.6 }),
-    variants: SCHEMES.length, seed: 21, lodDistance: 22, cullDistance: 90,
+    params: (i) => SCHEMES[i + 1],
+    farParams: (p) => (i) => ({ ...p(i), leafCount: Math.ceil(p(i).leafCount * 0.4), width: p(i).width * 1.6 }),
+    variants: 2, seed: 21, lodDistance: 16, cullDistance: 58,
   });
 
   // Ground rosettes: patchy clumps.
   const patch = makeNoise2D(777);
   const ground = place(env, {
-    count: 1500, rng: 5201, minSpacing: 0.9, scaleRange: [0.7, 1.45], alignToNormal: 0.4, tiltRandom: 0.15,
+    count: 450, rng: 5201, minSpacing: 0.9, scaleRange: [0.7, 1.45], alignToNormal: 0.4, tiltRandom: 0.15,
     densityAt: (x, z) => {
       const n = patch(x * 0.08, z * 0.08) * 0.5 + 0.5;
       const edge = smooth(1.6, 3.5, env.trailD(x, z));
@@ -48,28 +48,41 @@ export function buildBromeliads(env, trees) {
   const epi = [];
   const q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), u = new THREE.Vector3();
   for (const t of trees) {
-    if (env.trailD(t.x, t.z) > 85 || rng() > 0.85 * Math.min(1, env.k + 0.2)) continue;
-    const n = 2 + Math.floor(rng() * 4);
-    for (let i = 0; i < n; i++) {
-      const h = (1.2 + Math.pow(rng(), 1.8) * 10) * t.scale;
-      const a = rng() * Math.PI * 2;
-      const r = t.radius * (1 - 0.45 * h / t.height) + 0.08;
-      const nx = Math.cos(a), nz = Math.sin(a);
-      u.set(nx * 0.82, 0.58, nz * 0.82).normalize();
-      q1.setFromUnitVectors(UP, u);
-      q2.setFromAxisAngle(u, rng() * Math.PI * 2);
-      q2.multiply(q1);
-      const s = 1.0 + rng() * 1.0;
-      epi.push({
-        x: t.x + nx * r, y: t.y + h, z: t.z + nz * r,
-        qx: q2.x, qy: q2.y, qz: q2.z, qw: q2.w, sx: s, sy: s, sz: s, rand: rng(),
-      });
+    if (t.variant > 1 || env.trailD(t.x, t.z) > 70 || rng() > 0.9 * Math.min(1, env.k + 0.2)) continue;
+    const clumps = 1 + Math.floor(rng() * 3);
+    for (let c = 0; c < clumps; c++) {
+      const h0 = (1.3 + Math.pow(rng(), 1.5) * 12) * t.scale, a0 = rng() * Math.PI * 2;
+      const n = 2 + Math.floor(rng() * 3);
+      for (let i = 0; i < n; i++) {
+        const h = Math.max(0.8, h0 + (rng() - 0.5) * 1.6), a = a0 + (rng() - 0.5) * 0.9;
+        const r = t.radius * (1 - 0.45 * h / t.height) + 0.08;
+        const nx = Math.cos(a), nz = Math.sin(a);
+        u.set(nx * 0.82, 0.58, nz * 0.82).normalize();
+        q1.setFromUnitVectors(UP, u);
+        q2.setFromAxisAngle(u, rng() * Math.PI * 2);
+        q2.multiply(q1);
+        const s = 0.9 + rng() * 1.0;
+        epi.push({
+          x: t.x + nx * r, y: t.y + h, z: t.z + nz * r,
+          qx: q2.x, qy: q2.y, qz: q2.z, qw: q2.w, sx: s, sy: s, sz: s, rand: rng(),
+        });
+      }
+    }
+  }
+
+  // Guaranteed specimens near every viewpoint.
+  const fr = mulberry32(5404);
+  for (let v = 0; v < 5; v++) {
+    for (const p of env.focus(v, 4, fr, 1.9, 2.4)) {
+      const t = makeTransform(env.groundAt, p.x, p.z, { yaw: fr() * 6.28, scale: 1.1 + fr() * 0.5, rand: fr(), align: 0.4 });
+      t.y -= 0.02;
+      ground.push(t);
     }
   }
 
   const { material, depth } = makeMaterial({
     translucency: 0.5, wind: { strength: 0.12, frequency: 1.1, flutter: 0.2 },
   });
-  const layer = makeLayer(species, ground.concat(epi), material, { cellSize: 96, depth });
+  const layer = makeLayer(species, ground.concat(epi), material, { cellSize: 160, depth });
   return { layers: [layer], count: ground.length + epi.length };
 }

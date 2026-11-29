@@ -7,7 +7,11 @@ import { makeNoise2D } from '../../../engine/util/noise.js';
 import { mulberry32 } from '../../../engine/util/rng.js';
 import { makeMaterial, makeLayer, place, settle, merge, makeTransform, smooth, tintGeometry } from './common.js';
 
-const LITTER = [0x8a6034, 0x9a703a, 0x6b4a2a, 0xa88044, 0x7a6a30, 0xb08c4c, 0x5a4a26];
+const PALETTES = [
+  [0x8a6034, 0x9a703a, 0x6b4a2a, 0xa88044, 0x5a4a26],
+  [0xb08c4c, 0x9a8a3c, 0x7a6a30, 0xc09a58, 0x6b5a2a],
+  [0x4a3a22, 0x5e4a2a, 0x3f4a24, 0x7a5a34, 0x2f3a1e],
+];
 
 /**
  * Forest floor: leaf-litter patches with seedlings (covers the bare ground near the camera),
@@ -19,20 +23,27 @@ export function buildForestFloor(env, trees) {
   // 1. Litter patches (flat, hugging the terrain normal).
   const litter = createSpecies({
     generator: (rng, p) => {
-      const parts = [createLitterPatch(rng, { radius: 1.8, count: 85, size: 0.24, colors: LITTER })];
+      const parts = [createLitterPatch(rng, { radius: 1.8, count: 42, size: 0.3, colors: PALETTES[p.pal] })];
       for (let i = 0; i < p.seedlings; i++) {
         const a = rng() * 6.28, r = Math.sqrt(rng()) * 1.3;
         const g = createGroundCluster(rng, { count: 5, size: 0.17, stemHeight: 0.14, radius: 0.14, color: 0x3a7030, tipColor: 0x77a844 });
         parts.push(g.applyMatrix4(frame(Math.cos(a) * r, 0, Math.sin(a) * r, rng() * 6.28)));
       }
+      for (let i = 0; i < 4; i++) {
+        const a = rng() * 6.28, r = Math.sqrt(rng()) * 1.4, d = rng() * 6.28, l = 0.3 + rng() * 0.5;
+        const x = Math.cos(a) * r, z = Math.sin(a) * r;
+        const tb = new MeshBuilder();
+        addTube(tb, [{ x, y: 0.03, z }, { x: x + Math.cos(d) * l, y: 0.04, z: z + Math.sin(d) * l }], [0.012, 0.008], { sides: 3, color0: 0x4a3a28, color1: 0x4a3a28, windFn: () => 0, capEnd: false });
+        parts.push(tb.build());
+      }
       return merge(parts);
     },
-    params: (i) => ({ seedlings: 1 + i }),
-    variants: 3, seed: 71, cullDistance: 36,
+    params: (i) => ({ seedlings: 1 + i, pal: i * 2 }),
+    variants: 2, seed: 71, cullDistance: 28,
   });
   const noise = makeNoise2D(711);
   const lt = place(env, {
-    count: 3200, rng: 10101, minSpacing: 1.9, scaleRange: [0.9, 1.5], alignToNormal: 1,
+    count: 2600, rng: 10101, minSpacing: 2.1, scaleRange: [0.9, 1.5], alignToNormal: 1,
     densityAt: (x, z) => {
       const d = env.trailD(x, z);
       const n = noise(x * 0.1, z * 0.1) * 0.5 + 0.5;
@@ -62,7 +73,7 @@ export function buildForestFloor(env, trees) {
       }
       return tintGeometry(b.build(), rng, { amount: 0.22, freq: 2.5, vertical: 1 });
     },
-    variants: 3, seed: 72, cullDistance: 48,
+    variants: 1, seed: 72, cullDistance: 40,
   });
   const rr = mulberry32(10202);
   const rt = [];
@@ -78,8 +89,8 @@ export function buildForestFloor(env, trees) {
   // 3. Mossy boulders, clustered on the stream banks and steeper ground.
   const rocks = createSpecies({
     generator: (rng, p) => createRock(rng, { radius: p.radius, roughness: 0.3, flatten: 0.7, detail: 2, color: 0x6c695f, mossColor: 0x56762f, mossAmount: 0.45 }),
-    params: (i) => ({ radius: [0.35, 0.55, 0.8, 1.1][i] }),
-    variants: 4, seed: 73, cullDistance: 80,
+    params: (i) => ({ radius: [0.5, 0.95][i] }),
+    variants: 2, seed: 73, cullDistance: 65,
   });
   const rockT = place(env, {
     count: 320, rng: 10301, minSpacing: 3, scaleRange: [0.6, 1.5], alignToNormal: 0.3, tiltRandom: 0.2,
@@ -90,9 +101,9 @@ export function buildForestFloor(env, trees) {
   const rockMat = makeMaterial({ standard: true, wind: null, moss: { color: 0x56762f, amount: 0.55, upFacing: 0.25 } });
 
   const layers = [
-    makeLayer(litter, lt, litMat.material, { cellSize: 32, receive: true }),
-    makeLayer(roots, rt, rootMat.material, { cellSize: 64, receive: true }),
-    makeLayer(rocks, rockT, rockMat.material, { cellSize: 64, receive: true }),
+    makeLayer(litter, lt, litMat.material, { cellSize: 56, receive: true }),
+    makeLayer(roots, rt, rootMat.material, { cellSize: 128, receive: true }),
+    makeLayer(rocks, rockT, rockMat.material, { cellSize: 128, receive: true }),
   ];
   return { layers, count: lt.length + rt.length + rockT.length };
 }
