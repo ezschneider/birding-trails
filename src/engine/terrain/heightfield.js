@@ -8,7 +8,7 @@ import { smoothstep } from './polyline.js';
  */
 
 /** Grid segments per side by quality level. */
-export const TERRAIN_SEGMENTS = { high: 320, medium: 240, low: 160 };
+export const TERRAIN_SEGMENTS = { high: 640, medium: 448, low: 288 };
 
 /**
  * Builds a vertex-coloured heightfield mesh with analytic-style normals (central differences).
@@ -79,7 +79,8 @@ const _rock = new THREE.Color(0x6b665c);
 
 /**
  * Wraps a raw height function with trail carving, water-bed carving and bridge decks.
- * The returned function does not allocate and is safe to call every frame (collision).
+ * The returned function does not allocate and is safe to call every frame (collision). It includes the
+ * walkable deck; `heightAt.ground` is the same without decks (use it to build the visible mesh).
  * @param {(x:number, z:number) => number} rawHeightAt
  * @param {{
  *  trail?: {trailHeightBlend: (x:number, z:number, h:number) => number},
@@ -91,15 +92,36 @@ const _rock = new THREE.Color(0x6b665c);
 export function makeHeightSampler(rawHeightAt, opts = {}) {
   const { trail, water } = opts;
   const decks = (opts.decks ?? []).filter(Boolean);
-  return function heightAt(x, z) {
+  const RAMP = 5;
+  /** Terrain only (no walkable deck surface): use for the visible mesh so water stays visible under bridges. */
+  function groundAt(x, z) {
     let h = rawHeightAt(x, z);
     if (trail) h = trail.trailHeightBlend(x, z, h);
     if (water) h = water.carve(x, z, h);
     for (let i = 0; i < decks.length; i++) {
       const dk = decks[i];
       const rx = x - dk.x, rz = z - dk.z;
+      const a = Math.abs(rx * dk.dx + rz * dk.dz), c = Math.abs(-rx * dk.dz + rz * dk.dx);
+      if (a <= dk.halfLength) {
+        // Keep terrain under the planks (never poking through).
+        if (c <= dk.halfWidth + 0.3 && h > dk.y - 0.1) h = dk.y - 0.1;
+      } else if (a < dk.halfLength + RAMP) {
+        // Smooth ramp from the deck end into the surrounding terrain.
+        const w = (1 - smoothstep(0, RAMP, a - dk.halfLength)) * (1 - smoothstep(dk.halfWidth + 0.5, dk.halfWidth + 2.5, c));
+        h += (dk.y - 0.1 - h) * w;
+      }
+    }
+    return h;
+  }
+  function heightAt(x, z) {
+    let h = groundAt(x, z);
+    for (let i = 0; i < decks.length; i++) {
+      const dk = decks[i];
+      const rx = x - dk.x, rz = z - dk.z;
       if (Math.abs(rx * dk.dx + rz * dk.dz) <= dk.halfLength && Math.abs(-rx * dk.dz + rz * dk.dx) <= dk.halfWidth) h = dk.y;
     }
     return h;
-  };
+  }
+  heightAt.ground = groundAt;
+  return heightAt;
 }

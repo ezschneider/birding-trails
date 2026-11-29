@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { mulberry32 } from '../util/rng.js';
 
 /**
- * @typedef {{x:number, z:number, dirX:number, dirZ:number, trailY:number, waterY:number}} Crossing
+ * @typedef {{x:number, z:number, dirX:number, dirZ:number, sin:number, trailY:number, waterY:number}} Crossing
  * @typedef {{x:number, z:number, dx:number, dz:number, halfLength:number, halfWidth:number, y:number}} Deck
  *   walkable rectangle: centre, unit direction along the trail, half extents, top height
  */
@@ -31,7 +31,7 @@ export function findCrossings(trail, stream) {
       if (out.some((c) => Math.hypot(c.x - x, c.z - z) < 6)) continue;
       const l = Math.hypot(rx, rz) || 1;
       out.push({
-        x, z, dirX: rx / l, dirZ: rz / l,
+        x, z, dirX: rx / l, dirZ: rz / l, sin: Math.min(1, Math.abs(den) / (l * (Math.hypot(sx, sz) || 1))),
         trailY: a.y[i] + (a.y[i + 1] - a.y[i]) * t,
         waterY: b.y[j] + (b.y[j + 1] - b.y[j]) * u,
       });
@@ -65,14 +65,18 @@ function box(w, h, d, x, y, z, color, rotY = 0) {
  * Builds a wooden bridge (planks, two stringers, two rails with posts) merged into ONE mesh.
  * The deck top is level, at least 0.35 m above the water, and extends 2 m past each bank.
  * @param {Crossing} crossing
- * @param {{streamWidth: number, trailWidth?: number, seed?: number}} o
+ * @param {{streamWidth: number, trailWidth?: number, seed?: number, bedDepth?: number}} o
+ *   bedDepth: stream bed below the surface, for the abutment posts (default 0.55)
  * @returns {{mesh: THREE.Mesh, position: THREE.Vector3, deck: Deck}}
  */
 export function createBridge(crossing, o) {
   const rng = mulberry32(o.seed ?? 7);
   const width = Math.max(1.4, o.trailWidth ?? 1.6);
-  const length = o.streamWidth + 4;
-  const deckY = Math.max(crossing.trailY, crossing.waterY + 0.35);
+  const span = Math.max(0.55, crossing.sin ?? 1); // oblique crossings need a longer deck
+  const length = o.streamWidth / span + 4;
+  const deckY = Math.max(crossing.trailY, crossing.waterY + 0.5);
+  const half = o.streamWidth / 2 / span;
+  const bedDrop = deckY - (crossing.waterY - (o.bedDepth ?? 0.5)); // deck top to stream bed
   const color = new THREE.Color();
   const wood = (l) => color.setHSL(0.08 + rng() * 0.02, 0.3, l + rng() * 0.05).clone();
   const parts = [];
@@ -81,6 +85,12 @@ export function createBridge(crossing, o) {
   for (let i = 0; i < nPlanks; i++) {
     const x = -length / 2 + plankW / 2 + i * (plankW + gap);
     parts.push(box(plankW, 0.06, width, x, -0.03, 0, wood(0.3), (rng() - 0.5) * 0.03));
+  }
+  // Abutments: a sill log across the width on each bank plus posts down into the channel edge.
+  for (const e of [-1, 1]) {
+    const ax = e * (half + 0.35);
+    parts.push(box(0.4, 0.4, width + 0.2, ax, -0.35, 0, wood(0.18)));
+    for (const s of [-1, 1]) parts.push(box(0.22, bedDrop + 0.2, 0.22, ax, -0.21 - bedDrop / 2 + 0.1, s * (width / 2 - 0.1), wood(0.16)));
   }
   for (const s of [-1, 1]) {
     parts.push(box(length, 0.14, 0.12, 0, -0.14, s * (width / 2 - 0.1), wood(0.2)));

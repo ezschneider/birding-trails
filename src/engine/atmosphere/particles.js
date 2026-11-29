@@ -58,11 +58,11 @@ void main() {
     edge = 1.0;
   }
   float tw = 0.65 + 0.35 * sin( uTime * ( 0.8 + aRand.w * 2.5 ) + aRand.y * 30.0 );
-  vAlpha = edge * tw * ( 0.10 + lit * uBeamBoost );
+  vAlpha = min( edge * tw * ( 0.02 + lit * uBeamBoost ), 0.2 );
   vFogWorld = wp;
   vec4 mv = viewMatrix * vec4( wp, 1.0 );
   gl_Position = projectionMatrix * mv;
-  gl_PointSize = clamp( uSize * ( 0.6 + aRand.x ) * uScale / max( -mv.z, 0.5 ), 1.5, 8.0 );
+  gl_PointSize = clamp( uSize * ( 0.6 + aRand.x ) * uScale / max( -mv.z, 0.5 ), 1.0, 3.0 );
 }`;
 
 const FRAG = /* glsl */ `
@@ -136,7 +136,7 @@ export function createParticles(spots, quality, cloudCount) {
     setState(s) {
       material.uniforms.uColor.value.set(s.particles.color);
       material.uniforms.uSize.value = s.particles.size;
-      material.uniforms.uBeamBoost.value = 1.6 * s.particles.intensity;
+      material.uniforms.uBeamBoost.value = 0.6 * s.particles.intensity;
       material.uniforms.uHeight.value = s.shafts.height;
     },
     update(camera, drawingHeight) {

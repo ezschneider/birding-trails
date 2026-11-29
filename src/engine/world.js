@@ -21,7 +21,7 @@ export function createWorld(trail, container, opts = {}) {
   scene.add(camera);
 
   const terrain = trail.buildTerrain({});
-  const ground = buildTerrainMesh(terrain.heightAt, terrain.bounds, { quality: gfx.quality, colorAt: terrain.colorAt });
+  const ground = buildTerrainMesh(terrain.groundAt ?? terrain.heightAt, terrain.bounds, { quality: gfx.quality, colorAt: terrain.colorAt });
   scene.add(ground);
   for (const m of terrain.meshes || []) scene.add(m);
   const flora = trail.buildFlora({}, terrain) || [];

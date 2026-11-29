@@ -45,20 +45,58 @@ const GROUND_FRAG = /* glsl */ `
     vec2 gp = vGPos.xz;
     vec2 suv = ( gp - uSurfaceBounds.xy ) * uSurfaceBounds.zw;
     vec2 df = texture2D( uSurfaceMap, suv ).rg * ${RANGE.toFixed(1)};
-    float n1 = atmoFbm( gp * 0.09 );
-    float n2 = atmoNoise( gp * 0.8 );
-    float n3 = atmoNoise( gp * 3.7 + 11.0 );
-    float n4 = atmoNoise( gp * 11.0 );
+    // domain warp + very large scale variation break up repetition
+    vec2 warp = vec2( atmoNoise( gp * 0.035 + 3.0 ), atmoNoise( gp * 0.035 - 7.0 ) ) - 0.5;
+    vec2 wp2 = gp + warp * 24.0;
+    float n0 = atmoNoise( gp * 0.012 + 40.0 );
+    float n1 = atmoFbm( wp2 * 0.09 );
+    float n2 = atmoNoise( wp2 * 0.8 );
+    float n3 = atmoNoise( wp2 * 3.7 + 11.0 );
+    float n4 = atmoNoise( wp2 * 11.0 );
+    // world-space micro detail, faded with distance to avoid shimmer. On slopes it is projected
+    // triplanar-style from the screen-space normal derivative so it does not stretch down the hillside.
+    float camDist = length( vGPos - cameraPosition );
+    float detailFade = 1.0 - smoothstep( 14.0, 45.0, camDist );
+    vec3 gn = normalize( cross( dFdx( vGPos ), dFdy( vGPos ) ) );
+    vec3 tw = pow( abs( gn ), vec3( 4.0 ) );
+    tw /= tw.x + tw.y + tw.z + 1e-4;
+    float micro = 0.0;
+    {
+      vec3 q = vGPos * 9.0;
+      float mTop = atmoNoise( q.xz ) * 0.55 + atmoNoise( q.xz * 2.3 + 5.0 ) * 0.3 + atmoNoise( q.xz * 5.1 ) * 0.15;
+      float mX = atmoNoise( q.zy ) * 0.55 + atmoNoise( q.zy * 2.3 + 5.0 ) * 0.3 + atmoNoise( q.zy * 5.1 ) * 0.15;
+      float mZ = atmoNoise( q.xy ) * 0.55 + atmoNoise( q.xy * 2.3 + 5.0 ) * 0.3 + atmoNoise( q.xy * 5.1 ) * 0.15;
+      micro = mTop * tw.y + mX * tw.x + mZ * tw.z;
+    }
     vec3 base = diffuseColor.rgb;
+    base *= 0.85 + 0.3 * n0;
 
-    // forest floor: fine mottling, reddish litter patches, mossy patches, leaf specks
-    base *= 0.72 + 0.56 * n3;
-    float litterMask = smoothstep( 0.5, 0.74, atmoFbm( gp * 0.21 + 5.0 ) );
-    float mossMask = smoothstep( 0.52, 0.78, n1 );
-    base = mix( base, uLitter * ( 0.7 + 0.6 * n2 ), litterMask * 0.38 );
-    base = mix( base, uMoss * ( 0.75 + 0.5 * n3 ), mossMask * 0.6 );
-    base = mix( base, uHumus, ( 1.0 - mossMask ) * ( 1.0 - litterMask ) * 0.3 );
-    base = mix( base, uLitter * 1.3, smoothstep( 0.72, 0.9, n4 * 0.55 + n3 * 0.45 ) * 0.35 );
+    // forest floor: fine mottling, dark humus, mossy patches, a few muted litter flecks
+    base *= 0.74 + 0.52 * n3;
+    base *= 1.0 + ( micro - 0.5 ) * 0.7 * detailFade;
+    // close-range crisp layer (~0.1-0.3 m): dark gaps, litter speckles and twig-like streaks. Faded in near the
+    // camera; the fade also tracks the view angle so grazing pixels do not alias into streaks.
+    {
+      float close = 1.0 - smoothstep( 4.0, 22.0, camDist );
+      vec2 cp = wp2;
+      float g1 = atmoNoise( cp * 6.0 + 3.0 );
+      float g2 = atmoNoise( cp * 14.0 + 9.0 );
+      float g3 = atmoNoise( cp * 31.0 + 21.0 );
+      float gaps = smoothstep( 0.55, 0.28, g1 * 0.6 + g2 * 0.4 );   // small dark gaps between blades / leaves
+      float speck = smoothstep( 0.72, 0.9, g2 * 0.5 + g3 * 0.5 );   // bright litter specks
+      vec2 tp = vec2( cp.x * 5.0 + cp.y * 2.0, cp.y * 22.0 - cp.x * 9.0 );
+      float twig = smoothstep( 0.78, 0.9, atmoNoise( tp ) ) * smoothstep( 0.4, 0.6, g1 );
+      base *= 1.0 - 0.45 * gaps * close;
+      base = mix( base, uHumus * 0.6, twig * 0.5 * close );
+      base += uLitter * 0.18 * speck * close;
+      base *= 0.9 + 0.2 * g3 * close + 0.1 * ( 1.0 - close );
+    }
+    float litterMask = smoothstep( 0.55, 0.8, atmoFbm( wp2 * 0.21 + 5.0 ) );
+    float mossMask = smoothstep( 0.45, 0.72, n1 );
+    base = mix( base, uHumus * ( 0.8 + 0.5 * n2 ), ( 1.0 - mossMask ) * 0.5 );
+    base = mix( base, uMoss * ( 0.75 + 0.5 * n3 ) * ( 0.9 + 0.2 * micro ), mossMask * 0.6 );
+    base = mix( base, uLitter * 0.8 * ( 0.7 + 0.6 * n2 ), litterMask * 0.14 );
+    base = mix( base, uLitter, smoothstep( 0.74, 0.92, n4 * 0.55 + micro * 0.45 ) * 0.1 * detailFade );
 
     // trail: packed earth with a noisy, soft edge (distance field is bilinear-smooth)
     float edgeNoise = ( n2 - 0.5 ) * 0.6 + ( n3 - 0.5 ) * 0.3;

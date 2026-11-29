@@ -15,7 +15,9 @@ import * as THREE from 'three';
  *  particles:{ intensity, color, size, count }           count = cloud particles at 'high' quality
  *  grade:    { exposure, saturation, contrast, tint, lift }
  *  wind:     { direction, speed, gust }
- *  canopy:   { shade, scale, speed, pool }               filtered-light dapple on the ground (0 shade disables it)
+ *  canopy:   { shade, scale, speed, pool, shadowAware, shadowAwareScale }
+ *            filtered-light dapple on the ground (0 shade disables it). shadowAware: when real shadow maps are
+ *            active the dapple shade is multiplied by shadowAwareScale so trees do not darken the ground twice.
  *  timeOfDay:{ value: 0..1, late: { ...same keys... } }  value 0 = the base preset (early morning), 1 = `late`
  *            (mid-morning); `late` only lists the overrides.
  */
@@ -33,7 +35,7 @@ export const DEFAULTS = {
   particles: { intensity: 1, color: '#fff2c8', size: 0.06, count: 900 },
   grade: { exposure: 1, saturation: 1, contrast: 1, tint: '#ffffff', lift: '#000000' },
   wind: { direction: 60, speed: 0.6, gust: 0.4 },
-  canopy: { shade: 0, scale: 0.12, speed: 0.01, pool: 0 },
+  canopy: { shade: 0, scale: 0.12, speed: 0.01, pool: 0, shadowAware: false, shadowAwareScale: 0.35 },
   timeOfDay: { value: 0, late: null },
 };
 

@@ -44,7 +44,7 @@ export function createAtmosphere({ scene, camera, renderer, quality, preset, ter
   const sun = new THREE.DirectionalLight(0xffffff, 1);
   const hemi = new THREE.HemisphereLight(0xffffff, 0x444444, 1);
   scene.add(sun, sun.target, hemi);
-  const shafts = createLightShafts(spots);
+  const shafts = createLightShafts(spots, terrain);
   scene.add(shafts.group);
   const particles = createParticles(spots, quality, state.particles.count);
   scene.add(particles.points);
@@ -102,12 +102,18 @@ export function createAtmosphere({ scene, camera, renderer, quality, preset, ter
 
     const wd = THREE.MathUtils.degToRad(s.wind.direction);
     U.uWind.value.set(Math.cos(wd), Math.sin(wd), s.wind.speed, s.wind.gust);
-    U.uCanopy.value.set(s.canopy.shade, s.canopy.scale, s.canopy.speed, s.canopy.pool);
-
     sky.setState(s, sunDir);
     shafts.setState(s, sunDir);
     particles.setState(s);
     applyShadows(quality);
+    applyCanopy();
+  }
+
+  // The canopy dapple fakes tree shade; with real shadow maps (and canopy.shadowAware) it is reduced to avoid double darkening.
+  function applyCanopy() {
+    const c = state.canopy;
+    const k = c.shadowAware && renderer.shadowMap.enabled ? c.shadowAwareScale : 1;
+    U.uCanopy.value.set(c.shade * k, c.scale, c.speed, c.pool);
   }
   applyState();
 
@@ -127,7 +133,7 @@ export function createAtmosphere({ scene, camera, renderer, quality, preset, ter
     },
     setTimeOfDay(t) { state = resolveState(preset, t); applyState(); },
     getTimeOfDay() { return state.timeOfDay.value; },
-    setQuality(q) { quality = q; applyShadows(q); },
+    setQuality(q) { quality = q; applyShadows(q); applyCanopy(); },
     dispose() {
       scene.remove(sun, sun.target, hemi, shafts.group, particles.points);
       sun.shadow.map?.dispose();

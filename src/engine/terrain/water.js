@@ -11,6 +11,8 @@ import { makePolyline, createPolylineIndex, smoothstep, smoothInPlace } from './
  *   to the shore, negative inside (lagoon). Infinity when far.
  * @property {(x:number, z:number) => number} levelAt water surface height near x,z (valid when close)
  * @property {(x:number, z:number, h:number) => number} carve returns terrain height `h` with the bed carved in
+ * @property {(x:number, z:number) => number} bankFactor 0..1: 1 in the channel bed, fading to 0 about
+ *   1.5 m beyond the bank crest. Use it to colour damp/dark banks.
  * @property {(time:number) => void} update advance the flow animation (seconds)
  */
 
@@ -84,7 +86,10 @@ export function createStream(o) {
   const width = o.width ?? 3;
   const half = width / 2;
   const depth = o.depth ?? 0.5;
-  const bank = o.bank ?? 3;
+  const bank = o.bank ?? 1.2;
+  const bankH = o.bankHeight ?? 0.6;
+  const blend = 3;
+  const reach = half + bank + blend;
   const spacing = o.spacing ?? 2;
   const curve = new THREE.CatmullRomCurve3(o.points.map(([x, z]) => new THREE.Vector3(x, 0, z)), false, 'centripetal');
   curve.arcLengthDivisions = 1000;
@@ -93,8 +98,8 @@ export function createStream(o) {
   for (let i = 0; i < pts.length; i++) ys[i] = o.rawHeightAt(pts[i].x, pts[i].z);
   smoothInPlace(ys, pts.length, 12);
   for (let i = 0; i < pts.length; i++) {
-    ys[i] -= o.drop ?? 0.15;
-    if (i > 0 && ys[i] > ys[i - 1]) ys[i] = ys[i - 1];
+    ys[i] -= o.drop ?? 0.3;
+    if (i > 0 && ys[i] > ys[i - 1] - 0.003) ys[i] = ys[i - 1] - 0.003; // strictly downhill
     pts[i].y = ys[i];
   }
   const polyline = makePolyline(pts);
@@ -133,9 +138,17 @@ export function createStream(o) {
     levelAt(x, z) { index.query(x, z); return index.y; },
     carve(x, z, h) {
       const d = index.query(x, z);
-      if (d === Infinity || d > half + bank) return h;
-      const w = 1 - smoothstep(half * 0.5, half + bank, d);
-      return h + (index.y - depth - h) * w;
+      if (d > reach) return h;
+      const level = index.y;
+      if (d <= half) { const s = d / half; return level - depth + (depth + 0.3) * s * s; }
+      const top = Math.max(h, level + bankH);
+      if (d <= half + bank) { const e = level + 0.3; return e + (top - e) * smoothstep(half, half + bank, d); }
+      return top + (h - top) * smoothstep(half + bank, reach, d);
+    },
+    bankFactor(x, z) {
+      const d = index.query(x, z);
+      if (d > half + bank + 1.5) return 0;
+      return d <= half + 0.3 ? 1 : 1 - smoothstep(half + 0.3, half + bank + 1.5, d);
     },
     update(time) { material.uniforms.uTime.value = time; },
   };
@@ -182,6 +195,7 @@ export function createLagoon(o) {
     kind: 'lagoon', mesh, width: Math.min(rx, rz) * 2, polyline: null,
     streamDistance: shoreDist,
     levelAt() { return o.level; },
+    bankFactor(x, z) { const d = shoreDist(x, z); return d > bank ? 0 : 1 - smoothstep(0, bank, d); },
     carve(x, z, h) {
       const d = shoreDist(x, z);
       if (d > bank) return h;
@@ -198,6 +212,7 @@ export function createLagoon(o) {
  * @property {THREE.Mesh[]} meshes
  * @property {(x:number, z:number) => number} streamDistance minimum over all bodies (Infinity when far)
  * @property {(x:number, z:number, h:number) => number} carve applies every body's bed carving
+ * @property {(x:number, z:number) => number} bankFactor max over bodies, 0..1
  * @property {(time:number) => void} update
  */
 
@@ -213,6 +228,11 @@ export function createWater(bodies) {
     streamDistance(x, z) {
       let m = Infinity;
       for (let i = 0; i < bodies.length; i++) m = Math.min(m, bodies[i].streamDistance(x, z));
+      return m;
+    },
+    bankFactor(x, z) {
+      let m = 0;
+      for (let i = 0; i < bodies.length; i++) m = Math.max(m, bodies[i].bankFactor(x, z));
       return m;
     },
     carve(x, z, h) {
