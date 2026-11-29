@@ -1,34 +1,57 @@
 import * as THREE from 'three';
+import { smoothstep } from './polyline.js';
 
 /**
  * @typedef {{minX:number, maxX:number, minZ:number, maxZ:number}} Bounds
+ * @typedef {(x:number, z:number, h:number, slope:number, out:THREE.Color) => void} ColorAt
+ *   slope is rise/run (0 = flat, 1 = 45 degrees)
  */
 
+/** Grid segments per side by quality level. */
+export const TERRAIN_SEGMENTS = { high: 320, medium: 240, low: 160 };
+
 /**
- * Builds a vertex-colored heightfield mesh.
+ * Builds a vertex-coloured heightfield mesh with analytic-style normals (central differences).
  * @param {(x:number, z:number) => number} heightAt
  * @param {Bounds} bounds
- * @param {{segments?: number, colorAt?: (x:number, z:number, h:number, out:THREE.Color) => void}} [opts]
+ * @param {{quality?: 'high'|'medium'|'low', segments?: number, colorAt?: ColorAt}} [opts]
+ *   segments overrides the quality-derived resolution
  * @returns {THREE.Mesh}
  */
 export function buildTerrainMesh(heightAt, bounds, opts = {}) {
-  const segments = opts.segments ?? 200;
+  const segments = opts.segments ?? TERRAIN_SEGMENTS[opts.quality ?? 'high'] ?? 240;
   const w = bounds.maxX - bounds.minX;
   const d = bounds.maxZ - bounds.minZ;
+  const stepX = w / segments, stepZ = d / segments;
   const n = segments + 1;
+  const heights = new Float32Array(n * n);
+  for (let j = 0; j < n; j++) {
+    const z = bounds.minZ + j * stepZ;
+    for (let i = 0; i < n; i++) heights[j * n + i] = heightAt(bounds.minX + i * stepX, z);
+  }
+  const defaultColor = (x, z, h, slope, out) => {
+    out.setHSL(0.27, 0.35, 0.18 + 0.06 * smoothstep(0, 12, h));
+    out.lerp(_rock, smoothstep(0.5, 1, slope));
+  };
+  const colorAt = opts.colorAt ?? defaultColor;
   const pos = new Float32Array(n * n * 3);
+  const nor = new Float32Array(n * n * 3);
   const col = new Float32Array(n * n * 3);
   const c = new THREE.Color();
-  const defaultColor = (x, z, h, out) => out.setHSL(0.27, 0.35, 0.18 + Math.min(0.12, Math.max(0, h * 0.01)));
-  const colorAt = opts.colorAt ?? defaultColor;
   let k = 0;
   for (let j = 0; j < n; j++) {
-    const z = bounds.minZ + (j / segments) * d;
+    const z = bounds.minZ + j * stepZ;
     for (let i = 0; i < n; i++) {
-      const x = bounds.minX + (i / segments) * w;
-      const h = heightAt(x, z);
+      const x = bounds.minX + i * stepX;
+      const hL = heights[j * n + Math.max(0, i - 1)], hR = heights[j * n + Math.min(segments, i + 1)];
+      const hD = heights[Math.max(0, j - 1) * n + i], hU = heights[Math.min(segments, j + 1) * n + i];
+      const dhx = (hR - hL) / ((Math.min(segments, i + 1) - Math.max(0, i - 1)) * stepX);
+      const dhz = (hU - hD) / ((Math.min(segments, j + 1) - Math.max(0, j - 1)) * stepZ);
+      const il = 1 / Math.sqrt(dhx * dhx + 1 + dhz * dhz);
+      const h = heights[j * n + i];
       pos[k] = x; pos[k + 1] = h; pos[k + 2] = z;
-      colorAt(x, z, h, c);
+      nor[k] = -dhx * il; nor[k + 1] = il; nor[k + 2] = -dhz * il;
+      colorAt(x, z, h, Math.sqrt(dhx * dhx + dhz * dhz), c);
       col[k] = c.r; col[k + 1] = c.g; col[k + 2] = c.b;
       k += 3;
     }
@@ -44,10 +67,39 @@ export function buildTerrainMesh(heightAt, bounds, opts = {}) {
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
   geo.setIndex(new THREE.BufferAttribute(idx, 1));
-  geo.computeVertexNormals();
   const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true }));
   mesh.name = 'terrain';
   return mesh;
+}
+
+const _rock = new THREE.Color(0x6b665c);
+
+/**
+ * Wraps a raw height function with trail carving, water-bed carving and bridge decks.
+ * The returned function does not allocate and is safe to call every frame (collision).
+ * @param {(x:number, z:number) => number} rawHeightAt
+ * @param {{
+ *  trail?: {trailHeightBlend: (x:number, z:number, h:number) => number},
+ *  water?: {carve: (x:number, z:number, h:number) => number},
+ *  decks?: (import('./crossing.js').Deck|null|undefined)[]
+ * }} [opts]
+ * @returns {(x:number, z:number) => number}
+ */
+export function makeHeightSampler(rawHeightAt, opts = {}) {
+  const { trail, water } = opts;
+  const decks = (opts.decks ?? []).filter(Boolean);
+  return function heightAt(x, z) {
+    let h = rawHeightAt(x, z);
+    if (trail) h = trail.trailHeightBlend(x, z, h);
+    if (water) h = water.carve(x, z, h);
+    for (let i = 0; i < decks.length; i++) {
+      const dk = decks[i];
+      const rx = x - dk.x, rz = z - dk.z;
+      if (Math.abs(rx * dk.dx + rz * dk.dz) <= dk.halfLength && Math.abs(-rx * dk.dz + rz * dk.dx) <= dk.halfWidth) h = dk.y;
+    }
+    return h;
+  };
 }

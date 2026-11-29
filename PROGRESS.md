@@ -22,6 +22,7 @@ Phase 1 — Terrain and atmosphere (next)
 
 ## Open issues
 - ?bench=1 not implemented yet (Phase 5). Controls untested headless.
+- GitHub Pages must be enabled manually by the user (Settings > Pages > Source: GitHub Actions); API call was blocked.
 
 ## Unresolved critic findings
 - (none yet)

@@ -1,0 +1,229 @@
+import * as THREE from 'three';
+import { mulberry32 } from './util/rng.js';
+
+/**
+ * Deterministic instanced placement for flora/rocks, plus static InstancedMesh layers.
+ *
+ * Draw-call tradeoff: one InstancedMesh per (spatial cell x variant x LOD). Cells give cheap
+ * distance culling and tight frustum bounds, but multiply draw calls. Default cell size is
+ * 64 m: a 400x400 m trail has ~40 occupied cells, so a 3-variant species costs about 120 draw
+ * calls before culling and ~30-50 with a 120 m cull distance. Use bigger cells (96-128) for
+ * species that are visible far away, smaller (32-48) for dense ground cover with a short
+ * cull distance. LOD/cull switches happen per cell (not per instance).
+ */
+
+/**
+ * @typedef {object} Transform
+ * @property {number} x @property {number} y @property {number} z position
+ * @property {number} qx @property {number} qy @property {number} qz @property {number} qw rotation
+ * @property {number} sx @property {number} sy @property {number} sz scale
+ * @property {number} rand stable random in [0,1), used to pick the variant
+ */
+
+/**
+ * @typedef {object} ScatterOptions
+ * @property {{minX:number,maxX:number,minZ:number,maxZ:number}} bounds
+ * @property {number} count target number of instances (an upper bound; fewer if rejected)
+ * @property {number|(() => number)} [rng=1] seed or rng function
+ * @property {(x:number,z:number)=>number} [densityAt] acceptance probability 0..1 (default 1)
+ * @property {number} [minSpacing=0] minimum distance between accepted points (m)
+ * @property {(x:number,z:number)=>boolean} [avoid] true = reject (e.g. `distanceToTrail(x,z) < 2`)
+ * @property {(x:number,z:number)=>number} heightAt terrain height
+ * @property {number} [slopeMax=Math.PI/2] reject steeper terrain (radians from horizontal)
+ * @property {number} [alignToNormal=0] 0..1: blend of the instance up-axis toward the terrain normal
+ * @property {[number, number]} [scaleRange=[1,1]] uniform scale range
+ * @property {[number, number]} [scaleYRange] extra vertical scale multiplier range
+ * @property {number} [rotationRandom=Math.PI*2] random yaw range (0 = no yaw)
+ * @property {number} [tiltRandom=0] random extra tilt (radians)
+ * @property {number} [yOffset=0] added to the terrain height
+ */
+
+const UP = new THREE.Vector3(0, 1, 0);
+const _qa = new THREE.Quaternion();
+const _qb = new THREE.Quaternion();
+const _n = new THREE.Vector3();
+const _axis = new THREE.Vector3();
+
+/**
+ * Poisson-ish placement: jittered grid candidates (shuffled), rejected by density, trail
+ * clearance, slope and minimum spacing. Deterministic for a given seed. Build-time only.
+ * @param {ScatterOptions} o
+ * @returns {Transform[]}
+ */
+export function scatter(o) {
+  const rng = typeof o.rng === 'function' ? o.rng : mulberry32(o.rng ?? 1);
+  const b = o.bounds;
+  const w = b.maxX - b.minX, d = b.maxZ - b.minZ;
+  const cell = Math.max(0.25, Math.sqrt((w * d) / Math.max(1, o.count)) * 0.7);
+  const nx = Math.max(1, Math.ceil(w / cell)), nz = Math.max(1, Math.ceil(d / cell));
+  const order = new Uint32Array(nx * nz);
+  for (let i = 0; i < order.length; i++) order[i] = i;
+  for (let i = order.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    const t = order[i]; order[i] = order[j]; order[j] = t;
+  }
+  const sp = o.minSpacing || 0, sp2 = sp * sp;
+  /** @type {Map<number, number[]>} */
+  const grid = new Map();
+  const key = (ix, iz) => ix * 73856093 ^ iz * 19349663;
+  const slopeMax = o.slopeMax ?? Math.PI / 2;
+  const [s0, s1] = o.scaleRange || [1, 1];
+  const yaw = o.rotationRandom ?? Math.PI * 2, tilt = o.tiltRandom ?? 0, align = o.alignToNormal ?? 0;
+  const out = [];
+  const needNormal = align > 0 || slopeMax < Math.PI / 2;
+
+  for (let k = 0; k < order.length && out.length < o.count; k++) {
+    const ci = order[k] % nx, cj = (order[k] / nx) | 0;
+    const x = b.minX + (ci + rng()) * cell, z = b.minZ + (cj + rng()) * cell;
+    const roll = rng(); // always consume to keep determinism independent of rejections
+    if (x > b.maxX || z > b.maxZ) continue;
+    if (o.densityAt && roll > o.densityAt(x, z)) continue;
+    if (o.avoid && o.avoid(x, z)) continue;
+    const y = o.heightAt(x, z);
+    if (needNormal) {
+      const e = 0.75;
+      _n.set(o.heightAt(x - e, z) - o.heightAt(x + e, z), 2 * e, o.heightAt(x, z - e) - o.heightAt(x, z + e)).normalize();
+      if (Math.acos(_n.y) > slopeMax) continue;
+    }
+    if (sp > 0) {
+      const gx = Math.floor(x / sp), gz = Math.floor(z / sp);
+      let ok = true;
+      for (let a = -1; a <= 1 && ok; a++) {
+        for (let c = -1; c <= 1 && ok; c++) {
+          const list = grid.get(key(gx + a, gz + c));
+          if (!list) continue;
+          for (let q = 0; q < list.length; q++) {
+            const t = out[list[q]];
+            if ((t.x - x) ** 2 + (t.z - z) ** 2 < sp2) { ok = false; break; }
+          }
+        }
+      }
+      if (!ok) continue;
+      const kk = key(gx, gz);
+      const list = grid.get(kk);
+      if (list) list.push(out.length); else grid.set(kk, [out.length]);
+    }
+    // Orientation: align up-axis (blended), then yaw around it, then random tilt.
+    _qa.setFromAxisAngle(UP, (rng() - 0.5) * yaw);
+    if (align > 0) {
+      const up = _n.lerp(UP, 1 - align).normalize();
+      _qb.setFromUnitVectors(UP, up);
+      _qa.premultiply(_qb);
+    }
+    if (tilt > 0) {
+      _axis.set(rng() - 0.5, 0, rng() - 0.5).normalize();
+      _qb.setFromAxisAngle(_axis, rng() * tilt);
+      _qa.premultiply(_qb);
+    }
+    const s = s0 + (s1 - s0) * rng();
+    const sy = o.scaleYRange ? o.scaleYRange[0] + (o.scaleYRange[1] - o.scaleYRange[0]) * rng() : 1;
+    out.push({
+      x, y: y + (o.yOffset || 0), z, qx: _qa.x, qy: _qa.y, qz: _qa.z, qw: _qa.w,
+      sx: s, sy: s * sy, sz: s, rand: rng(),
+    });
+  }
+  return out;
+}
+
+/**
+ * @typedef {object} FloraLayer
+ * @property {THREE.Group} group add to the scene
+ * @property {(camera: THREE.Vector3) => void} update call once per frame (allocation-free)
+ * @property {(scale: number) => void} setDistanceScale multiplies LOD/cull distances (quality)
+ * @property {number} cellCount occupied cells
+ * @property {number} instanceCount total instances
+ * @property {() => void} dispose frees instance buffers (geometries belong to the species)
+ */
+
+/**
+ * Builds static InstancedMeshes (matrices written once) grouped into square cells.
+ * @param {THREE.BufferGeometry|THREE.BufferGeometry[]|import('./flora-kit/variants.js').Species} species
+ *   one geometry, K variant geometries, or a Species with far LOD
+ * @param {Transform[]} transforms from {@link scatter}
+ * @param {THREE.Material} material e.g. createFloraMaterial()
+ * @param {object} [o]
+ * @param {number} [o.cellSize=64] metres; see the module note on draw-call tradeoffs
+ * @param {number} [o.lodDistance] overrides species.lodDistance
+ * @param {number} [o.cullDistance] overrides species.cullDistance
+ * @param {boolean} [o.castShadow=false]
+ * @param {boolean} [o.receiveShadow=false]
+ * @returns {FloraLayer}
+ */
+export function toInstancedMeshes(species, transforms, material, o = {}) {
+  /** @type {import('./flora-kit/variants.js').Species} */
+  const sp = species instanceof THREE.BufferGeometry
+    ? { near: [species], far: null, lodDistance: Infinity, cullDistance: Infinity }
+    : Array.isArray(species)
+      ? { near: species, far: null, lodDistance: Infinity, cullDistance: Infinity }
+      : species;
+  const K = sp.near.length;
+  const cellSize = o.cellSize ?? 64;
+  const baseLod = o.lodDistance ?? sp.lodDistance, baseCull = o.cullDistance ?? sp.cullDistance;
+  const group = new THREE.Group();
+
+  /** @type {Map<string, Transform[][]>} */
+  const cells = new Map();
+  for (const t of transforms) {
+    const id = Math.floor(t.x / cellSize) + ',' + Math.floor(t.z / cellSize);
+    let c = cells.get(id);
+    if (!c) { c = []; for (let k = 0; k < K; k++) c.push([]); cells.set(id, c); }
+    c[Math.min(K - 1, Math.floor(t.rand * K))].push(t);
+  }
+
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3();
+  const make = (geo, list) => {
+    const mesh = new THREE.InstancedMesh(geo, material, list.length);
+    mesh.instanceMatrix.setUsage(THREE.StaticDrawUsage);
+    for (let i = 0; i < list.length; i++) {
+      const t = list[i];
+      mesh.setMatrixAt(i, m.compose(p.set(t.x, t.y, t.z), q.set(t.qx, t.qy, t.qz, t.qw), s.set(t.sx, t.sy, t.sz)));
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.castShadow = !!o.castShadow;
+    mesh.receiveShadow = !!o.receiveShadow;
+    mesh.matrixAutoUpdate = false;
+    mesh.computeBoundingSphere();
+    group.add(mesh);
+    return mesh;
+  };
+
+  /** @type {{cx:number, cz:number, r:number, near:THREE.InstancedMesh[], far:THREE.InstancedMesh[]}[]} */
+  const cellList = [];
+  for (const [id, lists] of cells) {
+    const [ix, iz] = id.split(',').map(Number);
+    const near = [], far = [];
+    for (let k = 0; k < K; k++) {
+      if (!lists[k].length) continue;
+      near.push(make(sp.near[k], lists[k]));
+      if (sp.far) far.push(make(sp.far[k], lists[k]));
+    }
+    cellList.push({ cx: (ix + 0.5) * cellSize, cz: (iz + 0.5) * cellSize, r: cellSize * 0.7072, near, far });
+  }
+
+  let scale = 1;
+  const hasFar = !!sp.far;
+  const update = (cam) => {
+    const lod = baseLod * scale, cull = baseCull * scale;
+    for (let i = 0; i < cellList.length; i++) {
+      const c = cellList[i];
+      const dx = c.cx - cam.x, dz = c.cz - cam.z;
+      const d = Math.sqrt(dx * dx + dz * dz);
+      const visible = d - c.r < cull;
+      const useFar = hasFar && d - c.r > lod;
+      for (let k = 0; k < c.near.length; k++) c.near[k].visible = visible && !useFar;
+      if (hasFar) for (let k = 0; k < c.far.length; k++) c.far[k].visible = visible && useFar;
+    }
+  };
+
+  return {
+    group,
+    update,
+    setDistanceScale(v) { scale = v; },
+    cellCount: cellList.length,
+    instanceCount: transforms.length,
+    dispose() {
+      for (const ch of group.children) /** @type {THREE.InstancedMesh} */ (ch).dispose();
+      group.clear();
+    },
+  };
+}

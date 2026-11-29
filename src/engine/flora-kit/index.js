@@ -1,0 +1,18 @@
+/**
+ * Flora kit: biome-agnostic procedural plant generators (pure functions
+ * `(rngOrSeed, params) => BufferGeometry`). Every geometry is indexed with `position`,
+ * `normal`, `uv`, `color` and `aWindWeight` (0 base/trunk .. 1 tips; see builder.js).
+ * Never import from src/trails/ here.
+ */
+export { createLeaf, addLeaf } from './leaf.js';
+export { createRosette } from './rosette.js';
+export { createFern, createFernCrown, addFrond } from './fern.js';
+export { createPalm } from './palm.js';
+export { createBranchingTree } from './branching-tree.js';
+export { createGrassTuft } from './grass.js';
+export { createLiana } from './liana.js';
+export { createLitterPatch, createGroundCluster } from './ground-cover.js';
+export { createRock } from './rocks.js';
+export { makeVariants, createSpecies, QUALITY_DISTANCE_SCALE } from './variants.js';
+export { createFloraMaterial } from './material.js';
+export { MeshBuilder, toRng } from './builder.js';
