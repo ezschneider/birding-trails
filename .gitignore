@@ -1,0 +1,8 @@
+node_modules/
+dist/
+shots/
+.vite/
+*.log
+.DS_Store
+public/trails/*/photos/thumbs/
+.claude/settings.local.json

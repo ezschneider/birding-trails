@@ -1,0 +1,20 @@
+{
+  "name": "birding-trails",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "thumbs": "node scripts/thumbs.mjs",
+    "build": "node scripts/thumbs.mjs && vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "three": "0.170.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.49.1",
+    "sharp": "0.33.5",
+    "vite": "6.0.7"
+  }
+}

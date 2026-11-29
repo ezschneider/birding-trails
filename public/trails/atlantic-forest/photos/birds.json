@@ -1,0 +1,68 @@
+[
+  {
+    "id": "saira-sete-cores",
+    "file": "saira-sete-cores.jpg",
+    "commonName": "Saíra-sete-cores",
+    "scientificName": "Tangara seledon",
+    "location": "Domingos Martins, ES",
+    "date": "2025-08-14",
+    "note": "Exemplo — substitua pela sua foto.",
+    "habitat": "canopy",
+    "song": "saira-sete-cores.mp3"
+  },
+  {
+    "id": "tucano-de-bico-verde",
+    "file": "tucano-de-bico-verde.jpg",
+    "commonName": "Tucano-de-bico-verde",
+    "scientificName": "Ramphastos dicolorus",
+    "location": "Parque Estadual da Serra do Mar, Núcleo Santa Virgínia, SP",
+    "date": "2025-09-06",
+    "note": "Exemplo — substitua pela sua foto.",
+    "habitat": "canopy",
+    "song": "tucano-de-bico-verde.mp3"
+  },
+  {
+    "id": "papa-taoca-do-sul",
+    "file": "papa-taoca-do-sul.jpg",
+    "commonName": "Papa-taoca-do-sul",
+    "scientificName": "Pyriglena leucoptera",
+    "location": "Parque Nacional do Itatiaia, RJ",
+    "date": "2025-10-11",
+    "note": "Exemplo — substitua pela sua foto.",
+    "habitat": "understory",
+    "song": "papa-taoca-do-sul.mp3"
+  },
+  {
+    "id": "tovaca-campainha",
+    "file": "tovaca-campainha.jpg",
+    "commonName": "Tovaca-campainha",
+    "scientificName": "Chamaeza campanisona",
+    "location": "Parque Estadual Pico do Marumbi, PR",
+    "date": "2025-11-02",
+    "note": "Exemplo — substitua pela sua foto.",
+    "habitat": "ground",
+    "song": "tovaca-campainha.mp3"
+  },
+  {
+    "id": "pica-pau-verde-carijo",
+    "file": "pica-pau-verde-carijo.jpg",
+    "commonName": "Pica-pau-verde-carijó",
+    "scientificName": "Veniliornis spilogaster",
+    "location": "Reserva Biológica de Duas Bocas, Cariacica, ES",
+    "date": "2025-07-20",
+    "note": "Exemplo — substitua pela sua foto.",
+    "habitat": "trunk",
+    "song": "pica-pau-verde-carijo.mp3"
+  },
+  {
+    "id": "martim-pescador-pequeno",
+    "file": "martim-pescador-pequeno.jpg",
+    "commonName": "Martim-pescador-pequeno",
+    "scientificName": "Chloroceryle americana",
+    "location": "Rio Itapemirim, Cachoeiro de Itapemirim, ES",
+    "date": "2025-08-30",
+    "note": "Exemplo — substitua pela sua foto.",
+    "habitat": "water",
+    "song": "martim-pescador-pequeno.mp3"
+  }
+]
