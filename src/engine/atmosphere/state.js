@@ -11,7 +11,7 @@ import * as THREE from 'three';
  *  fog:      { color, density, heightFalloff, baseHeight, haze, sunScatter, sunColor }
  *            density = extinction per metre at baseHeight, falling off exponentially with height (1/m)
  *  shadows:  { distance, bias, normalBias }              shadow map size derives from the quality level
- *  shafts:   { intensity, color, height, perSpot, spots: [{ x, z, radius } | { trailT, along, side, radius }] }
+ *  shafts:   { intensity, color, height, tilt, perSpot, spots: [{ x, z, radius } | { trailT, along, side, radius }] }
  *  particles:{ intensity, color, size, count }           count = cloud particles at 'high' quality
  *  grade:    { exposure, saturation, contrast, tint, lift }
  *  wind:     { direction, speed, gust }
@@ -31,11 +31,11 @@ export const DEFAULTS = {
   },
   fog: { color: '#b8c8c0', density: 0.012, heightFalloff: 0.05, baseHeight: 0, haze: 0.002, sunScatter: 0.5, sunColor: '#ffe0b0' },
   shadows: { distance: 45, bias: -0.0004, normalBias: 0.05 },
-  shafts: { intensity: 0.5, color: '#ffe6b0', height: 30, perSpot: 2, spots: [] },
+  shafts: { intensity: 0.5, color: '#ffe6b0', height: 30, tilt: 28, perSpot: 2, spots: [] },
   particles: { intensity: 1, color: '#fff2c8', size: 0.06, count: 900 },
   grade: { exposure: 1, saturation: 1, contrast: 1, tint: '#ffffff', lift: '#000000' },
   wind: { direction: 60, speed: 0.6, gust: 0.4 },
-  canopy: { shade: 0, scale: 0.12, speed: 0.01, pool: 0, shadowAware: false, shadowAwareScale: 0.35 },
+  canopy: { shade: 0, scale: 0.12, speed: 0.01, pool: 0, shadowAware: true, shadowAwareScale: 0.35 },
   timeOfDay: { value: 0, late: null },
 };
 

@@ -91,9 +91,12 @@ export class MeshBuilder {
    *   `cardMode` was on (leaves, fins) get a flipped-winding copy on duplicated vertices, so thin
    *   cards are lit correctly from both sides with the default FrontSide material.
    *   Solid parts (tubes) are never duplicated.
+   * @param {{color: ColorLike, amount?: number}} [o.backTint] colour the mirrored back faces are blended
+   *   toward (e.g. silvery leaf undersides); amount 0..1 (default 0.7)
    * @returns {THREE.BufferGeometry}
    */
   build(o = {}) {
+    const backTint = o.backTint ? { color: toColor(o.backTint.color), amount: o.backTint.amount ?? 0.7 } : null;
     const pos = this.pos.slice(), col = this.col.slice(), uv = this.uv.slice(), wind = this.wind.slice();
     const idx = this.idx.slice();
     if (o.mirrorCards !== false) {
@@ -103,7 +106,12 @@ export class MeshBuilder {
         if (k === undefined) {
           k = pos.length / 3;
           pos.push(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]);
-          col.push(col[i * 3], col[i * 3 + 1], col[i * 3 + 2]);
+          if (backTint) {
+            const k = backTint.amount;
+            col.push(col[i * 3] + (backTint.color.r - col[i * 3]) * k,
+              col[i * 3 + 1] + (backTint.color.g - col[i * 3 + 1]) * k,
+              col[i * 3 + 2] + (backTint.color.b - col[i * 3 + 2]) * k);
+          } else col.push(col[i * 3], col[i * 3 + 1], col[i * 3 + 2]);
           uv.push(uv[i * 2], uv[i * 2 + 1]);
           wind.push(wind[i]);
           map.set(i, k);

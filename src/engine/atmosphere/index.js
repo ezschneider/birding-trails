@@ -11,6 +11,10 @@ const U = shaderUniforms;
 
 const _c = new THREE.Color();
 const _v2 = new THREE.Vector2();
+const _lx = new THREE.Vector3();
+const _ly = new THREE.Vector3();
+const _tp = new THREE.Vector3();
+const UP = new THREE.Vector3(0, 1, 0);
 
 /**
  * Builds the whole atmosphere from a data preset (schema in state.js): sky, height fog, sun + hemisphere
@@ -55,11 +59,13 @@ export function createAtmosphere({ scene, camera, renderer, quality, preset, ter
   }
   U.uSpotCount.value = spots.length;
 
+  let shadowSize = 0;
   function applyShadows(q) {
     const size = SHADOW_MAP[q] ?? 0;
     renderer.shadowMap.enabled = size > 0;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     sun.castShadow = size > 0;
+    shadowSize = size;
     if (size > 0) {
       const d = state.shadows.distance;
       const cam = sun.shadow.camera;
@@ -117,17 +123,25 @@ export function createAtmosphere({ scene, camera, renderer, quality, preset, ter
   }
   applyState();
 
-  const snap = 1;
   return {
     spots,
     update(elapsed) {
       U.uTime.value = elapsed;
       sky.update(camera);
-      // The shadow frustum follows the viewer (snapped to limit shimmer).
-      const tx = Math.round(camera.position.x / snap) * snap;
-      const tz = Math.round(camera.position.z / snap) * snap;
-      sun.target.position.set(tx, camera.position.y - 1.6, tz);
-      sun.position.set(tx + sunDir.x * 150, sun.target.position.y + sunDir.y * 150, tz + sunDir.z * 150);
+      // The shadow frustum follows the viewer, snapped to whole shadow texels in light space (no shimmer, no allocations).
+      _tp.set(camera.position.x, camera.position.y - 1.6, camera.position.z);
+      if (shadowSize > 0) {
+        _lx.crossVectors(UP, sunDir).normalize();
+        _ly.crossVectors(sunDir, _lx);
+        const texel = (2 * state.shadows.distance) / shadowSize;
+        const px = Math.round(_tp.dot(_lx) / texel) * texel;
+        const py = Math.round(_tp.dot(_ly) / texel) * texel;
+        const pz = _tp.dot(sunDir);
+        _tp.set(0, 0, 0).addScaledVector(_lx, px).addScaledVector(_ly, py).addScaledVector(sunDir, pz);
+      }
+      sun.target.position.copy(_tp);
+      sun.position.set(_tp.x + sunDir.x * 150, _tp.y + sunDir.y * 150, _tp.z + sunDir.z * 150);
+      sun.target.updateMatrixWorld();
       renderer.getDrawingBufferSize(_v2);
       particles.update(camera, _v2.y);
     },

@@ -33,8 +33,8 @@ void main() {
   // sun: wide warm haze, tighter glow, small bright core
   float s = max( dot( dir, uSunDir ), 0.0 );
   float size = max( uGlow.y, 0.05 );
-  float glow = pow( s, 6.0 / size ) * 0.4 + pow( s, 30.0 / size ) * 0.4 + pow( s, 400.0 / size ) * 0.1;
-  float band = exp( -abs( h ) * 5.0 ) * pow( s, 2.0 );
+  float glow = pow( s, 16.0 / size ) * 0.3 + pow( s, 70.0 / size ) * 0.4 + pow( s, 500.0 / size ) * 0.1;
+  float band = exp( -abs( h ) * 5.0 ) * pow( s, 5.0 );
   col += uGlowColor * ( glow + band * 0.35 ) * uGlow.x;
 
   // distant ridge silhouettes (hazy layers, far to near)

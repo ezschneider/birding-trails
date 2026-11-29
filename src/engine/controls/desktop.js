@@ -9,8 +9,9 @@ const SENSITIVITY = 0.0022;
  * @param {import('three').PerspectiveCamera} camera
  * @param {HTMLElement} dom element that requests pointer lock
  * @param {{heightAt:(x:number,z:number)=>number, bounds:{minX:number,maxX:number,minZ:number,maxZ:number}}} terrain
+ * @param {{x:number,z:number,radius:number}[]} [colliders] circular trunk colliders (pushed out of each frame)
  */
-export function createDesktopControls(camera, dom, terrain) {
+export function createDesktopControls(camera, dom, terrain, colliders = []) {
   camera.rotation.order = 'YXZ';
   let yaw = 0, pitch = 0, bobT = 0;
   let locked = false;
@@ -81,6 +82,17 @@ export function createDesktopControls(camera, dom, terrain) {
         p.x += (-sy * f + cy * r) * speed;
         p.z += (-cy * f - sy * r) * speed;
         moving = true;
+      }
+      if (moving) {
+        for (let i = 0; i < colliders.length; i++) {
+          const c = colliders[i], dx = p.x - c.x, dz = p.z - c.z, rr = c.radius + 0.3;
+          if (dx > rr || dx < -rr || dz > rr || dz < -rr) continue;
+          const d2 = dx * dx + dz * dz;
+          if (d2 < rr * rr) {
+            const d = Math.sqrt(d2) || 1e-4;
+            p.x = c.x + (dx / d) * rr; p.z = c.z + (dz / d) * rr;
+          }
+        }
       }
       const b = terrain.bounds;
       if (p.x < b.minX) p.x = b.minX; else if (p.x > b.maxX) p.x = b.maxX;

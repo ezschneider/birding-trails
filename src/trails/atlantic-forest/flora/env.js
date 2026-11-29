@@ -1,0 +1,83 @@
+import { QUALITY_DISTANCE_SCALE } from '../../../engine/flora-kit/index.js';
+import { resolveSpots } from '../../../engine/atmosphere/spots.js';
+import { CLEARINGS } from '../atmosphere.js';
+import viewpoints from '../viewpoints.js';
+import { smooth } from './common.js';
+
+/** Density multiplier per quality level. */
+const DENSITY = { high: 1, medium: 0.72, low: 0.5 };
+
+/**
+ * Shared placement context for every species: terrain samplers, exclusion zones (trail, stream,
+ * bridge, viewpoints), clearings and quality scaling.
+ * @param {{quality?: 'high'|'medium'|'low'}} ctx
+ * @param {object} terrain
+ */
+export function createEnv(ctx, terrain) {
+  const quality = ctx?.quality ?? 'high';
+  const groundAt = terrain.groundAt ?? terrain.heightAt;
+  const trail = terrain.trail;
+  const streamD = (x, z) => terrain.water.streamDistance(x, z);
+
+  // Far distance to the trail (the exact query only covers the corridor).
+  const len = trail.length;
+  const nPts = Math.max(2, Math.ceil(len / 2));
+  const pts = new Float32Array(nPts * 2);
+  for (let i = 0; i < nPts; i++) {
+    const p = terrain.trailCurve.getPointAt(i / (nPts - 1));
+    pts[i * 2] = p.x; pts[i * 2 + 1] = p.z;
+  }
+  const trailD = (x, z) => {
+    const d = trail.distanceToTrail(x, z);
+    if (d !== Infinity) return d;
+    let m = Infinity;
+    for (let i = 0; i < nPts; i++) {
+      const dx = pts[i * 2] - x, dz = pts[i * 2 + 1] - z;
+      const q = dx * dx + dz * dz;
+      if (q < m) m = q;
+    }
+    return Math.sqrt(m);
+  };
+
+  const clearings = resolveSpots(CLEARINGS, terrain);
+  /** 0 at the centre of a clearing, 1 outside (smooth). */
+  const closedness = (x, z) => {
+    let c = 1;
+    for (let i = 0; i < clearings.length; i++) {
+      const s = clearings[i];
+      const d = Math.hypot(x - s.x, z - s.z);
+      c = Math.min(c, smooth(s.radius * 0.9, s.radius * 2.0, d));
+    }
+    return c;
+  };
+
+  const deck = terrain.crossing?.deck;
+  const bridgeD = (x, z) => (deck ? Math.hypot(x - deck.x, z - deck.z) : Infinity);
+
+  const views = viewpoints.map((p) => p.position);
+  // Extra clear radius per viewpoint: raised cameras (3-5 m) and the rim overview need open space around them.
+  const viewPad = viewpoints.map((p, i) => (i === 5 ? 32 : p.position.y > 3 ? 2.5 : 0));
+  /** Distance to the closest viewpoint camera position. */
+  const viewD = (x, z) => {
+    let m = Infinity;
+    for (let i = 0; i < views.length; i++) m = Math.min(m, Math.hypot(x - views[i].x, z - views[i].z) - viewPad[i]);
+    return m;
+  };
+
+  return {
+    quality,
+    k: DENSITY[quality] ?? 1,
+    distScale: QUALITY_DISTANCE_SCALE[quality] ?? 1,
+    terrain, groundAt, bounds: terrain.bounds, clearings,
+    trailD, streamD, closedness, bridgeD, viewD,
+    /** 1 on the stream banks (2-7 m from the water), fading to 0 by 14 m. */
+    riparian: (x, z) => {
+      const d = streamD(x, z);
+      return d === Infinity ? 0 : 1 - smooth(6, 14, d);
+    },
+    /** True where a woody plant cannot stand: water, trail corridor, bridge. */
+    blocked(x, z, trailClear, streamClear = 2.2) {
+      return trailD(x, z) < trailClear || streamD(x, z) < streamClear || bridgeD(x, z) < 3.5;
+    },
+  };
+}

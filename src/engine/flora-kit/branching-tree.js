@@ -31,6 +31,7 @@ import { addLeaf } from './leaf.js';
  * @property {boolean|{arms?:number, armLength?:number, fork?:boolean}} [candelabra=false]
  *   Cecropia style: bare straight trunk, few arms that leave nearly horizontal then turn upward,
  *   each ending in a big leaf cluster. Ignores levels/branchCount.
+ * @property {{color: import('./builder.js').ColorLike, amount?: number}} [backTint] colour for leaf back faces
  * @property {import('./builder.js').ColorLike} [barkColor=0x6a5a48]
  * @property {import('./builder.js').ColorLike} [barkTipColor=0x4f5f35] colour of twigs
  * @property {TreeLeafParams} [leaf] default leaf cluster
@@ -70,7 +71,7 @@ export function createBranchingTree(rngOrSeed, p = {}) {
     }
   };
 
-  const tube = (pts, radii) => addTube(b, pts, radii, { sides: radii[0] > 0.12 ? 7 : 5, color0: bark, color1: twig, windFn: (q) => windAt(q) });
+  const tube = (pts, radii) => addTube(b, pts, radii, { sides: radii[0] > 0.45 ? 11 : radii[0] > 0.12 ? 7 : 5, color0: bark, color1: twig, windFn: (q) => windAt(q) });
 
   // Trunk: gentle S-curve towards the crown, flared base.
   const dirA = rng() * Math.PI * 2;
@@ -139,7 +140,7 @@ export function createBranchingTree(rngOrSeed, p = {}) {
         tipLeaves({ x: m.x + cx * 0.4, y: m.y + 0.1, z: m.z + cz * 0.4 }, dir);
       }
     }
-    return b.build();
+    return b.build({ backTint: p.backTint });
   }
 
   // Recursive crown.
@@ -198,5 +199,5 @@ export function createBranchingTree(rngOrSeed, p = {}) {
   }
   // Leader: top of the trunk carries a tuft.
   tipLeaves(top, UP);
-  return b.build();
+  return b.build({ backTint: p.backTint });
 }

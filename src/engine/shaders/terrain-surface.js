@@ -91,6 +91,16 @@ const GROUND_FRAG = /* glsl */ `
       base += uLitter * 0.18 * speck * close;
       base *= 0.9 + 0.2 * g3 * close + 0.1 * ( 1.0 - close );
     }
+    // second detail scale (~0.3-0.6 m): leaf-sized patches that carry texture across the mid-ground where the
+    // crisp layer has faded, so the foreground does not smear
+    {
+      float mid = 1.0 - smoothstep( 10.0, 40.0, camDist );
+      float p1 = atmoNoise( wp2 * 2.1 + 31.0 );
+      float p2 = atmoNoise( wp2 * 4.6 + 57.0 );
+      float leafPatch = smoothstep( 0.35, 0.7, p1 * 0.6 + p2 * 0.4 );
+      base *= mix( 1.0, 0.78 + 0.5 * leafPatch, mid * 0.8 );
+      base = mix( base, uLitter * 0.7, smoothstep( 0.68, 0.85, p2 ) * 0.18 * mid );
+    }
     float litterMask = smoothstep( 0.55, 0.8, atmoFbm( wp2 * 0.21 + 5.0 ) );
     float mossMask = smoothstep( 0.45, 0.72, n1 );
     base = mix( base, uHumus * ( 0.8 + 0.5 * n2 ), ( 1.0 - mossMask ) * 0.5 );

@@ -24,7 +24,7 @@ export function createWorld(trail, container, opts = {}) {
   const ground = buildTerrainMesh(terrain.groundAt ?? terrain.heightAt, terrain.bounds, { quality: gfx.quality, colorAt: terrain.colorAt });
   scene.add(ground);
   for (const m of terrain.meshes || []) scene.add(m);
-  const flora = trail.buildFlora({}, terrain) || [];
+  const flora = trail.buildFlora({ quality: gfx.quality }, terrain) || [];
   for (const o of flora) scene.add(o);
   const disposeSurface = terrain.surface ? applyGroundSurface(ground, terrain.surface, { mapSize: gfx.quality === 'low' ? 512 : 1024 }) : null;
   ground.receiveShadow = true;
@@ -33,7 +33,7 @@ export function createWorld(trail, container, opts = {}) {
   }
   const atmosphere = createAtmosphere({ scene, camera, renderer: gfx.renderer, quality: gfx.quality, preset: trail.atmosphere, terrain });
 
-  const controls = createDesktopControls(camera, gfx.canvas, terrain);
+  const controls = createDesktopControls(camera, gfx.canvas, terrain, flora.colliders);
   const view = opts.view ? trail.viewpoints[opts.view - 1] : null;
   if (view) {
     // Viewpoints flagged `relative` give y as an offset above the ground.
@@ -53,6 +53,7 @@ export function createWorld(trail, container, opts = {}) {
   let readyTimer = 0;
   const onFrame = (dt, elapsed) => {
     if (terrain.water) terrain.water.update(elapsed);
+    flora.update?.(camera.position);
     if (!view) controls.update(dt);
     atmosphere.update(elapsed);
     if (++frames === 2) readyTimer = setTimeout(() => { window.__sceneReady = true; }, 1500);
@@ -73,6 +74,7 @@ export function createWorld(trail, container, opts = {}) {
       controls.dispose();
       atmosphere.dispose();
       disposeSurface?.();
+      flora.dispose?.();
       scene.traverse((o) => {
         if (o.geometry) o.geometry.dispose();
         if (o.material) o.material.dispose();

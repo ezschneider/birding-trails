@@ -27,19 +27,19 @@ export default {
   },
   fog: {
     color: '#9dbdb6',
-    density: 0.0085,
+    density: 0.0062,
     heightFalloff: 0.09,
     baseHeight: -4,
-    haze: 0.0014,
+    haze: 0.0010,
     sunScatter: 0.3,
     sunColor: '#ffe6c0',
   },
   shadows: { distance: 45 },
-  shafts: { intensity: 0.5, color: '#ffe0a8', height: 26, perSpot: 2, spots: CLEARINGS },
+  shafts: { intensity: 0.5, color: '#ffe0a8', height: 26, tilt: 28, perSpot: 2, spots: CLEARINGS },
   particles: { intensity: 1, color: '#f6f2d6', size: 0.03, count: 600 },
   grade: { exposure: 1.0, saturation: 0.98, contrast: 0.94, tint: '#fff8ec', lift: '#0b1a12' },
   wind: { direction: 50, speed: 0.55, gust: 0.4 },
-  canopy: { shade: 0.3, scale: 0.13, speed: 0.012, pool: 0.55, shadowAware: false, shadowAwareScale: 0.35 },
+  canopy: { shade: 0.3, scale: 0.13, speed: 0.012, pool: 0.55, shadowAware: true, shadowAwareScale: 0.35 },
   timeOfDay: {
     value: 0,
     late: {

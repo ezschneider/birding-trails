@@ -51,18 +51,19 @@ void main() {
   vec3 body = mix( uShallow, uColor, centre );
   float fres = pow( 1.0 - clamp( dot( n, v ), 0.0, 1.0 ), 3.0 );
   vec3 sky = 0.55 * mix( uSkyHorizon, uSkyTop, clamp( reflect( -v, n ).y * 1.5, 0.0, 1.0 ) );
-  vec3 col = mix( body, sky, clamp( 0.05 + fres * 0.5, 0.0, 0.5 ) );
+  vec3 col = mix( body, sky, clamp( 0.05 + fres * 0.4, 0.0, 0.32 ) );
 
   // sun glints on the moving ripples
   vec3 hv = normalize( v + uSunDir );
-  float spec = pow( max( dot( n, hv ), 0.0 ), 90.0 );
-  col += uSunColor * spec * 2.2;
+  float spec = pow( max( dot( n, hv ), 0.0 ), 140.0 );
+  col += uSunColor * min( spec, 1.0 ) * 0.45;
 
   // bright streaks and foam along the banks and over the ripple crests
   float streak = smoothstep( 0.85, 1.3, h0 ) * 0.18;
   float bank = 1.0 - smoothstep( 0.0, 0.16, min( vUv.x, 1.0 - vUv.x ) );
   float foam = bank * smoothstep( 0.35, 0.75, atmoNoise( vec2( vUv.x * 14.0, vUv.y * 0.9 - uTime * uFlow * 0.5 ) ) );
-  col = mix( col, uFoam, clamp( streak + foam * 0.45, 0.0, 0.6 ) );
+  col = mix( col, uFoam, clamp( streak + foam * 0.45, 0.0, 0.5 ) );
+  col = min( col, vec3( 0.75 ) ); // never let water clip to white
 
   float alpha = uOpacity * mix( 0.5, 1.0, smoothstep( 0.0, 0.22, min( vUv.x, 1.0 - vUv.x ) ) );
   gl_FragColor = vec4( col, clamp( alpha + fres * 0.2, 0.0, 1.0 ) );
