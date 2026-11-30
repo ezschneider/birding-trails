@@ -5,4 +5,5 @@ shots/
 *.log
 .DS_Store
 public/trails/*/photos/thumbs/
+public/brand/out/
 .claude/settings.local.json

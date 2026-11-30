@@ -1,7 +1,7 @@
 import { t } from '../i18n/index.js';
+import { el, formatDate, buildPrintOverlay } from './print-overlay.js';
 
 const FOCUSABLE = 'button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])';
-const dateFormat = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'long', timeZone: 'UTC' });
 const SVG_NS = 'http://www.w3.org/2000/svg';
 // Tiny line icons per animal kind (24 px grid): the first path of 'bird' is filled.
 const ICONS = {
@@ -9,18 +9,6 @@ const ICONS = {
   reptile: ['M2 17c4 1 6-3 9-3h4c2 0 3-2 4-4l2-2', 'M8 14l-2 4M13 14l-1.5 4M16 13l2 4'],
 };
 
-/** @param {string} iso YYYY-MM-DD @returns {string} e.g. "14 de agosto de 2025" (input returned when unparsable) */
-function formatDate(iso) {
-  const d = new Date(iso + 'T00:00:00Z');
-  return Number.isNaN(d.getTime()) ? iso : dateFormat.format(d);
-}
-
-function el(tag, className, text) {
-  const n = document.createElement(tag);
-  if (className) n.className = className;
-  if (text !== undefined) n.textContent = text;
-  return n;
-}
 
 /** Small decorative icon for an animal kind (bird when unknown). */
 function kindIcon(kind) {
@@ -193,62 +181,13 @@ export function createGalleryUI(root, gallery, { controls, teleportTo, isActive,
   window.addEventListener('keydown', onKeyDown, true);
 
   // --- Framed print overlay ------------------------------------------------------------------------------------
-  /** Gallery-label rows: camera data, then date and place. Empty values are skipped. */
-  function printRows(b) {
-    const c = b.camera ?? {};
-    const date = b.date ? formatDate(b.date) : c.dateTaken ? formatDate(c.dateTaken) : '';
-    return [
-      ['camera', c.camera], ['lens', c.lens], ['focalLength', c.focalLength], ['aperture', c.aperture],
-      ['shutter', c.shutter], ['iso', c.iso?.replace(/^ISO\s*/i, '')], ['date', date], ['place', b.location],
-    ].filter(([, v]) => v);
-  }
-
   function open(i) {
     const st = stations[i];
     if (!st) return;
-    const b = st.bird;
-    const node = el('div', 'g-modal po');
-    node.setAttribute('role', 'dialog');
-    node.setAttribute('aria-modal', 'true');
-    node.setAttribute('aria-labelledby', 'po-title');
-    const frame = el('figure', 'pf');
-    const mat = el('div', 'pf-mat');
-    const close = el('button', 'g-close', '×');
-    close.type = 'button';
-    close.setAttribute('aria-label', t('gallery.close'));
-    const wrap = el('div', 'po-img');
-    const img = el('img');
-    img.alt = t('gallery.photoAlt', { name: b.commonName });
-    img.addEventListener('load', () => {
-      if (img.naturalWidth && !img.dataset.ar) { img.dataset.ar = '1'; node.style.setProperty('--ar', String(img.naturalWidth / img.naturalHeight)); }
-    });
-    img.src = b.thumbUrl; // shown immediately (blurry) until the full photo arrives
-    img.decoding = 'async';
-    wrap.appendChild(img);
-    // The right border of the mat: name and camera data like a gallery label (below the photo on narrow screens).
-    const cap = el('figcaption', 'pf-info');
-    const h = el('h2', 'po-title', b.commonName);
-    h.id = 'po-title';
-    cap.append(h, el('p', 'po-sci sci', b.scientificName), el('hr', 'pf-rule'));
-    const dl = el('dl', 'pf-data');
-    for (const [key, value] of printRows(b)) {
-      const row = el('div', 'pf-row');
-      row.append(el('dt', '', t('gallery.' + key)), el('dd', '', value));
-      dl.appendChild(row);
-    }
-    if (dl.children.length) cap.appendChild(dl);
-    if (b.note) cap.appendChild(el('p', 'po-note', b.note));
-    mat.append(wrap, cap);
-    frame.appendChild(mat);
-    node.append(frame, close);
-    node.addEventListener('click', (e) => { if (!e.target.closest('.pf, .g-close')) closeModal(); });
-    close.addEventListener('click', () => closeModal());
+    const { node, loadFull } = buildPrintOverlay(st.bird, { onClose: () => closeModal() });
     openModal('photo', node);
     gallery.markSeen(i);
-    const full = new Image();
-    full.decoding = 'async';
-    full.onload = () => { if (modal?.el === node) { img.src = b.fullUrl; img.dataset.full = '1'; } };
-    full.src = b.fullUrl;
+    loadFull(() => modal?.el === node);
   }
 
   // --- Field notebook ------------------------------------------------------------------------------------------

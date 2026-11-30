@@ -27,3 +27,73 @@ if (fs.existsSync(trailsDir)) {
     }
   }
 }
+
+// --- Landing page images -------------------------------------------------------------------------------------------
+// AVIF + WebP + JPEG at 640/1280/1920 (never above the source width; the source width itself is added when it is not
+// one of the steps). No sharpening, the film grain stays. Outputs are gitignored build artefacts.
+const FORMATS = (avifQ) => [
+  ['avif', (s) => s.avif({ quality: avifQ, effort: 6, chromaSubsampling: '4:2:0' })],
+  ['webp', (s) => s.webp({ quality: 80, effort: 5 })],
+  ['jpg', (s) => s.jpeg({ quality: 82, mozjpeg: true })],
+];
+const STEPS = [640, 1280, 1920];
+const SKIP = new Set(['hero-bw-1280']); // same picture as hero-bw-1920 at a smaller size: the resized variants cover it
+
+/** @returns {number[]} output widths for a source of the given width */
+function widthsFor(srcWidth) {
+  const w = STEPS.filter((s) => s <= srcWidth);
+  if (!w.includes(srcWidth) && srcWidth < STEPS[STEPS.length - 1]) w.push(srcWidth);
+  return w;
+}
+
+async function emitSet(src, outDir, name, widths, avifQ = 52) {
+  for (const w of widths) {
+    for (const [ext, encode] of FORMATS(avifQ)) {
+      const dst = path.join(outDir, `${name}-${w}.${ext}`);
+      if (fs.existsSync(dst) && fs.statSync(dst).mtimeMs >= fs.statSync(src).mtimeMs) continue;
+      await encode(sharp(src).rotate().resize({ width: w, withoutEnlargement: true })).toFile(dst);
+      console.log('brand', path.relative(process.cwd(), dst), (fs.statSync(dst).size / 1024).toFixed(0) + ' KB');
+    }
+  }
+}
+
+const brandDir = path.resolve('public/brand');
+if (fs.existsSync(brandDir)) {
+  const outDir = path.join(brandDir, 'out');
+  fs.mkdirSync(outDir, { recursive: true });
+  const sizes = {};
+  for (const file of fs.readdirSync(brandDir)) {
+    const name = path.basename(file, path.extname(file));
+    if (!/\.jpe?g$/i.test(file) || SKIP.has(name)) continue;
+    const src = path.join(brandDir, file);
+    const meta = await sharp(src).metadata();
+    const widths = widthsFor(meta.width);
+    await emitSet(src, outDir, name, widths);
+    sizes[name] = { width: meta.width, height: meta.height, widths };
+  }
+  fs.writeFileSync(path.join(outDir, 'sizes.json'), JSON.stringify(sizes, null, 1));
+}
+
+// Featured photos (birds.json "featured": true) for the landing page: 640 and up to 1280 px, plus a size manifest.
+if (fs.existsSync(trailsDir)) {
+  for (const id of fs.readdirSync(trailsDir)) {
+    const photosDir = path.join(trailsDir, id, 'photos');
+    const json = path.join(photosDir, 'birds.json');
+    if (!fs.existsSync(json)) continue;
+    const outDir = path.join(photosDir, 'thumbs');
+    const manifest = {};
+    for (const b of JSON.parse(fs.readFileSync(json, 'utf8'))) {
+      const src = path.join(photosDir, b.file);
+      if (!b.featured || !fs.existsSync(src)) continue;
+      const meta = await sharp(src).metadata();
+      const swap = (meta.orientation ?? 1) >= 5;
+      const [w0, h0] = swap ? [meta.height, meta.width] : [meta.width, meta.height];
+      const widths = [640, 1280].filter((s) => s < w0);
+      widths.push(Math.min(1280, w0));
+      const uniq = [...new Set(widths)];
+      await emitSet(src, outDir, b.id, uniq, 64);
+      manifest[b.id] = { width: w0, height: h0, widths: uniq };
+    }
+    fs.writeFileSync(path.join(outDir, 'featured.json'), JSON.stringify(manifest, null, 1));
+  }
+}

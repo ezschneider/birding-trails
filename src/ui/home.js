@@ -1,58 +1,386 @@
+import '@fontsource/im-fell-english/latin-400.css';
+import '@fontsource/im-fell-english/latin-400-italic.css';
+import '@fontsource/figtree/latin-400.css';
+import '@fontsource/figtree/latin-500.css';
+import '@fontsource/courier-prime/latin-400.css';
+import '@fontsource/courier-prime/latin-400-italic.css';
+import './home.css';
 import { t } from '../i18n/index.js';
 import { trails } from '../trails/index.js';
 import { loadBirds } from '../engine/gallery/birds.js';
-import { loadSeen } from '../engine/gallery/progress.js';
+import { el, formatDate, buildPrintOverlay } from './print-overlay.js';
 
 const base = import.meta.env.BASE_URL;
+const SVG_NS = 'http://www.w3.org/2000/svg';
+const FOCUSABLE = 'button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])';
+const LINKS = {
+  instagram: 'https://www.instagram.com/ezschwildlife/',
+  wikiaves: 'https://www.wikiaves.com.br/perfil_fddc7401fa88fbc',
+  email: 'mailto:ezequielschneiderr@gmail.com',
+};
+// Output sizes of scripts/thumbs.mjs for public/brand/* (never upscaled beyond the source width).
+const BRAND = {
+  hero: { width: 1920, height: 1096, widths: [640, 1280, 1920] },
+  heroMobile: { width: 876, height: 1096, widths: [640, 876] },
+  about: { width: 960, height: 1200, widths: [640, 960] },
+};
+const EMAIL = 'ezequielschneiderr@gmail.com';
 
 /** @param {string} path path relative to public/ */
 export function assetUrl(path) {
   return base + path;
 }
 
+const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/** Builds a <picture> with AVIF / WebP / JPEG sources from a width list (`<dir><name>-<w>.<ext>`). */
+function picture({ dir, name, widths, sizes, width, height, alt, className, loading, priority, media }) {
+  const pic = el('picture');
+  const src = (ext) => widths.map((w) => `${assetUrl(`${dir}${name}-${w}.${ext}`)} ${w}w`).join(', ');
+  for (const [ext, type] of [['avif', 'image/avif'], ['webp', 'image/webp']]) {
+    const s = el('source');
+    s.type = type;
+    s.srcset = src(ext);
+    s.sizes = sizes;
+    if (media) s.media = media;
+    pic.appendChild(s);
+  }
+  const img = el('img', className);
+  const last = widths[widths.length - 1];
+  img.src = assetUrl(`${dir}${name}-${last}.jpg`);
+  img.srcset = src('jpg');
+  img.sizes = sizes;
+  img.width = width;
+  img.height = height;
+  img.alt = alt;
+  img.decoding = 'async';
+  if (loading) img.loading = loading;
+  if (priority) img.fetchPriority = 'high';
+  pic.appendChild(img);
+  return pic;
+}
+
+function fetchJson(path) {
+  return fetch(assetUrl(path)).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+}
+
+/** Scrolls to a section and moves focus there (the hash is reserved for routing, so no real anchors). */
+function jumpTo(target) {
+  target.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' });
+  target.focus({ preventScroll: true });
+}
+
+function anchorLink(className, text, target) {
+  const a = el('a', className, text);
+  a.href = '#' + target.id;
+  a.addEventListener('click', (e) => { e.preventDefault(); jumpTo(target); });
+  return a;
+}
+
+// --- Hero ------------------------------------------------------------------------------------------------------------
+function buildHero(trailsSection, aboutSection) {
+  const hero = el('header', 'hero');
+  const hs = BRAND.hero;
+  const ms = BRAND.heroMobile;
+  const frame = el('div', 'hero-frame');
+  const pic = picture({
+    dir: 'brand/out/', name: 'hero-bw-1920', widths: hs.widths, sizes: '100vw', width: hs.width, height: hs.height,
+    alt: t('home.hero.imageAlt'), className: 'hero-img', priority: true,
+  });
+  // Portrait screens get the 4:5 crop (same markup the preload in index.html mirrors).
+  const portrait = (ext, type) => {
+    const s = el('source');
+    s.type = type;
+    s.media = '(orientation: portrait)';
+    s.srcset = ms.widths.map((w) => `${assetUrl(`brand/out/hero-bw-mobile-${w}.${ext}`)} ${w}w`).join(', ');
+    s.sizes = '100vw';
+    return s;
+  };
+  pic.prepend(portrait('avif', 'image/avif'), portrait('webp', 'image/webp'), portrait('jpg', 'image/jpeg'));
+  frame.appendChild(pic);
+  const copy = el('div', 'hero-copy');
+  const h1 = el('h1', 'hero-title');
+  const [l1, l2] = t('home.hero.title').split(/ (?=para para)/);
+  h1.append(el('span', 'hero-line', l1), ' ', el('span', 'hero-line', l2 ?? ''));
+  const actions = el('div', 'hero-actions');
+  actions.append(
+    anchorLink('btn-paper', t('home.hero.cta'), trailsSection),
+    anchorLink('link-quiet', t('home.hero.secondary'), aboutSection),
+  );
+  copy.append(el('p', 'hero-label', t('home.hero.label')), h1, el('p', 'hero-sub', t('home.hero.subtitle')), actions);
+
+  // Scroll cue: a thin hand-drawn contour line, not an arrow.
+  const cue = anchorLink('scroll-cue', '', trailsSection);
+  cue.setAttribute('aria-label', t('home.hero.scrollCue'));
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 120');
+  svg.setAttribute('aria-hidden', 'true');
+  const path = document.createElementNS(SVG_NS, 'path');
+  path.setAttribute('d', 'M12 0c-6 14 7 22 0 36s-7 20 0 32 6 18 0 30');
+  const dot = document.createElementNS(SVG_NS, 'circle');
+  dot.setAttribute('cx', '12'); dot.setAttribute('cy', '112'); dot.setAttribute('r', '3');
+  svg.append(path, dot);
+  cue.appendChild(svg);
+  hero.append(frame, el('div', 'hero-scrim'), copy, cue);
+  return hero;
+}
+
+// --- Trails: map plate + specimen label -----------------------------------------------------------------------------
 /**
- * Renders the trail picker into root, with the bird checklist progress of every trail and in total.
+ * Draws the trail line and station dots over the topographic map. Contract of `topoPath` JSON (produced with topo.webp):
+ * { viewBox: "0 0 W H", path: "<SVG path d>", stations: [{ x, y }] }.
+ */
+function fillOverlay(svg, data) {
+  svg.setAttribute('viewBox', data.viewBox);
+  const p = document.createElementNS(SVG_NS, 'path');
+  p.setAttribute('class', 'map-trail');
+  p.setAttribute('d', data.path);
+  p.setAttribute('pathLength', '1');
+  svg.appendChild(p);
+  for (const s of data.stations ?? []) {
+    const c = document.createElementNS(SVG_NS, 'circle');
+    c.setAttribute('class', 'map-station');
+    c.setAttribute('cx', s.x); c.setAttribute('cy', s.y); c.setAttribute('r', '5');
+    svg.appendChild(c);
+  }
+}
+
+function buildPlate(trail, birds, onSelect) {
+  const name = t(trail.titleKey);
+  const article = el('article', 'trail-plate');
+  const href = '#/' + trail.id;
+  const go = (e) => { e.preventDefault(); onSelect(trail.id); };
+
+  const link = el('a', 'plate-link');
+  link.href = href;
+  link.tabIndex = -1; // the label below holds the keyboard-focusable link
+  link.setAttribute('aria-hidden', 'true');
+  const fig = el('figure', 'map-plate');
+  fig.style.viewTransitionName = 'trail-map';
+  const img = el('img', 'map-img');
+  img.alt = '';
+  img.width = 1600; img.height = 1000; // placeholder ratio until the image reports its own (stops layout shift)
+  img.decoding = 'async';
+  const useFallback = () => {
+    if (img.dataset.fallback) return;
+    img.dataset.fallback = '1';
+    fig.classList.add('is-fallback'); // TEMPORARY: desaturated cover until topo.webp exists
+    img.src = assetUrl(trail.cover);
+  };
+  img.addEventListener('error', useFallback);
+  img.addEventListener('load', () => { if (img.naturalWidth) { img.width = img.naturalWidth; img.height = img.naturalHeight; } });
+  if (trail.topo) img.src = assetUrl(trail.topo); else useFallback();
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('class', 'map-overlay');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('preserveAspectRatio', 'xMidYMid slice');
+  if (trail.topoPath) fetchJson(trail.topoPath).then((d) => { if (d?.viewBox && d.path) fillOverlay(svg, d); });
+  fig.append(img, svg);
+  link.appendChild(fig);
+  link.addEventListener('click', go);
+
+  const label = el('div', 'specimen');
+  label.append(el('h3', 'specimen-name', name));
+  const dl = el('dl', 'specimen-data');
+  const n = birds.length;
+  const km = trail.lengthKm.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  for (const [k, v] of [
+    ['biome', t(trail.biomeKey)],
+    ['length', t('home.trails.card.lengthValue', { km })],
+    ['species', n === 1 ? t('home.trails.card.speciesOne') : t('home.trails.card.speciesValue', { n })],
+    ['region', t('home.trails.region')],
+  ]) {
+    const row = el('div', 'specimen-row');
+    row.append(el('dt', '', t('home.trails.card.' + k)), el('dd', '', v));
+    dl.appendChild(row);
+  }
+  const enter = el('a', 'specimen-enter', t('trail.enter'));
+  enter.href = href;
+  enter.setAttribute('aria-label', t('home.trails.enter', { name }));
+  enter.addEventListener('click', go);
+  label.append(dl, enter);
+  article.append(link, label);
+
+  // Prefetch the trail chunk so the click feels instant (hover hooks for the map animation use .is-active).
+  let prefetched = false;
+  const activate = () => {
+    article.classList.add('is-active');
+    if (prefetched) return;
+    prefetched = true;
+    trail.load().catch(() => { prefetched = false; });
+  };
+  article.addEventListener('pointerenter', activate);
+  article.addEventListener('focusin', activate);
+  article.addEventListener('pointerleave', () => article.classList.remove('is-active'));
+  article.addEventListener('focusout', (e) => { if (!article.contains(e.relatedTarget)) article.classList.remove('is-active'); });
+  return article;
+}
+
+// --- Featured photos ------------------------------------------------------------------------------------------------
+function buildFeatured(items, openPhoto) {
+  const section = el('section', 'featured');
+  section.setAttribute('aria-labelledby', 'featured-title');
+  const h2 = el('h2', 'section-title', t('home.featured.title'));
+  h2.id = 'featured-title';
+  const list = el('div', 'featured-list');
+  list.dataset.count = String(items.length);
+  items.forEach((item, i) => {
+    const { bird, size } = item;
+    const portrait = size.height > size.width;
+    const fig = el('figure', 'shot' + (portrait ? ' is-portrait' : ' is-landscape'));
+    const btn = el('button', 'shot-btn');
+    btn.type = 'button';
+    btn.setAttribute('aria-label', t('home.featured.open', { name: bird.commonName }));
+    const dir = bird.thumbUrl.replace(/[^/]*$/, '').slice(base.length);
+    btn.appendChild(picture({
+      dir, name: bird.id, widths: size.widths,
+      sizes: portrait ? '(min-width: 900px) 34vw, 78vw' : '(min-width: 900px) 58vw, 100vw',
+      width: size.width, height: size.height, alt: t('gallery.photoAlt', { name: bird.commonName }), className: 'shot-img', loading: 'lazy',
+    }));
+    btn.addEventListener('click', () => openPhoto(item, btn));
+    const cap = el('figcaption', 'shot-cap');
+    const meta = [bird.location, bird.date ? formatDate(bird.date) : ''].filter(Boolean).join(' · ');
+    const first = el('span', 'shot-name', bird.commonName);
+    cap.append(first, ' · ', el('i', 'sci', bird.scientificName), el('br'), meta);
+    fig.append(btn, cap);
+    fig.style.setProperty('--i', String(i));
+    list.appendChild(fig);
+  });
+  section.append(h2, list);
+  return section;
+}
+
+// --- About, contact, footer ------------------------------------------------------------------------------------------
+function buildAbout() {
+  const section = el('section', 'about');
+  section.id = 'sobre';
+  section.tabIndex = -1;
+  section.setAttribute('aria-labelledby', 'about-title');
+  const as = BRAND.about;
+  const fig = el('figure', 'about-photo');
+  fig.appendChild(picture({
+    dir: 'brand/out/', name: 'about-color', widths: as.widths, sizes: '(min-width: 900px) 38vw, 100vw',
+    width: as.width, height: as.height, alt: t('home.about.imageAlt'), className: 'about-img', loading: 'lazy',
+  }));
+  const text = el('div', 'about-text');
+  const h2 = el('h2', 'section-title', t('home.about.title'));
+  h2.id = 'about-title';
+  text.append(h2, el('p', 'about-body', t('home.about.body')), el('p', 'about-gear', t('home.about.gear')));
+  section.append(fig, text);
+  return section;
+}
+
+function buildContact() {
+  const section = el('section', 'contact');
+  section.id = 'contato';
+  section.tabIndex = -1;
+  section.setAttribute('aria-labelledby', 'contact-title');
+  const h2 = el('h2', 'section-title', t('home.contact.title'));
+  h2.id = 'contact-title';
+  const list = el('ul', 'contact-list');
+  for (const [key, href, text] of [
+    ['instagram', LINKS.instagram, t('home.contact.instagramHandle')],
+    ['wikiaves', LINKS.wikiaves, t('home.contact.wikiavesNote')],
+    ['email', LINKS.email, EMAIL],
+  ]) {
+    const li = el('li', 'contact-row');
+    const a = el('a', 'contact-link', text);
+    a.href = href;
+    if (key !== 'email') { a.target = '_blank'; a.rel = 'noopener noreferrer'; }
+    li.append(el('span', 'contact-key', t('home.contact.' + key)), a);
+    list.appendChild(li);
+  }
+  section.append(h2, el('p', 'contact-body', t('home.contact.body')), list);
+  return section;
+}
+
+// --- Page ------------------------------------------------------------------------------------------------------------
+/**
+ * Renders the landing page into root: hero, trail map plates, featured photos, about and contact. Only the owner's
+ * featured photos (birds.json `"featured": true`) are listed, with no fallback.
  * @param {HTMLElement} root
- * @param {(id: string) => void} onSelect
+ * @param {(id: string) => void} onSelect enter a trail (also used for "ver na trilha")
  * @returns {() => void} dispose
  */
 export function showHome(root, onSelect) {
-  const el = document.createElement('div');
-  el.className = 'home';
-  el.innerHTML = '<header><h1></h1><p class="intro"></p><p class="total" role="status"></p></header><div class="cards"></div>';
-  el.querySelector('h1').textContent = t('site.title');
-  el.querySelector('.intro').textContent = t('site.intro');
-  const totalEl = el.querySelector('.total');
-  const cards = el.querySelector('.cards');
-  const tally = new Array(trails.length).fill(null);
-  const showTotal = () => {
-    const done = tally.filter(Boolean);
-    const total = done.reduce((a, r) => a + r.total, 0);
-    if (!total || done.length < trails.length) return;
-    totalEl.textContent = t('home.totalProgress', { seen: done.reduce((a, r) => a + r.seen, 0), total });
-  };
-  trails.forEach((trail, i) => {
-    const card = document.createElement('button');
-    card.className = 'trail-card';
-    card.type = 'button';
-    card.innerHTML = '<img alt=""><div class="meta"><h2></h2><span class="count"></span></div>';
-    const img = card.querySelector('img');
-    img.src = assetUrl(trail.cover);
-    img.alt = '';
-    const title = t(trail.titleKey);
-    card.querySelector('h2').textContent = title;
-    const count = card.querySelector('.count');
-    loadBirds(trail.dataUrl).then((birds) => {
-      const seenIds = loadSeen(trail.id);
-      const seen = birds.filter((b) => seenIds.has(b.id)).length;
-      tally[i] = { seen, total: birds.length };
-      count.textContent = birds.length === 1 ? t('home.progressOne', { seen }) : t('home.progress', { seen, total: birds.length });
-      card.setAttribute('aria-label', `${title}: ${count.textContent}`);
-      showTotal();
-    });
-    card.addEventListener('click', () => onSelect(trail.id));
-    cards.appendChild(card);
+  document.body.classList.add('is-home');
+  const page = el('div', 'home');
+  const main = el('main', 'home-main');
+
+  const trailsSection = el('section', 'trails');
+  trailsSection.id = 'trilhas';
+  trailsSection.tabIndex = -1;
+  trailsSection.setAttribute('aria-labelledby', 'trails-title');
+  const th2 = el('h2', 'section-title', t('home.trails.title'));
+  th2.id = 'trails-title';
+  trailsSection.append(th2, el('p', 'section-intro', t('home.trails.intro')));
+  const plates = el('div', 'trail-plates');
+  trailsSection.appendChild(plates);
+
+  const about = buildAbout();
+  const contact = buildContact();
+  const footer = el('footer', 'site-footer');
+  footer.appendChild(el('p', '', t('home.footer.credits')));
+  const hero = buildHero(trailsSection, about);
+  main.append(trailsSection, about, contact);
+  page.append(hero, main, footer);
+  root.appendChild(page);
+
+  let alive = true;
+  let modal = null; // { node, opener, onKey }
+
+  function closePhoto() {
+    if (!modal) return;
+    const { node, opener, onKey } = modal;
+    modal = null;
+    document.removeEventListener('keydown', onKey, true);
+    node.remove();
+    document.body.classList.remove('modal-open');
+    if (opener && document.contains(opener)) opener.focus();
+  }
+
+  function openPhoto(item, opener) {
+    closePhoto();
+    const link = el('a', 'po-trail-link', t('home.featured.goToTrail'));
+    link.href = `#/${item.trail.id}?station=${item.index + 1}`;
+    link.addEventListener('click', (e) => { e.preventDefault(); closePhoto(); onSelect(item.trail.id, item.index + 1); });
+    const { node, loadFull } = buildPrintOverlay(item.bird, { onClose: closePhoto, extra: link });
+    node.classList.add('po-home');
+    const onKey = (e) => {
+      if (e.code === 'Escape') { e.preventDefault(); closePhoto(); return; }
+      if (e.code !== 'Tab') return;
+      const items = [...node.querySelectorAll(FOCUSABLE)];
+      const first = items[0], last = items[items.length - 1];
+      if (e.shiftKey && (document.activeElement === first || !node.contains(document.activeElement))) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && (document.activeElement === last || !node.contains(document.activeElement))) { e.preventDefault(); first.focus(); }
+    };
+    document.addEventListener('keydown', onKey, true);
+    modal = { node, opener, onKey };
+    document.body.classList.add('modal-open');
+    root.appendChild(node);
+    node.querySelector('.g-close')?.focus();
+    loadFull(() => modal?.node === node);
+  }
+
+  // Trail plates and featured photos need each trail's birds.json (species count and featured entries).
+  Promise.all(trails.map(async (trail) => ({ trail, birds: await loadBirds(trail.dataUrl) }))).then(async (loaded) => {
+    if (!alive) return;
+    for (const { trail, birds } of loaded) plates.appendChild(buildPlate(trail, birds, onSelect));
+    const items = [];
+    for (const { trail, birds } of loaded) {
+      const manifest = (await fetchJson(trail.dataUrl.replace(/[^/]*$/, '') + 'thumbs/featured.json')) ?? {};
+      birds.forEach((bird, index) => {
+        if (bird.featured && manifest[bird.id]) items.push({ trail, bird, index, size: manifest[bird.id] });
+      });
+    }
+    if (!alive || !items.length) return;
+    main.insertBefore(buildFeatured(items.slice(0, 6), openPhoto), about);
   });
-  root.appendChild(el);
-  return () => el.remove();
+
+  return () => {
+    alive = false;
+    closePhoto();
+    document.body.classList.remove('is-home');
+    page.remove();
+  };
 }

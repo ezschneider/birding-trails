@@ -3,7 +3,40 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Trilhas de Passarinhada</title>
+    <title>Trilhas de Passarinhada · diário de campo de Ezequiel Schneider Reinholtz</title>
+    <meta name="description" content="Diário de campo de Ezequiel Schneider Reinholtz: trilhas em 3D com as aves que fotografou na Mata Atlântica, em Domingos Martins, ES." />
+    <meta name="theme-color" content="#16201A" />
+    <link rel="icon" type="image/svg+xml" href="%BASE_URL%favicon.svg" />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="pt_BR" />
+    <meta property="og:title" content="Trilhas de Passarinhada" />
+    <meta property="og:description" content="Fotos de aves feitas sem pressa, na mata e nas beiras de rio. Escolha uma trilha e caminhe em 3D." />
+    <meta property="og:image" content="https://ezschneider.github.io/birding-trails/og.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script>
+      // Preload the hero image only on the landing route (the first paint of the page).
+      (function () {
+        var h = location.hash;
+        if (h && h !== '#' && h !== '#/') return;
+        var b = '%BASE_URL%brand/out/';
+        var portrait = matchMedia('(orientation: portrait)').matches;
+        var l = document.createElement('link');
+        l.rel = 'preload';
+        l.as = 'image';
+        l.type = 'image/avif';
+        if (portrait) {
+          l.imageSrcset = b + 'hero-bw-mobile-640.avif 640w, ' + b + 'hero-bw-mobile-876.avif 876w';
+          l.imageSizes = '100vw';
+        } else {
+          l.imageSrcset = b + 'hero-bw-1920-640.avif 640w, ' + b + 'hero-bw-1920-1280.avif 1280w, ' + b + 'hero-bw-1920-1920.avif 1920w';
+          l.imageSizes = '100vw';
+        }
+        l.fetchPriority = 'high';
+        document.head.appendChild(l);
+      })();
+    </script>
   </head>
   <body>
     <div id="app"></div>

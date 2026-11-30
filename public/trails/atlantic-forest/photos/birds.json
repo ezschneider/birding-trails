@@ -10,6 +10,7 @@
     "date": "2026-06-19",
     "note": "",
     "habitat": "canopy",
+    "featured": true,
     "song": "saira-sete-cores.mp3",
     "conservation": "Pouco preocupante (IUCN)",
     "facts": [
@@ -29,6 +30,7 @@
     "date": "2026-10-10",
     "note": "",
     "habitat": "ground",
+    "featured": true,
     "song": "",
     "conservation": "Pouco preocupante (IUCN)",
     "facts": [

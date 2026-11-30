@@ -22,15 +22,35 @@ async function open(url) {
 }
 
 fs.mkdirSync('shots', { recursive: true });
-let page = await open(BASE_URL);
+// Landing page: full-page shots at 390 / 768 / 1440 / 2560 px wide plus the trails section.
 const stationsOnly = !!process.env.STATIONS_ONLY; // STATIONS_ONLY=1 skips the view shots
-await page.waitForSelector('.trail-card img');
-await page.waitForFunction(() => [...document.images].every((i) => i.complete));
-await page.waitForTimeout(500);
-await page.screenshot({ path: 'shots/home.png', timeout: 300000 });
-await page.close();
-console.log('shots/home.png');
-
+for (const w of [390, 768, 1440, 2560]) {
+  const ctx = await browser.newContext({ viewport: { width: w, height: w <= 768 ? 844 : w > 2000 ? 1440 : 900 }, reducedMotion: 'reduce' });
+  const hp = await ctx.newPage();
+  hp.on('pageerror', (e) => console.error('pageerror:', e.message));
+  for (let i = 0; i < 30; i++) {
+    try { await hp.goto(BASE_URL, { waitUntil: 'load', timeout: 90000 }); break; } catch { await new Promise((r) => setTimeout(r, 2000)); }
+  }
+  await hp.waitForSelector('.shot-img', { state: 'attached', timeout: 60000 });
+  await hp.evaluate(() => document.querySelectorAll('img[loading="lazy"]').forEach((i) => { i.loading = 'eager'; }));
+  await hp.waitForFunction(() => [...document.images].every((i) => i.complete), null, { timeout: 60000 });
+  await hp.evaluate(() => Promise.all([...document.images].map((i) => i.decode().catch(() => {}))));
+  await hp.waitForTimeout(500);
+  await hp.screenshot({ path: `shots/home-${w}.png`, fullPage: true, timeout: 300000 });
+  console.log(`shots/home-${w}.png`);
+  if (w === 1440) {
+    await hp.locator('.trails').scrollIntoViewIfNeeded();
+    await hp.locator('.trails').screenshot({ path: 'shots/home-trails.png', timeout: 300000 });
+    console.log('shots/home-trails.png');
+    await hp.locator('.shot-btn').first().click();
+    await hp.waitForSelector('.po-img img[data-full="1"]', { timeout: 60000 });
+    await hp.screenshot({ path: 'shots/home-overlay.png', timeout: 300000 });
+    console.log('shots/home-overlay.png');
+  }
+  await ctx.close();
+}
+if (process.env.HOME_ONLY) { await browser.close(); process.exit(0); }
+let page;
 for (const id of ids) {
   fs.mkdirSync(path.join('shots', id), { recursive: true });
   for (let n = 1; n <= (stationsOnly ? 0 : 6); n++) {

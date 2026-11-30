@@ -2,17 +2,63 @@
 export default {
   site: {
     title: 'Trilhas de Passarinhada',
+    description: 'Diário de campo de Ezequiel Schneider Reinholtz: trilhas em 3D com as aves que fotografou na Mata Atlântica, em Domingos Martins, ES.',
     intro: 'Caminhe por trilhas em 3D e encontre as aves que fotografei em cada bioma.',
   },
   trails: {
     atlanticForest: { title: 'Mata Atlântica' },
   },
   home: {
-    birdCount: '{count} animais',
-    birdCountOne: '1 animal',
-    progress: '{seen}/{total} animais vistos',
-    progressOne: '{seen}/1 animal visto',
-    totalProgress: 'Total: {seen} de {total} animais vistos',
+    hero: {
+      label: 'DIÁRIO DE CAMPO · DOMINGOS MARTINS, ES',
+      title: 'Trilhas de quem para para ouvir',
+      subtitle: 'Fotos de aves feitas sem pressa, na mata e nas beiras de rio. Escolha uma trilha, caminhe e encontre cada uma no lugar onde ela vive.',
+      cta: 'Escolher uma trilha',
+      secondary: 'Sobre mim',
+      imageAlt: 'Ezequiel fotografando com uma teleobjetiva em frente a uma cachoeira, em preto e branco.',
+      scrollCue: 'Rolar para as trilhas',
+    },
+    nav: { label: 'Seções da página' },
+    trails: {
+      title: 'Trilhas',
+      intro: 'Cada mapa é um lugar de verdade. Clique para entrar.',
+      mapAlt: 'Mapa topográfico da trilha {name}',
+      enter: 'Entrar na trilha {name}',
+      card: {
+        biome: 'Bioma',
+        length: 'Extensão',
+        lengthValue: '{km} km',
+        species: 'Espécies',
+        speciesValue: '{n} espécies',
+        speciesOne: '1 espécie',
+        region: 'Região',
+      },
+      biome: { atlanticForest: 'Mata Atlântica' },
+      region: 'Domingos Martins, ES',
+    },
+    featured: {
+      title: 'Encontros favoritos',
+      open: 'Ver a foto: {name}',
+      goToTrail: 'ver na trilha',
+    },
+    about: {
+      title: 'Sobre mim',
+      body: 'Sou Ezequiel, cientista de dados de profissão e fotógrafo de aves por hobby, em Domingos Martins, ES. A fotografia é o meu jeito de desligar: sair cedo, ficar em silêncio e esperar um canto virar foto. Ainda estou começando — este site é o meu caderno de campo, e cada trilha reúne os bichos que encontrei em um bioma.',
+      gear: 'Equipamento: Sony α6700 + FE 200–600 mm f/5.6–6.3 G OSS',
+      imageAlt: 'Retrato de Ezequiel em uma serra, com a teleobjetiva nas mãos.',
+    },
+    contact: {
+      title: 'Vamos conversar',
+      body: 'Sugestões de trilha, identificação de alguma ave ou só trocar uma ideia sobre fotografia.',
+      instagram: 'Instagram',
+      instagramHandle: '@ezschwildlife',
+      wikiaves: 'WikiAves',
+      wikiavesNote: 'meu perfil de fotos',
+      email: 'E-mail',
+    },
+    footer: {
+      credits: 'Fotos © Ezequiel Schneider Reinholtz. Todos os direitos reservados. Site feito com Three.js.',
+    },
   },
   trail: {
     enter: 'Entrar na trilha',

@@ -30,8 +30,8 @@ function parseRoute() {
   return { path, params: new URLSearchParams(query) };
 }
 
-/** @param {string} id */
-function goTrail(id) { window.location.hash = '#/' + id; }
+/** @param {string} id @param {number} [station] 1-based station to start in front of ("ver na trilha") */
+function goTrail(id, station) { window.location.hash = '#/' + id + (station ? `?at=${station}` : ''); }
 function goHome() { window.location.hash = '#/'; }
 
 function message(text) {
@@ -158,6 +158,8 @@ async function route() {
     app.appendChild(note);
     setTimeout(() => note.remove(), 8000);
   });
+  const startAt = parseInt(params.get('at'), 10) || null; // from the landing page: begin in front of this station
+  if (startAt && !world.frozen) world.teleportTo(startAt - 1);
   if (station && params.get('open') === '1') ui.open(station - 1);
   if (params.get('notebook') === '1') ui.openNotebook();
   disposeCurrent = () => {
