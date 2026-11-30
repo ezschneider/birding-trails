@@ -1,15 +1,8 @@
 # PROGRESS
 
 ## Current phase
-NEW FEATURE (user, 2026-11-30): animal 3D models instead of frames; viewing spot + proximity info card (facts) + framed print overlay with EXIF on thick right border. Real photos: entry 1 saira-sete-cores.jpg, entry 2 teiu.jpg (Salvator merianae) — NEVER modify. engine: fauna-kit; gallery: spot/card/print/exif.mjs. Then resume below.
-RESUME HERE:
-1. Fix last MAJOR: view-6 camera sits inside near crowns -> move rim viewpoint ~6 m beyond crown
-   line OR cull vegetation within ~8 m of viewpoint 6 (env.js viewPad). Re-shoot v6 only.
-2. Phase 6: validate docs/ADDING_A_TRAIL.md by scaffolding a throwaway `example` trail (flat
-   terrain, 2 placeholder stations), confirm it loads, then delete it (it's ours to delete).
-3. README.md (PT-BR) is written — review against final state; final perf run (scripts/bench.mjs);
-   final shots; final report to user in Portuguese (incl. Pantanal next steps).
-Note: custom subagents may need fresh spawns after restart (old agent ids are gone).
+DELIVERED 2026-11-30. All phases done + fauna feature (viewing spots, procedural tanager/tegu, info card, framed print with EXIF).
+Next ideas: models for stations 3-6 as user adds real photos; Pantanal trail (see final report).
 
 ## Phases
 - [x] 0 Foundation
@@ -17,8 +10,8 @@ Note: custom subagents may need fresh spawns after restart (old agent ids are go
 - [x] 2 Flora (3 critic rounds; procedural leaf atlas)
 - [x] 3 Gallery (stations by habitat, overlay, notebook, ?station=N&open=1&notebook=1)
 - [x] 4 Sound, touch, guided tour, corridor (scripts/test-tour.mjs all PASS)
-- [x] 5 Polish — 4 cycles done; final: 0 CRITICAL, 1 MAJOR (v6 framing)
-- [ ] 6 Delivery (README done; docs validation + final report pending)
+- [x] 5 Polish (4 cycles + final round; final critic 0 CRIT; 3 MAJOR fixed after)
+- [x] 6 Delivery (guide validated with throwaway example trail; README PT-BR)
 
 ## Decisions
 - GitHub Pages live: https://ezschneider.github.io/birding-trails/ (CI builds in node:22-alpine,
@@ -36,13 +29,10 @@ Note: custom subagents may need fresh spawns after restart (old agent ids are go
 - Only one agent should run `shots` at a time (parallel runs collided / timed out).
 
 ## Perf (SwiftShader, bench)
-- high ~80/104 draw calls, ~1.0M/1.26M tris; low ~72/90 dc, ~438k tris. No per-frame allocations.
-- Gzip: main 165 kB, atlantic-forest chunk ~34 kB. Trail chunk only loaded via dynamic import.
+- Final bench: high 92/116 dc, 1.23M/1.54M tris; medium 90/109, 0.90M; low 85/104, 0.61M. No per-frame allocations.
+- Gzip: main 184 kB, atlantic-forest chunk 40 kB, css 3 kB. Trail chunk only loaded via dynamic import.
 
-## Unresolved critic findings (cycle 4 final: 0 CRIT, 1 MAJOR)
-- [MAJOR] v6 camera inside crowns (see RESUME step 1)
-- [MINOR] station attention beam still glows inside board frame (st3/4/6) -> station-mesh.js
-- [MINOR] floating leaf cards / unanchored canopy board at st1/st2 -> flora
-- [MINOR] near-field ground smear (first 5 m) -> terrain-surface.js
-- [MINOR] st6 creek a bit glossy/streaky -> lower specular
-- Critic overall: "cohesive, believable Atlantic Forest walk... ready to ship once v6 framing fixed."
+## Remaining minor notes
+- Mid-distance ground shows slight radial streaking (station-2).
+- Animals are small at default walking distance (by design: ~13% frame at the spot).
+- Stations 3-6: placeholder photos, board fallback (no model yet).
