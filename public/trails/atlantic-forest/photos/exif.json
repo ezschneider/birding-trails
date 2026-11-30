@@ -1,0 +1,20 @@
+{
+  "saira-sete-cores.jpg": {
+    "camera": "Sony α6700",
+    "lens": "FE 200-600mm F5.6-6.3 G OSS",
+    "focalLength": "379 mm",
+    "aperture": "f/6.3",
+    "shutter": "1/2000 s",
+    "iso": "ISO 1250",
+    "dateTaken": "2026-06-19"
+  },
+  "teiu.jpg": {
+    "camera": "Sony α6700",
+    "lens": "FE 200-600mm F5.6-6.3 G OSS",
+    "focalLength": "600 mm",
+    "aperture": "f/6.3",
+    "shutter": "1/2500 s",
+    "iso": "ISO 2000",
+    "dateTaken": "2026-10-10"
+  }
+}

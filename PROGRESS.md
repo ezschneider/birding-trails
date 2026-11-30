@@ -1,7 +1,7 @@
 # PROGRESS
 
 ## Current phase
-PAUSED 2026-11-29 (user rebooting) after Phase 5 cycle 4 (final cycle) critic.
+NEW FEATURE (user, 2026-11-30): animal 3D models instead of frames; viewing spot + proximity info card (facts) + framed print overlay with EXIF on thick right border. Real photos: entry 1 saira-sete-cores.jpg, entry 2 teiu.jpg (Salvator merianae) — NEVER modify. engine: fauna-kit; gallery: spot/card/print/exif.mjs. Then resume below.
 RESUME HERE:
 1. Fix last MAJOR: view-6 camera sits inside near crowns -> move rim viewpoint ~6 m beyond crown
    line OR cull vegetation within ~8 m of viewpoint 6 (env.js viewPad). Re-shoot v6 only.

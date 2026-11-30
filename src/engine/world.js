@@ -10,6 +10,7 @@ import { createBackdrop } from './flora-kit/backdrop.js';
 import { createAudio } from './audio/index.js';
 import { createCorridor } from './controls/corridor.js';
 import { createTour } from './controls/tour.js';
+import { createFaunaDebugSpot } from './fauna-kit/debug-spot.js';
 import { createTouchControls, isTouchPrimary } from './controls/touch.js';
 
 /**
@@ -18,7 +19,7 @@ import { createTouchControls, isTouchPrimary } from './controls/touch.js';
  * to the scene, `water.update(elapsed)` runs each frame and `heightAt` drives collision.
  * @param {object} trail trail definition
  * @param {HTMLElement} container
- * @param {{view?: number|null, station?: number|null, birds?: object[], tourSpeed?: number, quality?: 'high'|'medium'|'low',
+ * @param {{view?: number|null, station?: number|null, birds?: object[], fauna?: {id: string, seed?: number, angle?: number, elevation?: number, dist?: number, shift?: number[]}, tourSpeed?: number, quality?: 'high'|'medium'|'low',
  *   bench?: number, dynamicResolution?: boolean}} [opts] quality: resolved level (see resolveQuality); bench: seconds of automatic walk to
  *   record (`?bench=1`, result on window.__bench); dynamicResolution: false pins the pixel ratio; tourSpeed: debug time acceleration of the guided tour; view: 1-based viewpoint index to freeze
  *   the camera at; station: 1-based station to stand in front of (frozen); birds: the trail's birds.json entries
@@ -35,7 +36,7 @@ export function createWorld(trail, container, opts = {}) {
   scene.add(ground);
   for (const m of terrain.meshes || []) scene.add(m);
   // Stations are planned first so the flora can keep clear of them.
-  const stations = opts.birds?.length ? planStations({ terrain, birds: opts.birds, atmosphere: trail.atmosphere }) : [];
+  const stations = opts.birds?.length ? planStations({ terrain, birds: opts.birds, atmosphere: trail.atmosphere, fauna: trail.fauna }) : [];
   const stationClearance = stations.flatMap((s) => s.clearance);
   const flora = trail.buildFlora({ quality: gfx.quality, stationClearance }, terrain) || [];
   for (const o of flora) scene.add(o);
@@ -50,7 +51,7 @@ export function createWorld(trail, container, opts = {}) {
   const atmosphere = createAtmosphere({ scene, camera, renderer: gfx.renderer, quality: gfx.quality, preset: trail.atmosphere, terrain });
 
   const gallery = createGallery({
-    scene, stations, trailId: trail.id, groundAt: terrain.groundAt ?? terrain.heightAt, style: trail.stationStyle,
+    scene, stations, trailId: trail.id, groundAt: terrain.groundAt ?? terrain.heightAt, style: trail.stationStyle, fauna: trail.fauna,
     anisotropy: Math.min(8, gfx.renderer.capabilities.getMaxAnisotropy()),
   });
   // Walkable corridor around the trail, wider near the bridge and the stations (teleports and debug cameras are exempt).
@@ -77,6 +78,11 @@ export function createWorld(trail, container, opts = {}) {
     controls.setPose(camera.position, { x: ahead.x, y: camera.position.y, z: ahead.z });
   }
 
+  // Debug: ?fauna=<modelId> puts one fauna model on a neutral spot and freezes the camera on it (fauna-kit/debug-spot.js).
+  const faunaFactory = opts.fauna ? trail.fauna?.[opts.fauna.id] : null;
+  const faunaSpot = faunaFactory ? createFaunaDebugSpot({ scene, terrain, factory: faunaFactory, camera, view: opts.fauna }) : null;
+  if (faunaSpot) controls.setPose(faunaSpot.pose.position, faunaSpot.pose.target);
+
   const audio = createAudio({ preset: trail.audio, trailId: trail.id, terrain, stations });
   const touch = isTouchPrimary();
   const touchControls = touch ? createTouchControls(container, controls) : null;
@@ -98,7 +104,8 @@ export function createWorld(trail, container, opts = {}) {
     bench?.update(gfx.frameMs, dt);
     if (terrain.water) terrain.water.update(elapsed);
     flora.update?.(camera.position);
-    if (!view && stationN < 0) { if (tour.active) tour.update(dt); else controls.update(dt); }
+    faunaSpot?.update(dt, elapsed);
+    if (!view && stationN < 0 && !faunaSpot) { if (tour.active) tour.update(dt); else controls.update(dt); }
     audio.update(dt, elapsed, camera);
     gallery.update(elapsed, camera.position);
     atmosphere.update(elapsed);
@@ -129,12 +136,13 @@ export function createWorld(trail, container, opts = {}) {
     },
     /** Moves the visitor in front of station i (0-based). */
     teleportTo(i) { const p = gallery.poseFor(i); controls.setPose(p.position, p.target); },
-    frozen: !!view || stationN >= 0 || benchOn,
+    frozen: !!view || stationN >= 0 || benchOn || !!faunaSpot,
     bench,
     dispose() {
       clearTimeout(readyTimer);
       window.__sceneReady = false;
       gfx.stop();
+      faunaSpot?.dispose();
       controls.dispose();
       audio.dispose();
       touchControls?.dispose();

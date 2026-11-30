@@ -3,6 +3,7 @@ import { buildFlora } from './flora/index.js';
 import atmosphere from './atmosphere.js';
 import audio from './audio.js';
 import viewpoints from './viewpoints.js';
+import fauna from './fauna/index.js';
 import backdropTileset, { ridgeTileset } from './backdrop-tileset.js';
 
 export default {
@@ -13,6 +14,8 @@ export default {
   atmosphere,
   audio,
   viewpoints,
+  // Procedural animal models for the photo stations (see engine/fauna-kit).
+  fauna,
   // Painted forest wall beyond the mid zone (>40 m from the trail): nearer layers darker, fog lightens the far ones.
   backdrop: {
     seed: 7, tileset: backdropTileset, wind: { strength: 0.5 },

@@ -7,7 +7,7 @@ export const beamTime = { value: 0 };
 const WOOD = { frame: 0x4a3322, post: 0x5b4330, bark: 0x4a3d30, dark: 0x2c2118, backing: 0x2a2018 };
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3(1, 1, 1);
 
-function paint(g, color) {
+export function paint(g, color) {
   const c = new THREE.Color(color);
   const n = g.attributes.position.count;
   const a = new Float32Array(n * 3);
@@ -17,14 +17,14 @@ function paint(g, color) {
   return g;
 }
 
-function box(w, h, d, x, y, z, color, rx = 0, rz = 0) {
+export function box(w, h, d, x, y, z, color, rx = 0, rz = 0) {
   const g = new THREE.BoxGeometry(w, h, d);
   _q.setFromEuler(_e.set(rx, 0, rz));
   g.applyMatrix4(_m.compose(_p.set(x, y, z), _q, _s));
   return paint(g, color);
 }
 
-function cylinder(r0, r1, h, x, y, z, color, seg = 10, rz = 0) {
+export function cylinder(r0, r1, h, x, y, z, color, seg = 10, rz = 0) {
   const g = new THREE.CylinderGeometry(r1, r0, h, seg, 1);
   _q.setFromEuler(_e.set(0, 0, rz));
   g.applyMatrix4(_m.compose(_p.set(x, y, z), _q, _s));
@@ -32,7 +32,7 @@ function cylinder(r0, r1, h, x, y, z, color, seg = 10, rz = 0) {
 }
 
 let glowTexture = null;
-function getGlowTexture() {
+export function getGlowTexture() {
   if (glowTexture) return glowTexture;
   const c = document.createElement('canvas');
   c.width = c.height = 128;

@@ -97,6 +97,43 @@ LOD in `toInstancedMeshes`: per cell, levels near -> far -> impostor -> culled
 
 ## Photo stations (`src/engine/gallery/`)
 
+### Animal viewing spots, info card and framed print
+
+Each `birds.json` entry becomes a station. Entries with a `model` that exists in the trail's `fauna` map get an **animal
+station**: a rustic stake with a binoculars emblem ("observation spot") on the trail edge, and the animal 3-5 m away at its
+habitat place (canopy/understory: on a procedural branch 2.5-4 m up; trunk: on a trunk; ground: on leaf litter beside a
+low log; water: on a low perch at the bank). A soft glowing ring on the ground and a halo behind the animal are the
+from-a-distance cue. Entries without a model (or when the trail has no `fauna`) keep the old board.
+
+```js
+// src/trails/<id>/index.js
+fauna: { 'seven-colored-tanager': (rng) => animal },  // animal = { object, height, length, perch, displayScale, update(dt, time, cameraPos), dispose() }
+```
+
+`object` has its origin at the contact point (feet on the perch / belly on the ground) and faces +Z; `displayScale` is applied
+by the gallery. Within ~6 m of a spot the **info card** ("ficha") slides in (side panel; bottom sheet at <= 520 px) and E / tap on
+its button opens the **framed print**: white mat with a thick right border (below the photo at <= 520 px) that carries the camera
+data. Station data keeps its shape for the tour: `x, z, centerY` = look-at point (the animal), `view` = where the visitor
+stands, `spot` = marker position, `animal` = placement details.
+
+`public/trails/<id>/photos/birds.json` fields (keys in English, values in Portuguese):
+
+| key | notes |
+| --- | --- |
+| `id`, `file`, `commonName`, `scientificName`, `location`, `date` (YYYY-MM-DD), `habitat`, `song`, `note` | as before |
+| `kind` | optional: `bird` (default), `reptile`, `mammal`, `amphibian`, `fish`, `insect`; icon and label on the card and in the notebook |
+| `model` | optional: id in the trail's `fauna` map |
+| `conservation` | optional, e.g. `"Pouco preocupante (IUCN)"` |
+| `facts` | optional string[]: short curiosities listed on the card |
+| `camera` | optional object (`camera, lens, focalLength, aperture, shutter, iso, dateTaken`) that overrides the EXIF value field by field |
+
+**EXIF**: `scripts/exif.mjs` (`npm run exif`, also the first step of `npm run build`; uses `exifr` 7.1.3) reads every photo listed in
+each `birds.json` and writes `photos/exif.json` keyed by file name: `camera` (friendly name, e.g. "Sony α6700"; unknown bodies
+fall back to "MAKE MODEL"), `lens`, `focalLength` ("379 mm"), `aperture` ("f/6.3"), `shutter` ("1/2000 s"), `iso` ("ISO 1250"),
+`dateTaken`. Only these fields are copied: GPS data is never read. Commit `exif.json`; photos without EXIF (placeholders) simply get
+no camera rows in the print.
+
+
 `world.js` loads nothing itself: `main.js` fetches `trail.dataUrl` (birds.json) and passes `birds` to `createWorld`.
 `planStations({terrain, birds, atmosphere})` places one station per bird in trail order (evenly spaced between 8% and 92%
 of `trail.length`, with jitter) by `habitat`, using only terrain (`sampleTrail`, `distanceToTrail`, `water.bodies[].polyline`,
@@ -160,3 +197,27 @@ backdrop: {
 Or call `createBackdrop({ trail, heightAt, layers, seed, tileset, quality, wind })` yourself and `scene.add(result.group)`.
 A custom tileset element is `{ weight, height: [minFrac, maxFrac], draw(ctx, rng, {x, y, h, v, u}) }` painting grey-scale with
 the `backdropPaint` helpers (`crown`, `trunk`, `frond`, `liana`, `blob`).
+
+## Fauna kit (`src/engine/fauna-kit/`)
+
+Procedural animals instead of floating frames: a few child meshes (no skinning, 5-7 draw calls), vertex colours plus a small
+generated skin texture, shared fog/tone-mapping through the normal material patch. Import from `fauna-kit/index.js`.
+
+```js
+// trail contract (optional): src/trails/<id>/fauna/index.js, wired as `fauna` in the trail definition
+export default {
+  'my-bird': (rng) => animate(createPasserine(rng, { colors: {...}, posture: 35 }), { seed: Math.floor(rng() * 1e6) }, { displayScale: 1.6 }),
+  'my-lizard': (rng) => animate(createLizard(rng, { tailLength: 0.7 }), { seed: 3 }),
+};
+```
+
+- `createPasserine(rng, params)`: body, head (with beak/eyes), tail, two wings, eyelids. Params: `size, posture, body{}, head{}, tail{}, wing{},
+  legHeight, sheen, roughness, colors{head, headDark, collar, mantle, rump, breast, belly, flank, vent, wing, wingEdge, tail, tailEdge, beak, leg, eyeRing}`.
+- `createLizard(rng, params)`: trunk + limbs, bendable tail, head, jaw, eyes, forked tongue. Params: `size, bodyWidth/Height/Length, tailLength, headSize,
+  limbSplay, colors{base, cream, iris, tongue}`.
+- `createIdleAnimator(animal, preset)` / `animate(base, preset, {displayScale})`: mostly still, randomised and seeded idle behaviour (bird: breathing,
+  head snaps, blinks, tail flick, wing shuffle, weight shift, rare hop-turn; lizard: slow breathing, head raise, tongue flicks, tail sweep, rare step;
+  both glance at the visitor within `glanceDistance`). Allocation-free, frame-rate independent.
+- Animal interface: `{ object (origin = contact point, facing +Z), height, length, perch, displayScale, update(dt, time, cameraPos), dispose() }`.
+- Debug: `#/<trail>?fauna=<modelId>&angle=90&elevation=10&dist=1&seed=1&shift=0,0.04,0.05` shows one model on a neutral spot with a frozen camera;
+  `scripts/fauna-shots.mjs` takes screenshots; `scripts/test-fauna-idle.mjs` checks the animators headlessly.

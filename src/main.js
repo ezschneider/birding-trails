@@ -80,12 +80,15 @@ async function route() {
   const tourSpeed = parseFloat(params.get('tourSpeed')) || 1;   // debug: guided-tour time acceleration
   const benchOn = params.get('bench') === '1';
   const benchTime = benchOn ? Math.max(3, parseFloat(params.get('benchTime')) || 30) : 0; // debug: seconds of walk
-  const birds = await loadBirds(trail.dataUrl);
+  // Debug: ?fauna=<modelId>[&seed=N&angle=deg&elevation=deg&dist=k] shows one fauna model on a neutral spot (no stations).
+  const faunaId = params.get('fauna');
+  const fauna = faunaId ? { id: faunaId, seed: parseInt(params.get('seed'), 10) || 1, angle: parseFloat(params.get('angle')) || 0, elevation: parseFloat(params.get('elevation') ?? '12'), dist: parseFloat(params.get('dist')) || 1, shift: (params.get('shift') || '').split(',').map(Number) } : null;
+  const birds = fauna ? [] : await loadBirds(trail.dataUrl);
   const quality = await resolveQuality(params.get('quality')); // forced > stored > heuristics + probe
   setScatterQuality(quality); // flora cell size, baking and LOD collapse follow the quality level
   if (token !== routeToken) return;
   const world = createWorld(trail, app, {
-    view, station, birds, tourSpeed, quality, bench: benchTime, dynamicResolution: params.get('dynres') !== '0',
+    view, station, birds, fauna, tourSpeed, quality, bench: benchTime, dynamicResolution: params.get('dynres') !== '0',
   });
   const { tour, audio, controls } = world;
   const isTouch = world.touch;

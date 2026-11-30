@@ -1,25 +1,41 @@
 [
   {
     "id": "saira-sete-cores",
+    "kind": "bird",
+    "model": "seven-colored-tanager",
     "file": "saira-sete-cores.jpg",
     "commonName": "Saíra-sete-cores",
     "scientificName": "Tangara seledon",
-    "location": "Domingos Martins, ES",
-    "date": "2025-08-14",
-    "note": "Exemplo — substitua pela sua foto.",
+    "location": "Parque Municipal, Domingos Martins, ES",
+    "date": "2026-06-19",
+    "note": "",
     "habitat": "canopy",
-    "song": "saira-sete-cores.mp3"
+    "song": "saira-sete-cores.mp3",
+    "conservation": "Pouco preocupante (IUCN)",
+    "facts": [
+      "É endêmica da Mata Atlântica: vive apenas no leste do Brasil e em pequenas áreas do Paraguai e da Argentina.",
+      "O nome vem da plumagem: turquesa, verde-amarelado, preto, azul e laranja aparecem num pássaro de apenas 13 cm.",
+      "Come principalmente frutos pequenos e insetos, e costuma andar em bandos mistos com outras saíras pela copa."
+    ]
   },
   {
-    "id": "tucano-de-bico-verde",
-    "file": "tucano-de-bico-verde.jpg",
-    "commonName": "Tucano-de-bico-verde",
-    "scientificName": "Ramphastos dicolorus",
-    "location": "Parque Estadual da Serra do Mar, Núcleo Santa Virgínia, SP",
-    "date": "2025-09-06",
-    "note": "Exemplo — substitua pela sua foto.",
-    "habitat": "canopy",
-    "song": "tucano-de-bico-verde.mp3"
+    "id": "teiu",
+    "kind": "reptile",
+    "model": "tegu",
+    "file": "teiu.jpg",
+    "commonName": "Teiú",
+    "scientificName": "Salvator merianae",
+    "location": "Soído, Domingos Martins, ES",
+    "date": "2026-10-10",
+    "note": "",
+    "habitat": "ground",
+    "song": "",
+    "conservation": "Pouco preocupante (IUCN)",
+    "facts": [
+      "É um dos maiores lagartos da América do Sul: pode passar de 1,3 m de comprimento contando a cauda.",
+      "É onívoro — come frutos, ovos, insetos e pequenos animais — e ajuda a dispersar sementes pela mata.",
+      "Na época reprodutiva consegue manter o corpo mais quente que o ambiente, algo raro entre répteis."
+    ]
   },
   {
     "id": "papa-taoca-do-sul",

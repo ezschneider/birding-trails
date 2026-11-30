@@ -48,12 +48,39 @@ const mobile = await browser.newContext({ viewport: { width: 390, height: 844 } 
 for (const id of ids) {
   const dir = path.join('shots', id);
   for (let n = 1; n <= 6; n++) {
-    page = await open(`${BASE_URL}#/${id}?station=${n}`);
+    page = await open(`${BASE_URL}#/${id}?station=${n}&clean=1`);
     await ready(page);
     await page.screenshot({ path: `${dir}/station-${n}.png`, timeout: 300000 });
     console.log(`${dir}/station-${n}.png`);
     await page.close();
   }
+  // Info card ("ficha") near station 1, desktop and 390 px.
+  page = await open(`${BASE_URL}#/${id}?station=1`);
+  await ready(page);
+  await page.waitForSelector('.g-card.show', { timeout: 30000 });
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: `${dir}/card.png`, timeout: 300000 });
+  console.log(`${dir}/card.png`);
+  await page.close();
+  page = await mobile.newPage();
+  page.on('pageerror', (e) => console.error('pageerror:', e.message));
+  await page.goto(`${BASE_URL}#/${id}?station=1`, { waitUntil: 'load', timeout: 90000 });
+  await ready(page);
+  await page.waitForSelector('.g-card.show', { timeout: 30000 });
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: `${dir}/card-390.png`, timeout: 300000 });
+  console.log(`${dir}/card-390.png`);
+  await page.close();
+
+  // Framed print of station 2 (portrait photo in the reference trail).
+  page = await open(`${BASE_URL}#/${id}?station=2&open=1`);
+  await ready(page);
+  await page.waitForSelector('.po-img img[data-full="1"]', { timeout: 60000 });
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: `${dir}/overlay-2.png`, timeout: 300000 });
+  console.log(`${dir}/overlay-2.png`);
+  await page.close();
+
   page = await open(`${BASE_URL}#/${id}?station=1&open=1`);
   await ready(page);
   await page.waitForSelector('.po-img img[data-full="1"]', { timeout: 60000 });

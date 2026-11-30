@@ -2,6 +2,12 @@ import { t } from '../i18n/index.js';
 
 const FOCUSABLE = 'button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])';
 const dateFormat = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'long', timeZone: 'UTC' });
+const SVG_NS = 'http://www.w3.org/2000/svg';
+// Tiny line icons per animal kind (24 px grid): the first path of 'bird' is filled.
+const ICONS = {
+  bird: ['M3 18c1-5 5-9 10-9l3-4 1 3h4l-3 3c0 5-4 9-9 9H3z', 'M3 18l-1.5 3'],
+  reptile: ['M2 17c4 1 6-3 9-3h4c2 0 3-2 4-4l2-2', 'M8 14l-2 4M13 14l-1.5 4M16 13l2 4'],
+};
 
 /** @param {string} iso YYYY-MM-DD @returns {string} e.g. "14 de agosto de 2025" (input returned when unparsable) */
 function formatDate(iso) {
@@ -16,9 +22,32 @@ function el(tag, className, text) {
   return n;
 }
 
+/** Small decorative icon for an animal kind (bird when unknown). */
+function kindIcon(kind) {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('class', 'kind-icon');
+  svg.setAttribute('aria-hidden', 'true');
+  const known = !!ICONS[kind];
+  const paths = known ? ICONS[kind] : ICONS.bird;
+  paths.forEach((d, i) => {
+    const path = document.createElementNS(SVG_NS, 'path');
+    path.setAttribute('d', d);
+    path.setAttribute('fill', (!known || kind === 'bird') && i === 0 ? 'currentColor' : 'none');
+    path.setAttribute('stroke', 'currentColor');
+    path.setAttribute('stroke-width', '1.8');
+    path.setAttribute('stroke-linecap', 'round');
+    path.setAttribute('stroke-linejoin', 'round');
+    svg.appendChild(path);
+  });
+  return svg;
+}
+
+const kindLabel = (kind) => t('gallery.kind.' + (kind || 'bird'));
+
 /**
- * Gallery HUD: proximity prompt, notebook button, photo overlay and field notebook.
- * Modals release pointer lock, trap focus, and give focus back when closed.
+ * Gallery HUD: proximity info card (with the "see photo" prompt), notebook button, framed-print overlay and field
+ * notebook. Modals release pointer lock, trap focus, and give focus back when closed.
  * @param {HTMLElement} root
  * @param {ReturnType<typeof import('../engine/gallery/index.js').createGallery>} gallery
  * @param {{
@@ -40,13 +69,25 @@ export function createGalleryUI(root, gallery, { controls, teleportTo, isActive,
   const nbBtn = el('button', 'g-nb-btn');
   nbBtn.type = 'button';
   hud.appendChild(nbBtn);
+
+  // Info card ("ficha"): non-modal, never takes focus; the "see photo" prompt button lives inside it.
+  const card = el('aside', 'g-card');
+  card.hidden = true;
+  card.setAttribute('role', 'region');
+  card.setAttribute('aria-live', 'polite');
+  card.setAttribute('aria-label', t('gallery.cardLabel'));
+  const cardBody = el('div', 'gc-body');
   const prompt = el('button', 'g-prompt');
   prompt.type = 'button';
   prompt.hidden = true;
+  card.append(cardBody, prompt);
+  let cardHideTimer = 0;
+  let cardFor = null;
+
   const hintEl = el('div', 'g-hint', t('gallery.lookUp'));
   hintEl.hidden = true;
   hintEl.setAttribute('role', 'status');
-  root.append(hud, prompt, hintEl);
+  root.append(hud, card, hintEl);
 
   function refreshHud() {
     const seen = gallery.seenCount;
@@ -58,12 +99,40 @@ export function createGalleryUI(root, gallery, { controls, teleportTo, isActive,
   nbBtn.addEventListener('click', () => openNotebook());
   prompt.addEventListener('click', () => { if (near) open(near.index); });
 
+  function fillCard(b) {
+    cardBody.textContent = '';
+    const kind = el('div', 'gc-kind');
+    kind.append(kindIcon(b.kind), el('span', '', kindLabel(b.kind)));
+    cardBody.append(kind, el('h2', 'gc-name', b.commonName), el('p', 'gc-sci sci', b.scientificName));
+    if (b.conservation) {
+      const c = el('p', 'gc-cons');
+      c.append(el('span', 'gc-cons-l', t('gallery.status') + ': '), document.createTextNode(b.conservation));
+      cardBody.appendChild(c);
+    }
+    if (b.facts?.length) {
+      cardBody.appendChild(el('h3', 'gc-h', t('gallery.facts')));
+      const ul = el('ul', 'gc-facts');
+      for (const f of b.facts) ul.appendChild(el('li', '', f));
+      cardBody.appendChild(ul);
+    }
+    const meta = [b.location, b.date ? formatDate(b.date) : ''].filter(Boolean).join(' · ');
+    if (meta) cardBody.appendChild(el('p', 'gc-meta', meta));
+    prompt.textContent = t('gallery.prompt');
+    prompt.setAttribute('aria-label', `${t('gallery.prompt')}: ${b.commonName}`);
+  }
+
   function refreshPrompt() {
     const show = !!near && !modal && isActive();
-    prompt.hidden = !show;
+    clearTimeout(cardHideTimer);
     if (show) {
-      prompt.textContent = t('gallery.prompt');
-      prompt.setAttribute('aria-label', `${t('gallery.prompt')}: ${near.bird.commonName}`);
+      if (cardFor !== near) { fillCard(near.bird); cardFor = near; }
+      card.hidden = false;
+      prompt.hidden = false;
+      void card.offsetWidth; // let the slide-in transition start from the hidden state
+      card.classList.add('show');
+    } else {
+      card.classList.remove('show');
+      cardHideTimer = setTimeout(() => { card.hidden = true; prompt.hidden = true; cardFor = null; }, 320);
     }
   }
   let hintSt = null;
@@ -123,7 +192,17 @@ export function createGalleryUI(root, gallery, { controls, teleportTo, isActive,
   }
   window.addEventListener('keydown', onKeyDown, true);
 
-  // --- Photo overlay -------------------------------------------------------------------------------------------
+  // --- Framed print overlay ------------------------------------------------------------------------------------
+  /** Gallery-label rows: camera data, then date and place. Empty values are skipped. */
+  function printRows(b) {
+    const c = b.camera ?? {};
+    const date = b.date ? formatDate(b.date) : c.dateTaken ? formatDate(c.dateTaken) : '';
+    return [
+      ['camera', c.camera], ['lens', c.lens], ['focalLength', c.focalLength], ['aperture', c.aperture],
+      ['shutter', c.shutter], ['iso', c.iso?.replace(/^ISO\s*/i, '')], ['date', date], ['place', b.location],
+    ].filter(([, v]) => v);
+  }
+
   function open(i) {
     const st = stations[i];
     if (!st) return;
@@ -132,38 +211,37 @@ export function createGalleryUI(root, gallery, { controls, teleportTo, isActive,
     node.setAttribute('role', 'dialog');
     node.setAttribute('aria-modal', 'true');
     node.setAttribute('aria-labelledby', 'po-title');
-    const card = el('figure', 'po-card');
+    const frame = el('figure', 'pf');
+    const mat = el('div', 'pf-mat');
     const close = el('button', 'g-close', '×');
     close.type = 'button';
     close.setAttribute('aria-label', t('gallery.close'));
     const wrap = el('div', 'po-img');
     const img = el('img');
     img.alt = t('gallery.photoAlt', { name: b.commonName });
-    img.addEventListener('load', () => { if (img.naturalWidth && !img.dataset.ar) { img.dataset.ar = '1'; wrap.style.setProperty('--ar', String(img.naturalWidth / img.naturalHeight)); } });
+    img.addEventListener('load', () => {
+      if (img.naturalWidth && !img.dataset.ar) { img.dataset.ar = '1'; node.style.setProperty('--ar', String(img.naturalWidth / img.naturalHeight)); }
+    });
     img.src = b.thumbUrl; // shown immediately (blurry) until the full photo arrives
     img.decoding = 'async';
     wrap.appendChild(img);
-    const cap = el('figcaption', 'po-cap');
+    // The right border of the mat: name and camera data like a gallery label (below the photo on narrow screens).
+    const cap = el('figcaption', 'pf-info');
     const h = el('h2', 'po-title', b.commonName);
     h.id = 'po-title';
-    cap.appendChild(h);
-    cap.appendChild(el('p', 'po-sci', b.scientificName)).classList.add('sci');
-    const meta = [b.location, b.date ? formatDate(b.date) : ''].filter(Boolean).join(' · ');
-    if (meta) cap.appendChild(el('p', 'po-meta', meta));
+    cap.append(h, el('p', 'po-sci sci', b.scientificName), el('hr', 'pf-rule'));
+    const dl = el('dl', 'pf-data');
+    for (const [key, value] of printRows(b)) {
+      const row = el('div', 'pf-row');
+      row.append(el('dt', '', t('gallery.' + key)), el('dd', '', value));
+      dl.appendChild(row);
+    }
+    if (dl.children.length) cap.appendChild(dl);
     if (b.note) cap.appendChild(el('p', 'po-note', b.note));
-    card.append(wrap, cap);
-    node.append(card, close);
-    node.addEventListener('click', (e) => {
-      if (e.target.closest('figcaption, .g-close')) return;
-      if (e.target === img && img.naturalWidth) {
-        // The <img> box is letterboxed (object-fit: contain): only taps on the drawn picture keep it open.
-        const r = img.getBoundingClientRect();
-        const k = Math.min(r.width / img.naturalWidth, r.height / img.naturalHeight);
-        const w = img.naturalWidth * k, h = img.naturalHeight * k;
-        if (Math.abs(e.clientX - (r.left + r.width / 2)) <= w / 2 && Math.abs(e.clientY - (r.top + r.height / 2)) <= h / 2) return;
-      }
-      closeModal();
-    });
+    mat.append(wrap, cap);
+    frame.appendChild(mat);
+    node.append(frame, close);
+    node.addEventListener('click', (e) => { if (!e.target.closest('.pf, .g-close')) closeModal(); });
     close.addEventListener('click', () => closeModal());
     openModal('photo', node);
     gallery.markSeen(i);
@@ -189,7 +267,9 @@ export function createGalleryUI(root, gallery, { controls, teleportTo, isActive,
       img.src = st.bird.thumbUrl;
       img.loading = 'lazy';
       const txt = el('span', 'nb-text');
-      txt.appendChild(el('span', 'nb-name', st.bird.commonName));
+      const name = el('span', 'nb-name');
+      name.append(kindIcon(st.bird.kind), document.createTextNode(st.bird.commonName));
+      txt.appendChild(name);
       txt.appendChild(el('span', 'nb-sci sci', st.bird.scientificName));
       const status = el('span', 'nb-status', seen ? '✓ ' + t('gallery.seen') : t('gallery.missing'));
       btn.append(img, txt, status);
@@ -240,9 +320,10 @@ export function createGalleryUI(root, gallery, { controls, teleportTo, isActive,
     refresh() { refreshHud(); refreshPrompt(); },
     dispose() {
       window.removeEventListener('keydown', onKeyDown, true);
+      clearTimeout(cardHideTimer);
       modal?.el.remove();
       modal = null;
-      hud.remove(); prompt.remove(); hintEl.remove();
+      hud.remove(); card.remove(); hintEl.remove();
     },
   };
 }

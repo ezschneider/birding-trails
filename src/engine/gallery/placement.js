@@ -23,11 +23,15 @@ const HABITATS = {
  * @property {number} index position in birds.json
  * @property {import('./birds.js').Bird} bird
  * @property {string} habitat
- * @property {'post'|'trunk'|'floating'} kind
- * @property {number} x base position
+ * @property {'post'|'trunk'|'floating'|'animal'} kind 'animal': a fauna model on a perch / the ground beside a viewing spot
+ * @property {number} x look-at position (the board's base, or the animal's)
  * @property {number} z
  * @property {number} groundY
- * @property {number} centerY photo centre height (world)
+ * @property {{x:number, z:number}} spot the visitor's viewing spot (marker); proximity and the info card use it (= x, z for boards)
+ * @property {{x:number, z:number, yaw:number, perch:'branch'|'ground'|'trunk'|'water', perchHeight:number, back:{x:number, z:number}, side:number}|null} animal
+ *   animal placement (kind 'animal'): world x/z of the contact point, yaw (+Z facing), perch type, height above ground,
+ *   foot of the trunk/stake holding the branch, and the +-1 side the animal sits on
+ * @property {number} centerY look-at height (world): board centre, or the animal's body
  * @property {number} width photo width (m)
  * @property {{x:number, z:number}} facing unit vector the photo faces (toward the visitor)
  * @property {{x:number, z:number}} view where the visitor stands to look at it
@@ -38,10 +42,12 @@ const HABITATS = {
 /**
  * Plans one station per bird, in trail order, spaced out, placed by habitat. Needs only terrain
  * (no flora): the clearance discs are handed to the flora builder (`ctx.stationClearance`).
- * @param {{terrain: object, birds: import('./birds.js').Bird[], atmosphere?: object, seed?: number}} opts
+ * Entries whose `model` exists in `fauna` get an animal station (spot on the trail edge + animal 3-5 m away);
+ * the others (or when no valid place is found) get the classic board.
+ * @param {{terrain: object, birds: import('./birds.js').Bird[], atmosphere?: object, seed?: number, fauna?: object}} opts
  * @returns {Station[]}
  */
-export function planStations({ terrain, birds, atmosphere, seed = 7 }) {
+export function planStations({ terrain, birds, atmosphere, seed = 7, fauna }) {
   const rng = mulberry32(seed);
   const trail = terrain.trail;
   const ground = terrain.groundAt ?? terrain.heightAt;
@@ -130,6 +136,10 @@ export function planStations({ terrain, birds, atmosphere, seed = 7 }) {
     const prefSide = (i % 2 === 0 ? 1 : -1) * (rng() < 0.2 ? -1 : 1);
     let spot = null;
 
+    if (bird.model && fauna?.[bird.model]) {
+      const animalSt = planAnimal(i, bird, habitat, assign[i], prefSide);
+      if (animalSt) { placed.push(animalSt); out.push(animalSt); continue; }
+    }
     if (habitat === 'water' && bodies.length) spot = placeWater(assign[i]);
     if (!spot && habitat === 'clearing' && clearings.length) spot = placeClearing(assign[i]);
     if (!spot) spot = placeBeside(assign[i], rec, prefSide, habitat, false);
@@ -143,6 +153,7 @@ export function planStations({ terrain, birds, atmosphere, seed = 7 }) {
     const vd = Math.min(rec.viewDist, fl);
     const st = {
       index: i, bird, habitat, kind: rec.kind, x: spot.x, z: spot.z, groundY: y, centerY: y + hh, width: rec.width,
+      spot: { x: spot.x, z: spot.z }, animal: null,
       facing: { x: fx, z: fz }, view: { x: spot.x + fx * vd, z: spot.z + fz * vd }, interact: rec.interact, clearance: [],
     };
     st.clearance.push({ x: st.x, z: st.z, radius: rec.radius });
@@ -153,6 +164,99 @@ export function planStations({ terrain, birds, atmosphere, seed = 7 }) {
     out.push(st);
   }
   return out;
+
+  /** Habitat -> perch type and height above ground (m) of the animal. */
+  function perchFor(habitat) {
+    switch (habitat) {
+      case 'canopy': case 'sky': return { perch: 'branch', h: 3.3 + rng() * 0.5 };
+      case 'understory': return { perch: 'branch', h: 2.5 + rng() * 0.3 };
+      case 'trunk': return { perch: 'trunk', h: 2.4 + rng() * 0.4 };
+      case 'water': return { perch: 'water', h: 1.1 };
+      default: return { perch: 'ground', h: 0 };
+    }
+  }
+
+  /**
+   * Viewing spot on the trail edge plus the animal 3-5 m away, offset sideways from the line of sight so that the
+   * spot and the animal both read in one view (spot low in the foreground, animal beyond it).
+   */
+  function planAnimal(i, bird, habitat, t0, side) {
+    const { perch, h } = perchFor(habitat);
+    const lat = i % 2 ? 1 : -1;
+    const found = habitat === 'water' && bodies.length ? waterAnimal(t0, lat) : landAnimal(t0, side, perch, lat);
+    if (!found) return null;
+    const { spot, ax, az, back, off } = found;
+    const gy = ground(ax, az);
+    // The visitor stands on the trail side of the spot, looking across it at the animal.
+    const vd = found.vd ?? Math.min(1.8, Math.max(1.2, off - 0.5));
+    const view = { x: spot.x + found.tx * vd, z: spot.z + found.tz * vd };
+    let fx = view.x - ax, fz = view.z - az;
+    const fl = Math.hypot(fx, fz) || 1;
+    fx /= fl; fz /= fl;
+    // The animal faces across the view rather than into the camera.
+    const yaw = Math.atan2(fx, fz) + lat * (0.85 + rng() * 0.35);
+    const st = {
+      index: i, bird, habitat, kind: 'animal', x: ax, z: az, groundY: gy, centerY: gy + h + (perch === 'ground' ? 0.25 : 0.2),
+      width: 1, spot: { x: spot.x, z: spot.z },
+      animal: { x: ax, z: az, yaw, perch, perchHeight: h, back, side: lat },
+      facing: { x: fx, z: fz }, view, interact: 6, clearance: [],
+    };
+    st.clearance.push({ x: spot.x, z: spot.z, radius: 1.5 }, { x: ax, z: az, radius: perch === 'ground' ? 1.7 : 1.5 },
+      { x: back.x, z: back.z, radius: 1.1 }, { x: view.x, z: view.z, radius: 1.3 });
+    const vx = ax - view.x, vz = az - view.z, vl = Math.hypot(vx, vz);
+    for (let d = 1.7; d < vl - 1; d += 1.7) st.clearance.push({ x: view.x + (vx / vl) * d, z: view.z + (vz / vl) * d, radius: 1.3 });
+    return st;
+  }
+
+  /** Spot beside the trail and an animal spot 3-5 m from it; `tx, tz` = unit vector spot -> trail. */
+  function landAnimal(t0, side, perch, lat) {
+    const dists = perch === 'ground' ? [3.3, 4.0, 3.0] : [3.6, 3.2, 4.2];
+    const angs = [0.5 * lat, -0.5 * lat, 0.25 * lat, -0.25 * lat, 0.8 * lat];
+    for (let k = 0; k <= 8; k++) {
+      const t = t0 + (k === 0 ? 0 : (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.008);
+      sample(Math.min(0.95, Math.max(0.05, t)));
+      const px = P.x, pz = P.z, nx = -P.tz, nz = P.tx;
+      for (const sd of [side, -side]) {
+        for (const off of [3, 3.6, 2.6, 4.2]) {
+          const sx = px + nx * sd * off, sz = pz + nz * sd * off;
+          if (!valid(sx, sz, off * 0.7, 2.6)) continue;
+          const ox = nx * sd, oz = nz * sd; // outward (trail -> spot)
+          for (const a of angs) {
+            const c = Math.cos(a), s = Math.sin(a), dx = ox * c - oz * s, dz = ox * s + oz * c;
+            for (const D of dists) {
+              const ax = sx + dx * D, az = sz + dz * D;
+              if (!inBounds(ax, az) || trail.distanceToTrail(ax, az) < 3.2 || terrain.water.streamDistance(ax, az) < 1.9) continue;
+              if (crossing && Math.hypot(ax - crossing.x, az - crossing.z) < deckR + 2) continue;
+              if (!slopeOk(ax, az) || placed.some((q) => Math.hypot(ax - q.x, az - q.z) < 7)) continue;
+              const bx = ax + dx * 1.3, bz = az + dz * 1.3;
+              if (perch !== 'ground' && terrain.water.streamDistance(bx, bz) < 1.2) continue;
+              return { spot: { x: sx, z: sz }, ax, az, back: { x: bx, z: bz }, off, tx: -ox, tz: -oz };
+            }
+          }
+        }
+      }
+    }
+    return null;
+  }
+
+  /** Spot on the creek bank (as the board); the animal sits on a low perch at the water's edge a few metres along it. */
+  function waterAnimal(t0, lat) {
+    const w = placeWater(t0);
+    if (!w) return null;
+    for (const along of [2.6, 3.4, 2.2]) {
+      for (const sg of [lat, -lat]) {
+        const ax = w.sx + w.dx * (streamHalf + 0.15) + w.tx * sg * along;
+        const az = w.sz + w.dz * (streamHalf + 0.15) + w.tz * sg * along;
+        if (!inBounds(ax, az) || (crossing && Math.hypot(ax - crossing.x, az - crossing.z) < deckR + 0.5)) continue;
+        if (terrain.water.streamDistance(ax, az) < streamHalf - 0.2) continue;
+        // The visitor stands up/down the bank (the board's own facing), looking back past the spot.
+        const vx = w.x + w.fx * 3.2, vz = w.z + w.fz * 3.2;
+        if (terrain.water.streamDistance(vx, vz) < 1.9 || (crossing && Math.hypot(vx - crossing.x, vz - crossing.z) < deckR)) continue;
+        return { spot: { x: w.x, z: w.z }, ax, az, back: { x: ax + w.dx, z: az + w.dz }, off: 0, tx: w.fx, tz: w.fz, vd: 3.2 };
+      }
+    }
+    return null;
+  }
 
   /** Beside the trail at the slot, nudging along it and trying both sides and several offsets. */
   function placeBeside(t0, rec, side, habitat, loose) {
@@ -194,7 +298,7 @@ export function planStations({ terrain, birds, atmosphere, seed = 7 }) {
         const vx = x + fx * 3.4, vz = z + fz * 3.4;
         if (terrain.water.streamDistance(vx, vz) < 1.9) continue;
         if (crossing && Math.hypot(vx - crossing.x, vz - crossing.z) < deckR) continue;
-        return { x, z, ax: x + fx * 4, az: z + fz * 4 };
+        return { x, z, ax: x + fx * 4, az: z + fz * 4, sx, sz, dx, dz, tx, tz, fx, fz };
       }
     }
     return null;

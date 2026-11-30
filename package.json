@@ -5,8 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "exif": "node scripts/exif.mjs",
     "thumbs": "node scripts/thumbs.mjs",
-    "build": "node scripts/thumbs.mjs && vite build",
+    "build": "node scripts/exif.mjs && node scripts/thumbs.mjs && vite build",
     "preview": "vite preview"
   },
   "dependencies": {
@@ -14,6 +15,7 @@
   },
   "devDependencies": {
     "@playwright/test": "1.49.1",
+    "exifr": "7.1.3",
     "sharp": "0.33.5",
     "vite": "6.0.7"
   }
