@@ -84,7 +84,7 @@ body.is-home::after {
 @media (min-width: 2200px) {
   .hero::after { opacity: .14; }
   .hero-frame { left: 50%; right: auto; width: 2200px; margin-left: -1100px;
-    -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 7%, #000 93%, transparent 100%); mask-image: linear-gradient(90deg, transparent 0, #000 7%, #000 93%, transparent 100%); }
+    -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 13%, #000 87%, transparent 100%); mask-image: linear-gradient(90deg, transparent 0, #000 13%, #000 87%, transparent 100%); }
 }
 
 /* ---- Trails ---- */
@@ -119,6 +119,7 @@ body.is-home::after {
 .shot.is-portrait { grid-column: span 4; }
 .shot:nth-child(even) { margin-top: clamp(0px, 7vw, 120px); }
 .featured-list[data-count="1"] .shot { grid-column: 1 / span 8; margin: 0; }
+.featured-list[data-count="2"] .shot { align-self: end; margin-top: 0; } /* bottoms (and caption baselines) line up */
 .featured-list[data-count="2"] .shot:first-child { grid-column: 1 / span 7; }
 .featured-list[data-count="2"] .shot:last-child { grid-column: 9 / span 4; align-self: end; margin-top: 0; }
 .shot-btn { display: block; width: 100%; padding: 0; border: 0; background: var(--contour); cursor: zoom-in; border-radius: 2px; line-height: 0; }
@@ -173,8 +174,8 @@ body.is-home::after {
   .about-photo { max-width: 440px; }
 }
 
-/* ---- Phones: the photo sits on top, the type below it ---- */
-@media (max-width: 599px) {
+/* ---- Phones and portrait tablets: the photo sits on top, the type below it ---- */
+@media (max-width: 599px), (max-width: 899px) and (orientation: portrait) {
   .hero { align-items: flex-end; padding-top: 38svh; padding-top: 38vh; padding-top: 38svh; }
   .hero-frame { bottom: auto; height: 52vh; height: 52svh; }
   .hero-img { object-position: 50% 30%; transform-origin: 50% 30%; }
@@ -184,12 +185,19 @@ body.is-home::after {
   .hero-title { font-size: clamp(2.6rem, 12.4vw, 4rem); }
   .scroll-cue { bottom: 0; right: 12px; height: 96px; }
   .scroll-cue svg { height: 84px; }
+}
+@media (max-width: 599px) {
   .contact-row { grid-template-columns: 1fr; gap: 2px; }
   .shot.is-portrait { width: 100%; }
 }
 
+/* Large screens: one step up in type scale and content width. */
 @media (min-width: 1800px) {
   .home-main, .hero-copy, .site-footer { max-width: 1680px; }
+}
+@media (min-width: 1920px) {
+  html:has(body.is-home) { font-size: calc(16px + (100vw - 1920px) * 0.00625); }
+  .home-main, .hero-copy, .site-footer { max-width: 1900px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -198,6 +206,20 @@ body.is-home::after {
 }
 
 /* ---- Decor: ink branches in the side gutters and landing birds (src/ui/decor) ---- */
+.decor-bird { position: relative; opacity: .92; }
+.decor-bird svg { display: block; width: 100%; height: 100%; overflow: visible; fill: none; stroke: var(--ink); stroke-linecap: round; stroke-linejoin: round; }
+.decor-bird .o { stroke-width: 1.5; }
+.decor-bird .u { stroke-width: 2.8; }
+.decor-bird .h { stroke-width: .9; opacity: .75; }
+.decor-bird .f { stroke-width: 1; opacity: .8; }
+.decor-bird .arc { stroke-width: 1.2; opacity: .35; }
+.decor-bird .pf { stroke: var(--paper); opacity: .55; }
+.decor-bird .solid { fill: var(--ink); fill-opacity: .84; }
+.decor-bird .washes { filter: url(#decor-wash); }
+.decor-bird .wc { stroke: none; }
+.decor-bird .spot { fill: #F6F2E8; stroke: none; opacity: .92; }
+.decor-bird .eye { fill: var(--ink); stroke: none; }
+.decor-bird .eye.light { fill: var(--paper); }
 .decor, .decor-fliers { position: absolute; left: 0; right: 0; overflow: hidden; pointer-events: none; }
 .decor { z-index: 1; }
 .decor-fliers { z-index: 3; }
@@ -205,11 +227,11 @@ body.is-home::after {
 .decor .br { fill: none; stroke: var(--ink); stroke-linecap: round; stroke-linejoin: round; }
 .decor .leaf { fill: rgba(22, 32, 26, .12); stroke: var(--ink); stroke-width: .9; stroke-linejoin: round; }
 .decor-mover { position: absolute; left: 0; top: 0; will-change: transform; }
-.decor-bird { position: relative; opacity: .86; }
-.decor-bird svg { display: block; width: 100%; height: 100%; overflow: visible; fill: var(--ink); stroke: none; }
-.decor-bird .legs, .decor-bird .line { fill: none; stroke: var(--ink); stroke-width: 1.8; stroke-linecap: round; }
-.decor-bird .line, .decor-bird .hl { stroke: var(--paper); stroke-width: 1.4; opacity: .55; fill: none; stroke-linecap: round; }
-.decor-bird .belly { fill: var(--paper); opacity: .3; }
-.decor-bird .eye { fill: var(--paper); }
-.decor-bird .wash { fill: var(--saira); opacity: .55; }
-.decor-bird .arc { fill: none; stroke: var(--ink); stroke-width: 1.2; opacity: .35; stroke-linecap: round; }
+
+/* Portrait tablets: show the photographer (lower part of the 4:5 crop) above the type. */
+@media (min-width: 600px) and (max-width: 899px) and (orientation: portrait) {
+  .hero { padding-top: 46svh; padding-top: 46vh; padding-top: 46svh; }
+  .hero-frame { height: 62vh; height: 62svh; }
+  .hero-img { object-position: 50% 66%; transform-origin: 50% 66%; }
+  .hero-scrim { background: linear-gradient(0deg, #0d130f 0%, #0d130f 40%, rgba(13, 19, 15, 0) 66%); }
+}

@@ -174,7 +174,7 @@ export function createDecor({ page, hero, main, getSections }) {
     mover.appendChild(bird.el);
     fliers.appendChild(mover);
     const inward = side === 'left' ? 1 : -1;
-    gsap.set(bird.el, { transformOrigin: `${(46 / 100) * bw}px ${(72 / 80) * bw * 0.8}px`, scaleX: inward });
+    gsap.set(bird.el, { transformOrigin: `${bird.feet.x}px ${bird.feet.y}px`, scaleX: inward });
     gsap.set([bird.wings.up, bird.wings.mid, bird.wings.down], { autoAlpha: 0 });
     gsap.set(bird.wings.fold, { autoAlpha: 1 });
     gsap.set(mover, { x: perchX, y: perchY, autoAlpha: 0, rotation: 0 });
