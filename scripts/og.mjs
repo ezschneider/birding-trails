@@ -24,7 +24,7 @@ const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}">
 </linearGradient></defs>
 <rect width="${W}" height="${H}" fill="url(#s)"/>
 ${line(mono, 'DIÁRIO DE CAMPO', 72, 214, 20, '#d9d3c3')}
-${line(fell, 'O que a mata mostra', 68, 322, 88, '#f2eee4')}
+${line(fell, 'O que a natureza mostra', 68, 322, 88, '#f2eee4')}
 ${line(fell, 'a quem espera', 68, 414, 88, '#f2eee4')}
 ${line(mono, 'Ezequiel Schneider Reinholtz', 72, 520, 22, '#b9b29f')}
 </svg>`;

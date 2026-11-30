@@ -11,7 +11,7 @@ export default {
   home: {
     hero: {
       label: 'DIÁRIO DE CAMPO',
-      title: 'O que a mata mostra\na quem espera', // \n marks the preferred line break
+      title: 'O que a natureza mostra\na quem espera', // \n marks the preferred line break
       subtitle: 'Fotos de fauna feitas sem pressa, na mata e na beira dos rios. Escolha uma trilha e encontre cada animal no ambiente onde ele vive.',
       cta: 'Escolher uma trilha',
       secondary: 'Sobre mim',
