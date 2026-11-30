@@ -9,6 +9,8 @@ import { setScatterQuality } from './engine/scatter.js';
 import { loadBirds } from './engine/gallery/birds.js';
 import { createGalleryUI } from './ui/gallery-ui.js';
 import { createMenu } from './ui/menu.js';
+import { topoUniforms } from './engine/shaders/topo.js';
+import { createMapDive, createMapStage, ensureMapStageStyle, withMapTransition, buildTopoLayout, setTopoCamera, setTopoLineScale, applyTopoStyle } from './engine/transition/index.js';
 
 const TOUR_KEY = 'birding-trails.tour';
 function getTourPref(isTouch) {
@@ -30,8 +32,59 @@ function parseRoute() {
   return { path, params: new URLSearchParams(query) };
 }
 
+const BASE = import.meta.env.BASE_URL;
+const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const nextFrame = () => new Promise((res) => requestAnimationFrame(() => res()));
+const fetchJson = (path) => fetch(BASE + path).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+
+/**
+ * Pending "enter the map" hand-off from the landing page: the full-screen stage that took over the card's map and a
+ * promise that resolves once the card -> screen morph has finished (the heavy world build waits for it).
+ * @type {{id: string, stage: ReturnType<typeof createMapStage>, done: Promise<void>}|null}
+ */
+let entering = null;
+/** Set while a trail is open: plays the reverse flight and view-transitions back to the card. @type {(() => Promise<void>)|null} */
+let leaveToMap = null;
+
+/**
+ * Landing-page hook: "enter the map". Lifts the card, expands its map to full screen with the View Transitions API
+ * (shared name `trail-map`; a FLIP-style rect animation where unsupported) and routes to the trail, whose canvas then
+ * takes over from the stage image and dives in (see engine/transition).
+ * @param {{id: string, topo?: string}} entry registry entry
+ * @param {Element} plate the card's `figure.map-plate`
+ * @param {number} [station] 1-based station to start in front of
+ * @returns {Promise<void>}
+ */
+export async function enterTrailFromMap(entry, plate, station) {
+  if (entering) return;
+  const reduced = reducedMotion();
+  const rect = plate.getBoundingClientRect();
+  if (!reduced) { try { await plate.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.02)' }], { duration: 150, easing: 'ease-out', fill: 'forwards' }).finished; } catch { /* cancelled */ } }
+  let release;
+  const done = new Promise((res) => { release = res; });
+  const hash = '#/' + entry.id + (station ? `?at=${station}` : '');
+  const swap = async () => {
+    disposeCurrent();
+    disposeCurrent = () => {};
+    const stage = createMapStage(app, { plate });
+    entering = { id: entry.id, stage, done };
+    await stage.ready;
+    window.location.hash = hash;
+  };
+  if (reduced || typeof document.startViewTransition === 'function') await withMapTransition(swap, reduced);
+  else { await swap(); await entering.stage.fromRect(rect); } // FLIP fallback
+  release();
+}
+
 /** @param {string} id @param {number} [station] 1-based station to start in front of ("ver na trilha") */
-function goTrail(id, station) { window.location.hash = '#/' + id + (station ? `?at=${station}` : ''); }
+function goTrail(id, station) {
+  const entry = trails.find((tr) => tr.id === id);
+  const plate = document.querySelector(`a.plate-link[href="#/${id}"] .map-plate`);
+  const r = plate?.getBoundingClientRect();
+  const visible = r && r.bottom > 0 && r.top < window.innerHeight && r.width > 0;
+  if (entry && visible && !document.body.classList.contains('clean')) enterTrailFromMap(entry, plate, station);
+  else window.location.hash = '#/' + id + (station ? `?at=${station}` : '');
+}
 function goHome() { window.location.hash = '#/'; }
 
 function message(text) {
@@ -41,6 +94,26 @@ function message(text) {
   el.querySelector('p').textContent = text;
   app.appendChild(el);
   return () => el.remove();
+}
+
+/**
+ * Debug route `#/<id>?topo=1[&contour=m]`: the trail from straight above as a paper map (the source of
+ * `public/trails/<id>/topo.webp`, captured by scripts/topo.mjs). Publishes the projected layout on `window.__topo`.
+ */
+async function runTopoDebug(world, token, params) {
+  document.body.classList.add('clean');
+  const layout = buildTopoLayout(world, { aspect: 1.6, width: 2400, contourStep: params.has('contour') ? +params.get('contour') || 4 : undefined });
+  applyTopoStyle(layout.framing);
+  topoUniforms.uTopoTrail.value = 0; // the dashed trail is the SVG overlay's job
+  setTopoLineScale(topoUniforms.uTopoLine, layout.framing, world.canvas.width, world.canvas.height);
+  world.setTopoMix(1);
+  world.addUpdate(() => setTopoCamera(world.camera, layout.framing));
+  await world.ready();
+  await nextFrame();
+  await nextFrame();
+  if (token !== routeToken) return;
+  window.__topo = layout;
+  window.__topoReady = true;
 }
 
 async function route() {
@@ -61,18 +134,39 @@ async function route() {
     return;
   }
 
-  const removeLoading = message(t('trail.loading'));
+  // Map hand-off: the stage (full-screen topo image) is already up when the visitor came from a card; a direct visit gets one too.
+  const debugFrozen = ['view', 'station', 'fauna', 'bench', 'orbit'].some((k) => params.has(k));
+  const topoDebug = params.get('topo') === '1';
+  const freezeAt = params.has('transition') ? Math.min(1, Math.max(0, parseFloat(params.get('transition')) || 0)) : null;
+  const useStage = !debugFrozen && !topoDebug && params.get('cover') !== '0' && !!entry.topo;
+  let stage = null;
+  if (entering?.id === path) { stage = entering.stage; }
+  else if (useStage) stage = createMapStage(app, { src: BASE + entry.topo });
+  const handoff = entering;
+  entering = null;
+  let stageGone = false;
+  const dropStage = () => { if (!stageGone) { stageGone = true; stage?.dispose(); } };
+  let removeLoading = null;
+  if (!stage) removeLoading = message(t('trail.loading'));
+  else stage.showProgress();
+  const topoPathJson = entry.topoPath ? fetchJson(entry.topoPath) : Promise.resolve(null);
   let trail;
   try {
     trail = (await entry.load()).default;
   } catch (err) {
     console.error(err);
-    removeLoading();
+    removeLoading?.();
+    dropStage();
     disposeCurrent = message(t('trail.loadError'));
     return;
   }
-  removeLoading();
-  if (token !== routeToken) return; // route changed while loading
+  removeLoading?.();
+  if (token !== routeToken) { dropStage(); return; } // route changed while loading
+  disposeCurrent = dropStage;
+  await handoff?.done; // let the card -> screen morph finish before the heavy build blocks the main thread
+  await nextFrame();
+  await nextFrame();
+  if (token !== routeToken) return;
 
   const view = parseInt(params.get('view'), 10) || null;
   const station = parseInt(params.get('station'), 10) || null; // debug: stand in front of station N
@@ -87,13 +181,18 @@ async function route() {
   const quality = await resolveQuality(params.get('quality')); // forced > stored > heuristics + probe
   setScatterQuality(quality); // flora cell size, baking and LOD collapse follow the quality level
   if (token !== routeToken) return;
+  const diveMode = topoDebug || freezeAt !== null || !debugFrozen; // every normal visit starts with the dive
   const world = createWorld(trail, app, {
-    view, station, orbit: params.has('orbit') ? { deg: +params.get('orbit') || 0, dist: +params.get('orbitDist') || 3, elev: +(params.get('orbitElev') ?? 10) } : null, birds, fauna, tourSpeed, quality, bench: benchTime, dynamicResolution: params.get('dynres') !== '0',
+    hold: diveMode, view, station, orbit: params.has('orbit') ? { deg: +params.get('orbit') || 0, dist: +params.get('orbitDist') || 3, elev: +(params.get('orbitElev') ?? 10) } : null, birds, fauna, tourSpeed, quality, bench: benchTime, dynamicResolution: params.get('dynres') !== '0',
   });
+  disposeCurrent = () => { dropStage(); world.dispose(); };
+  if (topoDebug) { await runTopoDebug(world, token, params); return; }
   const { tour, audio, controls } = world;
   const isTouch = world.touch;
   let intro = null;
   let ui = null;
+  const childrenBefore = new Set(app.children);
+  let introEls = [];
   let menu = null;
 
   // Guided tour mode: default on touch devices, a persisted toggle on desktop.
@@ -115,9 +214,10 @@ async function route() {
       title: t(trail.titleKey),
       touch: isTouch,
       onEnter: () => { if (isTouch) { intro.hide(); begin(); } else controls.lock(); },
-      onBack: goHome,
+      onBack: () => backToMap(),
       onMenu: () => menu?.open(),
     });
+    introEls = [...app.children].filter((c) => !childrenBefore.has(c));
     controls.on('lock', () => { intro.hide(); begin(); });
     // A gallery modal releases pointer lock on purpose: the intro must not pop up for it.
     controls.on('unlock', () => { if (!ui?.modalOpen) { tour.pause(); intro.show(); } });
@@ -143,7 +243,7 @@ async function route() {
     setTourOn: setTourMode,
     tourPaused: () => !tour.active,
     toggleTourPause: () => { if (tour.active) tour.pause(); else if (tour.state === 'paused') tour.resume(); else tour.start(); },
-    onBack: goHome,
+    onBack: () => backToMap(),
   });
   tour.on('state', () => menu.refresh());
   tour.on('stop', (st) => {
@@ -159,11 +259,68 @@ async function route() {
     setTimeout(() => note.remove(), 8000);
   });
   const startAt = parseInt(params.get('at'), 10) || null; // from the landing page: begin in front of this station
+  // Map dive: the canvas starts as the topo image (same framing), then flies down to the trailhead; the intro appears at the end.
+  let dive = null;
+  const showIntro = () => { for (const e of introEls) e.style.removeProperty('display'); document.body.classList.remove('map-diving'); };
+  if (diveMode) {
+    ensureMapStageStyle();
+    document.body.classList.add('map-diving');
+    for (const e of introEls) e.style.display = 'none';
+  }
+  const diveSetup = diveMode ? (async () => {
+    const saved = await topoPathJson;
+    const framing = saved?.framing ?? buildTopoLayout(world).framing;
+    const reduced = reducedMotion() || world.quality === 'low';
+    dive = createMapDive(world, { framing, reduced, stage: stage ?? undefined, trailhead: startAt && world.stations[startAt - 1] ? world.gallery.poseFor(startAt - 1) : undefined });
+    dive.set(0);
+    window.__dive = dive;
+    window.__diveFraming = framing;
+    stage?.showProgress();
+    await world.ready();
+    await nextFrame();
+    await nextFrame();
+    if (token !== routeToken) return;
+    stage?.hideProgress();
+    if (freezeAt !== null) { dive.set(freezeAt); window.__transitionReady = true; return; }
+    if (navigator.userActivation?.hasBeenActive) { audio.start(); audio.fadeIn?.(2.2); }
+    await dive.enter();
+    if (token !== routeToken) return;
+    dropStage();
+    showIntro();
+  })() : null;
+  void diveSetup;
+  leaveToMap = async () => {
+    if (!dive || dive.state !== 'walk' || backing) return;
+    backing = true;
+    if (document.pointerLockElement) document.exitPointerLock();
+    document.body.classList.add('map-diving');
+    for (const e of introEls) e.style.display = 'none';
+    const plateStage = stage && !stageGone ? stage : (stage = createMapStage(app, { src: BASE + entry.topo, data: await topoPathJson }));
+    stageGone = false;
+    plateStage.setCover(0);
+    await dive.leave();
+    await withMapTransition(async () => {
+      window.location.hash = '#/';
+      for (let i = 0; i < 120 && !document.querySelector('.map-plate img'); i++) await nextFrame();
+      document.querySelector('.map-plate')?.scrollIntoView({ block: 'center' });
+      await nextFrame();
+    }, reducedMotion());
+    backing = false;
+  };
+  let backing = false;
+  const backToMap = () => { if (leaveToMap && dive?.state === 'walk') leaveToMap(); else goHome(); };
+  const onEsc = (e) => { if (e.key === 'Escape' && intro?.visible && !ui?.modalOpen && !world.controls.locked) backToMap(); };
+  window.addEventListener('keydown', onEsc);
+
   if (startAt && !world.frozen) world.teleportTo(startAt - 1);
   if (station && params.get('open') === '1') ui.open(station - 1);
   if (params.get('notebook') === '1') ui.openNotebook();
   disposeCurrent = () => {
-    document.body.classList.remove('clean');
+    document.body.classList.remove('clean', 'map-diving');
+    dive?.dispose();
+    dropStage();
+    window.removeEventListener('keydown', onEsc);
+    leaveToMap = null;
     window.removeEventListener('pointerdown', onGesture);
     window.removeEventListener('keydown', onGesture);
     menu.dispose();

@@ -292,3 +292,20 @@ except an optional `surface.trailArc` (below). Code: `src/engine/shaders/topo.js
   back in progressively (per-instance threshold) as the mix goes to 0. Idempotent, chain-safe.
 - Optional `surface.trailArc(x, z)` (metres along the trail, e.g. `trail.projectToTrail(x, z).t * trail.length`) gives the dashed
   trail line its dash phase; without it the in-shader trail line is solid.
+
+## Map card and dive ("entrar no mapa")
+
+Generic, nothing to write in the trail folder: it only needs `terrain.trail` (polyline) and the stations. Code: `src/engine/transition/`.
+
+- `world.setTopoMix(m)` wires `uTopoMix` into terrain, water, every flora / backdrop / station / fauna material (`src/engine/topo-scene.js`,
+  also for objects added later; opt out with `object.userData.noTopo = true`), the atmosphere and the vegetation dissolve.
+- **Map image**: `scripts/topo.mjs` renders `#/<id>?topo=1` (overhead camera from `buildTopoLayout`) and writes
+  `public/trails/<id>/topo.webp` (2400x1500, north arrow and scale bar composited) and `topo-path.json`
+  (`{viewBox, path, stations:[{x,y}], framing}`); run it with the `shots` container (see the script header). Re-run after changing terrain.
+  Register both in `src/trails/index.js` (`topo`, `topoPath`).
+- **Dive**: `createMapDive(world, {framing, trailhead?, viewpoint?})` flies from the framing (pixel-matched to `topo.webp`, `object-fit: cover`)
+  to the trailhead in ~1.8 s; `reduced` (prefers-reduced-motion or low quality) only crossfades. `main.js` exports
+  `enterTrailFromMap(entry, plateEl, station?)` (View Transitions, shared name `trail-map`, FLIP fallback); `goTrail` already calls it
+  when the card is on screen, so the landing needs no extra hook. Back ("voltar", Esc on the intro) plays the flight in reverse.
+- Debug: `?transition=0..1&cover=0` freezes the dive (`window.__dive.set(p)`), `?topo=1[&contour=m]` the map render.
+  `scripts/transition-shots.mjs` writes `shots/transition-*.png` and `shots/topo-check.png`; `scripts/test-dive.mjs` is the e2e check.

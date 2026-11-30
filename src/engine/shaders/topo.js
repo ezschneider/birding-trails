@@ -8,7 +8,7 @@ export { topoUniforms };
  * (flat paper terrain with contour lines, flat stream blue, vegetation gone). Everything runs in the shaders; the
  * uniform objects are shared by every material through the shaderUniforms hook, so setting the value is enough.
  *
- * Tuning (all on `topoUniforms`): uContourStep (m between lines, default 2), uTopoTrail (0/1 dashed ink trail line),
+ * Tuning (all on `topoUniforms`): uContourStep (m between lines, default 2), uTopoVignette (x, z, rx, rz: lines fade out toward that ellipse, 0 = off), uTopoTrail (0/1 dashed ink trail line),
  * uTopoLine (thin px, index px, hillshade <= 0.08, trail px), uTopoPaper / uTopoContour / uTopoInk / uTopoStream
  * (display-space colours).
  */
@@ -32,6 +32,7 @@ varying vec3 vTopoP;
 varying vec3 vTopoN;
 uniform float uContourStep;
 uniform float uTopoTrail;
+uniform vec4 uTopoVignette;
 uniform vec4 uTopoLine;
 uniform vec3 uTopoPaper;
 uniform vec3 uTopoContour;
@@ -60,9 +61,11 @@ const TERRAIN_FRAG = /* glsl */ `
     float L = dot( lit, vec3( 0.2126, 0.7152, 0.0722 ) );
 
     // faint hillshade from a fixed north-west light (relative to flat ground)
+    float vg = 1.0; // edge vignette: lines and hillshade fade out toward uTopoVignette's ellipse
+    if ( uTopoVignette.z > 0.0 ) vg = 1.0 - smoothstep( 0.55, 1.0, length( ( vTopoP.xz - uTopoVignette.xy ) / uTopoVignette.zw ) );
     vec3 wn = normalize( vTopoN );
     vec3 hl = normalize( vec3( -0.6, 0.9, -0.5 ) );
-    float hill = clamp( ( dot( wn, hl ) - hl.y ) * 2.2, -1.0, 1.0 ) * min( uTopoLine.z, 0.08 );
+    float hill = clamp( ( dot( wn, hl ) - hl.y ) * 2.2, -1.0, 1.0 ) * min( uTopoLine.z, 0.08 ) * vg;
     vec3 paper = uTopoPaper * ( 1.0 + hill );
 
     // 1) colour desaturates and the contrast flattens, 2) the colour drifts to paper
@@ -87,7 +90,7 @@ const TERRAIN_FRAG = /* glsl */ `
     float thin = topoLine( hh, uTopoLine.x, 0.22, 0.5 );
     float idx = topoLine( hh * 0.2, uTopoLine.y, 0.12, 0.3 );
     vec3 idxCol = mix( uTopoContour, uTopoInk, 0.5 );
-    float vis = lineAmt * ( 1.0 - trailMask );
+    float vis = lineAmt * ( 1.0 - trailMask ) * vg;
     c = mix( c, uTopoContour, thin * vis );
     c = mix( c, idxCol, idx * vis );
 

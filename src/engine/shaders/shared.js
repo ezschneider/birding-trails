@@ -16,6 +16,7 @@ function displayColor(hex) {
 export const topoUniforms = {
   uTopoMix: { value: 0 }, // 0 = normal look, 1 = full topo
   uContourStep: { value: 2 }, // metres between contour lines
+  uTopoVignette: { value: new THREE.Vector4(0, 0, 0, 0) }, // x, z, radius x, radius z (m): contour lines fade out toward the ellipse edge; radius 0 = off
   uTopoTrail: { value: 0 }, // 1 = draw the trail as a dashed ink line in the shader
   uTopoLine: { value: new THREE.Vector4(0.9, 1.8, 0.06, 1.8) },
   uTopoPaper: { value: displayColor(0xf2eee4) },

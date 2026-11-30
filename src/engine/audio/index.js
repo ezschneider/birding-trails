@@ -190,6 +190,15 @@ export function createAudio({ preset = {}, trailId, terrain, stations = [] }) {
       if (enabled && ctx.state === 'suspended') ctx.resume();
       started = true;
     },
+    /** Starts (if needed) and fades the master level in from silence (map dive). @param {number} [seconds=2] */
+    fadeIn(seconds = 2) {
+      api.start();
+      if (!ctx || !enabled) return;
+      const now = ctx.currentTime;
+      master.gain.cancelScheduledValues(now);
+      master.gain.setValueAtTime(0, now);
+      master.gain.linearRampToValueAtTime(P.master, now + seconds);
+    },
     /** @param {boolean} on persisted */
     setEnabled(on) {
       enabled = on;

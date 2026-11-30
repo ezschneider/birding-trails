@@ -12,6 +12,8 @@ import { createCorridor } from './controls/corridor.js';
 import { createTour } from './controls/tour.js';
 import { createFaunaDebugSpot } from './fauna-kit/debug-spot.js';
 import { createTouchControls, isTouchPrimary } from './controls/touch.js';
+import { createTopoScene } from './topo-scene.js';
+import { topoUniforms } from './shaders/topo.js';
 
 /**
  * Builds a playable world from a trail definition (contract in PROMPT.md section 3).
@@ -20,11 +22,17 @@ import { createTouchControls, isTouchPrimary } from './controls/touch.js';
  * @param {object} trail trail definition
  * @param {HTMLElement} container
  * @param {{view?: number|null, station?: number|null, birds?: object[], fauna?: {id: string, seed?: number, angle?: number, elevation?: number, dist?: number, shift?: number[]}, tourSpeed?: number, quality?: 'high'|'medium'|'low',
- *   bench?: number, dynamicResolution?: boolean}} [opts] quality: resolved level (see resolveQuality); bench: seconds of automatic walk to
+ *   bench?: number, dynamicResolution?: boolean, hold?: boolean}} [opts] quality: resolved level (see resolveQuality); bench: seconds of automatic walk to
  *   record (`?bench=1`, result on window.__bench); dynamicResolution: false pins the pixel ratio; tourSpeed: debug time acceleration of the guided tour; view: 1-based viewpoint index to freeze
- *   the camera at; station: 1-based station to stand in front of (frozen); birds: the trail's birds.json entries
- * @returns {{controls: ReturnType<typeof createDesktopControls>, frozen: boolean, dispose: () => void}}
+ *   the camera at; hold: start with the controls / tour suspended (map dive and `?topo=1`, see `world.hold`); station: 1-based station to stand in front of (frozen); birds: the trail's birds.json entries
+ * @returns {{controls: ReturnType<typeof createDesktopControls>, frozen: boolean, dispose: () => void,
+ *   setTopoMix: (m: number) => void, hold: (on: boolean) => void, ready: () => Promise<void>}} `setTopoMix(m)`: 0 normal look .. 1 paper map
+ *   (terrain, water, vegetation dissolve, fog, shafts, sky); `hold(on)`: suspends walking / tour updates so something else can drive the camera;
+ *   `ready()`: resolves when shaders are compiled and the station textures loaded; also `camera`, `scene`, `canvas`, `terrain`, `stations`, `trailhead()`, `addUpdate(fn)`
  */
+const EYE_HEIGHT = 1.65; // keep equal to the desktop controls' eye height
+const trailheadPose = { position: { x: 0, y: 0, z: 0 }, target: { x: 0, y: 0, z: 0 } };
+
 export function createWorld(trail, container, opts = {}) {
   const gfx = createRenderer(container, { quality: opts.quality, dynamicResolution: opts.dynamicResolution });
   const scene = new THREE.Scene();
@@ -48,7 +56,9 @@ export function createWorld(trail, container, opts = {}) {
   for (const m of terrain.meshes || []) {
     if (m.material && !m.material.isShaderMaterial) { m.castShadow = true; m.receiveShadow = true; }
   }
+  const preAtmosphere = new Set(scene.children);
   const atmosphere = createAtmosphere({ scene, camera, renderer: gfx.renderer, quality: gfx.quality, preset: trail.atmosphere, terrain });
+  for (const o of scene.children) if (!preAtmosphere.has(o)) o.userData.noTopo = true; // sky, shafts, particles and lights follow setTopoMix themselves
 
   // Height of the RENDERED ground (the tessellated mesh can sit a few cm off the analytic height): build-time only.
   const rayDown = new THREE.Raycaster(new THREE.Vector3(), new THREE.Vector3(0, -1, 0), 0, 400);
@@ -62,6 +72,9 @@ export function createWorld(trail, container, opts = {}) {
     scene, stations, trailId: trail.id, groundAt: terrain.groundAt ?? terrain.heightAt, surfaceAt, style: trail.stationStyle, fauna: trail.fauna,
     anisotropy: Math.min(8, gfx.renderer.capabilities.getMaxAnisotropy()),
   });
+  // Topo (paper map) mode: every ground / water / flora / station material learns uTopoMix; later additions are wired by event.
+  const topoScene = createTopoScene(scene, { ground, water: terrain.water?.meshes });
+  let held = !!opts.hold;
   // Walkable corridor around the trail, wider near the bridge and the stations (teleports and debug cameras are exempt).
   const zones = stations.flatMap((s) => [{ x: s.x, z: s.z, radius: 6 }, { x: s.view.x, z: s.view.z, radius: 6 }]);
   if (terrain.crossing?.deck) zones.push({ x: terrain.crossing.deck.x, z: terrain.crossing.deck.z, radius: 8 });
@@ -116,7 +129,7 @@ export function createWorld(trail, container, opts = {}) {
     if (terrain.water) terrain.water.update(elapsed);
     flora.update?.(camera.position);
     faunaSpot?.update(dt, elapsed);
-    if (!view && stationN < 0 && !faunaSpot) { if (tour.active) tour.update(dt); else controls.update(dt); }
+    if (!held && !view && stationN < 0 && !faunaSpot) { if (tour.active) tour.update(dt); else controls.update(dt); }
     audio.update(dt, elapsed, camera);
     gallery.update(elapsed, camera.position);
     atmosphere.update(elapsed);
@@ -134,6 +147,12 @@ export function createWorld(trail, container, opts = {}) {
     controls,
     atmosphere,
     gallery,
+    camera,
+    scene,
+    canvas: gfx.canvas,
+    terrain,
+    stations,
+    gfx,
     audio,
     tour,
     touch,
@@ -146,6 +165,35 @@ export function createWorld(trail, container, opts = {}) {
       window.location.hash = window.location.hash.replace(/([?&])quality=[^&]*&?/, '$1').replace(/[?&]$/, '');
       window.location.reload();
     },
+    /** Topo mode blend: 0 = normal look, 1 = flat paper map. Drives the terrain, water, vegetation dissolve, fog, shafts and sky. */
+    setTopoMix(m) {
+      topoScene.setMix(m); atmosphere.setTopoMix(m);
+      if (backdrop) backdrop.group.visible = m < 0.5; // the painted far wall only makes sense once the camera is low
+    },
+    getTopoMix() { return topoScene.getMix(); },
+    /** Suspends (true) / resumes (false) the walking and tour updates, so a flight can drive the camera. */
+    hold(on) { held = on; },
+    /** Registers a per-frame callback (dt, elapsed), run after the world's own update. */
+    addUpdate(fn) { gfx.addUpdate(fn); },
+    removeUpdate(fn) { gfx.removeUpdate(fn); },
+    /**
+     * First-person start pose on the trail ({position, target}, plain objects reused by the next call).
+     * @returns {{position: {x:number,y:number,z:number}, target: {x:number,y:number,z:number}}}
+     */
+    trailhead() {
+      const a = terrain.trailCurve.getPointAt(0), b = terrain.trailCurve.getPointAt(0.02);
+      trailheadPose.position.x = a.x; trailheadPose.position.z = a.z;
+      trailheadPose.position.y = terrain.heightAt(a.x, a.z) + EYE_HEIGHT;
+      trailheadPose.target.x = b.x; trailheadPose.target.y = trailheadPose.position.y; trailheadPose.target.z = b.z;
+      return trailheadPose;
+    },
+    /** Resolves when the shaders are compiled (also for hidden objects) and the station textures are loaded. */
+    ready() {
+      return Promise.all([
+        gfx.renderer.compileAsync(scene, camera),
+        new Promise((res) => { const t = () => (window.__galleryReady ? res() : setTimeout(t, 50)); t(); }),
+      ]).then(() => {});
+    },
     /** Moves the visitor in front of station i (0-based). */
     teleportTo(i) { const p = gallery.poseFor(i); controls.setPose(p.position, p.target); },
     frozen: !!view || stationN >= 0 || benchOn || !!faunaSpot,
@@ -155,6 +203,8 @@ export function createWorld(trail, container, opts = {}) {
       window.__sceneReady = false;
       gfx.stop();
       faunaSpot?.dispose();
+      topoScene.dispose();
+      topoUniforms.uTopoMix.value = 0;
       controls.dispose();
       audio.dispose();
       touchControls?.dispose();
