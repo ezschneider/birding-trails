@@ -23,9 +23,9 @@ const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}">
 <stop offset="0" stop-color="#0d130f" stop-opacity=".88"/><stop offset=".55" stop-color="#0d130f" stop-opacity=".45"/><stop offset="1" stop-color="#0d130f" stop-opacity="0"/>
 </linearGradient></defs>
 <rect width="${W}" height="${H}" fill="url(#s)"/>
-${line(mono, 'DIÁRIO DE CAMPO · DOMINGOS MARTINS, ES', 72, 214, 20, '#d9d3c3')}
-${line(fell, 'Trilhas de quem', 68, 322, 88, '#f2eee4')}
-${line(fell, 'para para ouvir', 68, 414, 88, '#f2eee4')}
+${line(mono, 'DIÁRIO DE CAMPO', 72, 214, 20, '#d9d3c3')}
+${line(fell, 'O que a mata mostra', 68, 322, 88, '#f2eee4')}
+${line(fell, 'a quem espera', 68, 414, 88, '#f2eee4')}
 ${line(mono, 'Ezequiel Schneider Reinholtz', 72, 520, 22, '#b9b29f')}
 </svg>`;
 

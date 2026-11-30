@@ -103,7 +103,7 @@ function buildHero(trailsSection, aboutSection) {
   frame.appendChild(pic);
   const copy = el('div', 'hero-copy');
   const h1 = el('h1', 'hero-title');
-  const [l1, l2] = t('home.hero.title').split(/ (?=para para)/);
+  const [l1, l2] = t('home.hero.title').split('\n'); // i18n marks the preferred break with \n
   h1.append(el('span', 'hero-line', l1), ' ', el('span', 'hero-line', l2 ?? ''));
   const actions = el('div', 'hero-actions');
   actions.append(

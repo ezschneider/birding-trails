@@ -2,17 +2,17 @@
 export default {
   site: {
     title: 'Trilhas de Passarinhada',
-    description: 'Diário de campo de Ezequiel Schneider Reinholtz: trilhas em 3D com as aves que fotografou na Mata Atlântica, em Domingos Martins, ES.',
-    intro: 'Caminhe por trilhas em 3D e encontre as aves que fotografei em cada bioma.',
+    description: 'Diário de campo de Ezequiel Schneider Reinholtz: trilhas em 3D com os animais que fotografou na natureza.',
+    intro: 'Caminhe por trilhas em 3D e encontre os animais que fotografei em cada bioma.',
   },
   trails: {
     atlanticForest: { title: 'Mata Atlântica' },
   },
   home: {
     hero: {
-      label: 'DIÁRIO DE CAMPO · DOMINGOS MARTINS, ES',
-      title: 'Trilhas de quem para para ouvir',
-      subtitle: 'Fotos de aves feitas sem pressa, na mata e nas beiras de rio. Escolha uma trilha, caminhe e encontre cada uma no lugar onde ela vive.',
+      label: 'DIÁRIO DE CAMPO',
+      title: 'O que a mata mostra\na quem espera', // \n marks the preferred line break
+      subtitle: 'Fotos de fauna feitas sem pressa, na mata e na beira dos rios. Escolha uma trilha e encontre cada animal no ambiente onde ele vive.',
       cta: 'Escolher uma trilha',
       secondary: 'Sobre mim',
       imageAlt: 'Ezequiel fotografando com uma teleobjetiva em frente a uma cachoeira, em preto e branco.',
@@ -43,7 +43,7 @@ export default {
     },
     about: {
       title: 'Sobre mim',
-      body: 'Sou Ezequiel, cientista de dados de profissão e fotógrafo de aves por hobby, em Domingos Martins, ES. A fotografia é o meu jeito de desligar: sair cedo, ficar em silêncio e esperar um canto virar foto. Ainda estou começando — este site é o meu caderno de campo, e cada trilha reúne os bichos que encontrei em um bioma.',
+      body: 'Sou Ezequiel, cientista de dados de profissão e fotógrafo de natureza por hobby, em Domingos Martins, ES. A fotografia é o meu jeito de desligar: sair cedo, ficar em silêncio e esperar um canto virar foto. Ainda estou começando — este site é o meu caderno de campo, e cada trilha reúne os bichos que encontrei em um bioma.',
       gear: 'Equipamento: Sony α6700 + FE 200–⁠600 mm f/5.6–⁠6.3 G OSS',
       imageAlt: 'Retrato de Ezequiel em uma serra, com a teleobjetiva nas mãos.',
     },
