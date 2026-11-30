@@ -31,9 +31,9 @@ if (fs.existsSync(trailsDir)) {
 // --- Landing page images -------------------------------------------------------------------------------------------
 // AVIF + WebP + JPEG at 640/1280/1920 (never above the source width; the source width itself is added when it is not
 // one of the steps). No sharpening, the film grain stays. Outputs are gitignored build artefacts.
-const FORMATS = (avifQ) => [
+const FORMATS = (avifQ, webpQ) => [
   ['avif', (s) => s.avif({ quality: avifQ, effort: 6, chromaSubsampling: '4:2:0' })],
-  ['webp', (s) => s.webp({ quality: 80, effort: 5 })],
+  ['webp', (s) => s.webp({ quality: webpQ, effort: 5 })],
   ['jpg', (s) => s.jpeg({ quality: 82, mozjpeg: true })],
 ];
 const STEPS = [640, 1280, 1920];
@@ -46,13 +46,16 @@ function widthsFor(srcWidth) {
   return w;
 }
 
-async function emitSet(src, outDir, name, widths, avifQ = 52) {
+/** @returns {number} modification time in ms, 0 when the file cannot be read */
+const mtime = (p) => { try { return fs.statSync(p).mtimeMs; } catch { return 0; } };
+
+async function emitSet(src, outDir, name, widths, avifQ = 70, webpQ = 70) {
   for (const w of widths) {
-    for (const [ext, encode] of FORMATS(avifQ)) {
+    for (const [ext, encode] of FORMATS(avifQ, webpQ)) {
       const dst = path.join(outDir, `${name}-${w}.${ext}`);
-      if (fs.existsSync(dst) && fs.statSync(dst).mtimeMs >= fs.statSync(src).mtimeMs) continue;
-      await encode(sharp(src).rotate().resize({ width: w, withoutEnlargement: true })).toFile(dst);
-      console.log('brand', path.relative(process.cwd(), dst), (fs.statSync(dst).size / 1024).toFixed(0) + ' KB');
+      if (mtime(dst) >= mtime(src)) continue;
+      const info = await encode(sharp(src).rotate().resize({ width: w, withoutEnlargement: true })).toFile(dst);
+      console.log('brand', path.relative(process.cwd(), dst), (info.size / 1024).toFixed(0) + ' KB');
     }
   }
 }
@@ -64,7 +67,7 @@ if (fs.existsSync(brandDir)) {
   const sizes = {};
   for (const file of fs.readdirSync(brandDir)) {
     const name = path.basename(file, path.extname(file));
-    if (!/\.jpe?g$/i.test(file) || SKIP.has(name)) continue;
+    if (!/\.jpe?g$/i.test(file) || SKIP.has(name)) continue; // folders such as previous/ have no .jpg extension and are skipped
     const src = path.join(brandDir, file);
     const meta = await sharp(src).metadata();
     const widths = widthsFor(meta.width);
@@ -91,7 +94,7 @@ if (fs.existsSync(trailsDir)) {
       const widths = [640, 1280].filter((s) => s < w0);
       widths.push(Math.min(1280, w0));
       const uniq = [...new Set(widths)];
-      await emitSet(src, outDir, b.id, uniq, 64);
+      await emitSet(src, outDir, b.id, uniq, 64, 80);
       manifest[b.id] = { width: w0, height: h0, widths: uniq };
     }
     fs.writeFileSync(path.join(outDir, 'featured.json'), JSON.stringify(manifest, null, 1));

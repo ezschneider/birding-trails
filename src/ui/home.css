@@ -34,6 +34,7 @@ body.is-home::after {
 .home [tabindex="-1"]:focus { outline: none; }
 
 .home-main { position: relative; z-index: 2; max-width: 1480px; margin: 0 auto; padding: 0 var(--gutter); }
+@media (min-width: 1100px) { .home-main, .site-footer { padding-inline: max(var(--gutter), 104px); } }
 .home-main > section { padding-top: clamp(72px, 10vw, 152px); }
 
 .section-title { font: 400 clamp(2.1rem, 1.5rem + 2.4vw, 3.3rem)/1.08 var(--font-display); letter-spacing: -.005em; }
@@ -47,7 +48,7 @@ body.is-home::after {
 .hero-frame picture, .hero-img { display: block; width: 100%; height: 100%; }
 .hero-img { object-fit: cover; object-position: 78% 50%; transform-origin: 78% 50%;
   animation: hero-zoom 20s ease-out forwards; }
-@keyframes hero-zoom { from { transform: scale(1); } to { transform: scale(1.04); } }
+@keyframes hero-zoom { from { transform: scale(1); } to { transform: scale(1.02); } }
 /* Legibility: dark on the text side, clear on the photographer. */
 .hero-scrim { position: absolute; inset: 0; z-index: -1;
   background: linear-gradient(90deg, rgba(13, 19, 15, .9) 0%, rgba(13, 19, 15, .72) 30%, rgba(13, 19, 15, .2) 58%, rgba(13, 19, 15, 0) 72%),
@@ -72,6 +73,14 @@ body.is-home::after {
 .scroll-cue svg { display: block; width: 24px; height: 120px; fill: none; stroke: currentColor; stroke-width: 1; stroke-linecap: round; }
 .scroll-cue circle { fill: currentColor; stroke: none; }
 .scroll-cue:hover { opacity: 1; }
+
+.hero::after { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: .09; mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='g'><feTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='220' height='220' filter='url(%23g)'/></svg>"); }
+@media (min-width: 1500px) {
+  .hero-scrim { background: linear-gradient(90deg, rgba(13, 19, 15, .94) 0%, rgba(13, 19, 15, .8) 32%, rgba(13, 19, 15, .34) 56%, rgba(13, 19, 15, .08) 74%),
+    linear-gradient(0deg, rgba(13, 19, 15, .6) 0%, rgba(13, 19, 15, 0) 42%); }
+}
+@media (min-width: 2200px) { .hero::after { opacity: .13; } }
 
 /* ---- Trails ---- */
 .trail-plates { margin-top: clamp(40px, 6vw, 72px); display: grid; gap: clamp(56px, 8vw, 96px); }
@@ -180,3 +189,18 @@ body.is-home::after {
   .hero-img { animation: none; }
   .home *, .home *::before { transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }
+
+/* ---- Decor: ink branches in the side gutters and landing birds (src/ui/decor) ---- */
+.decor, .decor-fliers { position: absolute; left: 0; right: 0; overflow: hidden; pointer-events: none; }
+.decor { z-index: 1; }
+.decor-fliers { z-index: 3; }
+.decor-side { position: absolute; top: 0; overflow: visible; opacity: .5; }
+.decor .br { fill: none; stroke: var(--ink); stroke-linecap: round; stroke-linejoin: round; }
+.decor .leaf { fill: rgba(22, 32, 26, .12); stroke: var(--ink); stroke-width: .9; stroke-linejoin: round; }
+.decor-mover { position: absolute; left: 0; top: 0; will-change: transform; }
+.decor-bird { position: relative; opacity: .86; }
+.decor-bird svg { display: block; width: 100%; height: 100%; overflow: visible; fill: var(--ink); stroke: none; }
+.decor-bird .legs, .decor-bird .line { fill: none; stroke: var(--ink); stroke-width: 1.8; stroke-linecap: round; }
+.decor-bird .line, .decor-bird .hl { stroke: var(--paper); stroke-width: 1.4; opacity: .55; fill: none; stroke-linecap: round; }
+.decor-bird .belly { fill: var(--paper); opacity: .3; }
+.decor-bird .eye { fill: var(--paper); }

@@ -65,7 +65,10 @@ function fetchJson(path) {
 }
 
 /** Scrolls to a section and moves focus there (the hash is reserved for routing, so no real anchors). */
+let smoothScroll = null; // set by the decor module (Lenis) once it has loaded
+
 function jumpTo(target) {
+  if (smoothScroll?.(target)) return;
   target.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' });
   target.focus({ preventScroll: true });
 }
@@ -325,9 +328,28 @@ export function showHome(root, onSelect) {
   main.append(trailsSection, about, contact);
   page.append(hero, main, footer);
   root.appendChild(page);
+  let decor = null;
 
   let alive = true;
   let modal = null; // { node, opener, onKey }
+  let featuredEl = null;
+
+  // Scroll decoration (Lenis, ink branches, landing birds) is its own chunk, loaded after the first paint.
+  import('./decor/index.js').then(({ createDecor }) => {
+    if (!alive) return;
+    decor = createDecor({
+      page, hero, main,
+      getSections: () => [
+        { el: trailsSection, species: 'tucano', side: 'right' },
+        ...(featuredEl ? [{ el: featuredEl, species: 'saira', side: 'left' }] : []),
+        { el: about, species: 'sabia', side: 'right' },
+        { el: contact, species: 'beija', side: 'left' },
+      ],
+    });
+    smoothScroll = (el) => decor?.scrollTo(el) ?? false;
+    decor.refresh();
+    document.fonts?.ready.then(() => decor?.refresh());
+  });
 
   function closePhoto() {
     if (!modal) return;
@@ -336,6 +358,7 @@ export function showHome(root, onSelect) {
     document.removeEventListener('keydown', onKey, true);
     node.remove();
     document.body.classList.remove('modal-open');
+    decor?.resume();
     if (opener && document.contains(opener)) opener.focus();
   }
 
@@ -357,6 +380,8 @@ export function showHome(root, onSelect) {
     document.addEventListener('keydown', onKey, true);
     modal = { node, opener, onKey };
     document.body.classList.add('modal-open');
+    decor?.pause();
+    node.dataset.lenisPrevent = '';
     root.appendChild(node);
     node.querySelector('.g-close')?.focus();
     loadFull(() => modal?.node === node);
@@ -374,11 +399,16 @@ export function showHome(root, onSelect) {
       });
     }
     if (!alive || !items.length) return;
-    main.insertBefore(buildFeatured(items.slice(0, 6), openPhoto), about);
+    featuredEl = buildFeatured(items.slice(0, 6), openPhoto);
+    main.insertBefore(featuredEl, about);
+    decor?.refresh();
   });
 
   return () => {
     alive = false;
+    decor?.dispose();
+    decor = null;
+    smoothScroll = null;
     closePhoto();
     document.body.classList.remove('is-home');
     page.remove();

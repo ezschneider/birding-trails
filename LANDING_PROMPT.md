@@ -1,12 +1,10 @@
 # birding-trails — Landing page + immersive "enter the map" transition
 
 > **Fill in before running** (values shown on the site, in Portuguese):
-> - Name: `Ezequiel Schneider Reinholtz`
-> - Region: `Domingos Martins, ES`
-> - Instagram: `@ezschwildlife` · WikiAves: `https://www.wikiaves.com.br/perfil_fddc7401fa88fbc` · Email: `ezequielschneiderr@gmail.com`
-> - Number of species photographed so far: hidden by owner decision (beginner hobbyist; no
->   numeric stats row). Bio facts: data scientist by profession, bird photography as a hobby
->   to relax. Equipment: Sony α6700 + FE 200–600 mm F5.6–6.3 G OSS.
+> - Name: `<Seu Nome>`
+> - Region: `<cidade, UF>`
+> - Instagram: `<@usuario>` · WikiAves: `<link>` · Email: `<email>`
+> - Number of species photographed so far: `<N>` (or compute from all birds.json)
 
 You are the orchestrator, same rules as `PROMPT.md` (read `CLAUDE.md` and
 `PROGRESS.md` first). **Talk to me in Brazilian Portuguese; all code, file names,
@@ -147,6 +145,44 @@ hero with the title), favicon (simple ink-drawn bird silhouette, SVG), and
 `lang="pt-BR"`.
 
 ---
+
+## 5b. Low-resolution hero photo (important)
+
+The hero photos are soft, low-resolution sources (already denoised and graded,
+with film grain). Hide this, never emphasize it:
+- Never display the hero image larger than ~1.25x its pixel width; on screens
+  wider than that, keep it full-bleed but add a dark gradient on the text side
+  and a CSS grain overlay so the softness reads as a film look.
+- Slow hero zoom: max scale 1.02 (not 1.04). No sharpening, no `image-rendering` hacks.
+- Use AVIF/WebP at quality ~70: compression artifacts get hidden by the grain.
+
+## 5c. Scroll animation: branches and landing birds
+
+Install GSAP (free, all plugins included) + Lenis for smooth scrolling:
+`docker compose run --rm dev npm install gsap lenis`. Use ScrollTrigger,
+DrawSVGPlugin and MotionPathPlugin. Follow the GSAP skills if installed.
+
+- **Branches**: ink-style SVG branches (field-notebook illustration style, single
+  ink color, slight hand-drawn wobble) growing in from the left and right edges of
+  the viewport as the visitor scrolls. Draw them with DrawSVG, scrubbed to scroll
+  (`scrub: 1`), leaves popping in with a small stagger. Generate the branch paths
+  procedurally (seeded), not as copied artwork. They sit in fixed side gutters,
+  `pointer-events: none`, behind content, never overlapping text.
+- **Birds**: simple ink silhouettes of real Atlantic Forest birds (e.g. saíra,
+  sabiá, beija-flor, tucano), each a small SVG rig: body, 2–3 wing poses, tail,
+  head. When a section enters the viewport, one bird flies in along a MotionPath
+  (wing-flap cycle), lands on a branch perch point (small squash + branch dip),
+  then idles (head turn, tail flick every few seconds). Scrolling back up makes it
+  fly away. Max ~6 birds on the page, one per section. Optional: a soft chirp on
+  landing only if sound is on.
+- Tie each bird to the section's content when possible (e.g. the bird that lands
+  next to "Encontros favoritos" is one of the featured species).
+- **Performance**: animate only transforms/opacity; one ScrollTrigger per section;
+  pause idle loops off-screen.
+- **Mobile**: narrower gutters, branches only on one side, max 3 birds.
+- **prefers-reduced-motion**: branches appear already drawn, birds already perched, no flight.
+- The `gallery` agent owns this (`src/ui/decor/`). Add screenshot states for
+  `visual-critic` at 3 scroll positions plus a short frame sequence of one landing.
 
 ## 6. Agents and verification
 

@@ -49,6 +49,45 @@ for (const w of [390, 768, 1440, 2560]) {
   }
   await ctx.close();
 }
+// Decor (ink branches + landing birds): three scroll positions and a landing frame sequence at 1440 px.
+{
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const dp = await ctx.newPage();
+  dp.on('pageerror', (e) => console.error('pageerror:', e.message));
+  fs.mkdirSync('shots/landing', { recursive: true });
+  const load = async (progress) => {
+    for (let i = 0; i < 30; i++) {
+      try { await dp.goto(`${BASE_URL}#/?decorProgress=${progress}`, { waitUntil: 'load', timeout: 90000 }); break; } catch { await new Promise((r) => setTimeout(r, 2000)); }
+    }
+    await dp.reload({ waitUntil: 'load' });
+    await dp.waitForSelector('.shot-img', { state: 'attached', timeout: 60000 });
+    await dp.evaluate(() => document.querySelectorAll('img[loading="lazy"]').forEach((i) => { i.loading = 'eager'; }));
+    await dp.waitForFunction(() => [...document.images].every((i) => i.complete), null, { timeout: 60000 });
+    await dp.waitForTimeout(900);
+  };
+  const scrollTo = async (sel, offset) => {
+    await dp.evaluate(([q, o]) => { window.scrollTo(0, document.querySelector(q).getBoundingClientRect().top + window.scrollY - o); }, [sel, offset]);
+    await dp.waitForTimeout(500);
+  };
+  await load(1);
+  const spots = [['.trails', 120], ['.featured', 140], ['.about', 120]];
+  for (const [i, [sel, off]] of spots.entries()) {
+    await scrollTo(sel, off);
+    await dp.screenshot({ path: `shots/home-scroll-${i + 1}.png`, timeout: 300000 });
+    console.log(`shots/home-scroll-${i + 1}.png`);
+  }
+  // One landing (the saira beside "Encontros favoritos"), frozen at six progress steps.
+  await scrollTo('.featured', 140);
+  const steps = [0.5, 0.6, 0.7, 0.8, 0.9, 1];
+  for (const [i, p] of steps.entries()) {
+    await dp.evaluate((v) => window.__decorSeek(v), p);
+    await dp.waitForTimeout(250);
+    const file = `shots/landing/frame-${String(i + 1).padStart(2, '0')}.png`;
+    await dp.screenshot({ path: file, timeout: 300000 });
+    console.log(file);
+  }
+  await ctx.close();
+}
 if (process.env.HOME_ONLY) { await browser.close(); process.exit(0); }
 let page;
 for (const id of ids) {
