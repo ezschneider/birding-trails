@@ -275,3 +275,20 @@ export default {
 - Animal interface: `{ object (origin = contact point, facing +Z), height, length, perch, displayScale, update(dt, time, cameraPos), dispose() }`.
 - Debug: `#/<trail>?fauna=<modelId>&angle=90&elevation=10&dist=1&seed=1&shift=0,0.04,0.05` shows one model on a neutral spot with a frozen camera;
   `scripts/fauna-shots.mjs` takes screenshots; `scripts/test-fauna-idle.mjs` checks the animators headlessly.
+
+## Topo mode (paper map)
+
+The engine can render any trail as a topographic map and blend it into the real scene. All of it is generic: no per-trail data
+except an optional `surface.trailArc` (below). Code: `src/engine/shaders/topo.js`.
+
+- `topoUniforms.uTopoMix` (0 = normal, 1 = paper map). Drive it with `atmosphere.setTopoMix(m)`, which also fades the sky dome,
+  background, fog, light shafts and particles to flat paper. Fog density and the terrain/foliage shaders read the shared uniform.
+- Other uniforms: `uContourStep` (metres between lines, default 2; every 5th line is an index contour), `uTopoTrail` (0/1: draw the
+  trail as a dashed ink line, for the pre-rendered `topo.webp`), `uTopoLine` (thin px, index px, hillshade <= 0.08, trail px),
+  `uTopoPaper / uTopoContour / uTopoInk / uTopoStream` (display-space colours, defaults from the landing design tokens).
+- `applyTopo(groundMaterial)` on the terrain material (any order relative to `applyGroundSurface` / `applyWind`): flat paper, contours
+  from world height with constant screen width, trail band left paper. `applyTopo(waterMaterial, { kind: 'water' })`: flat stream blue.
+- `applyTopoFoliage(material)` on every flora, spot and fauna material: instances dissolve and shrink to their base at mix 1 and grow
+  back in progressively (per-instance threshold) as the mix goes to 0. Idempotent, chain-safe.
+- Optional `surface.trailArc(x, z)` (metres along the trail, e.g. `trail.projectToTrail(x, z).t * trail.length`) gives the dashed
+  trail line its dash phase; without it the in-shader trail line is solid.

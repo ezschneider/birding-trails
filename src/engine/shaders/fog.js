@@ -21,6 +21,7 @@ export const FOG_CHUNKS = {
 #endif
 `,
   fog_pars_fragment: /* glsl */ `
+uniform float uTopoMix; // topo mode blend (topo.js): fog fades out as the map takes over
 #ifdef USE_FOG
   uniform vec3 fogColor;
   varying float vFogDepth;
@@ -37,7 +38,7 @@ export const FOG_CHUNKS = {
     float f = abs( kd ) < 1e-3 ? 1.0 : ( 1.0 - exp( -kd ) ) / kd;
     float avg = exp( -clamp( k * hc, -12.0, 12.0 ) ) * f;
     float od = ( uFogH.x * avg + uFogH.w ) * dist;
-    return 1.0 - exp( -od );
+    return ( 1.0 - exp( -od ) ) * ( 1.0 - uTopoMix );
   }
   vec3 atmoFogColor( vec3 wp ) {
     vec3 v = normalize( wp - cameraPosition );

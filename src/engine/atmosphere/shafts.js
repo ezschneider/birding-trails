@@ -141,6 +141,8 @@ export function createLightShafts(spots, terrain) {
       uGroundBounds: { value: ground.bounds },
     }]),
   });
+  let baseIntensity = 0.5;
+  let fade = 1;
   /** @type {{mesh: THREE.Mesh, spot: object, scale: number}[]} */
   const shafts = [];
   const up = new THREE.Vector3(0, 1, 0);
@@ -160,9 +162,12 @@ export function createLightShafts(spots, terrain) {
   }
   return {
     group,
+    /** Topo mode: scales the beams by f (0..1). */
+    setFade(f) { fade = f; material.uniforms.uIntensity.value = baseIntensity * fade; group.visible = f > 0.002; },
     setState(s, sunDir) {
       material.uniforms.uColor.value.set(s.shafts.color);
-      material.uniforms.uIntensity.value = s.shafts.intensity * (shafts.length ? 1 : 0);
+      baseIntensity = s.shafts.intensity * (shafts.length ? 1 : 0);
+      material.uniforms.uIntensity.value = baseIntensity * fade;
       // Beams come down from the canopy at a steep angle: the sun azimuth leans them, but never more than `tilt` degrees off vertical.
       const tilt = THREE.MathUtils.degToRad(Math.min(70, Math.max(0, s.shafts.tilt ?? 28)));
       const hl = Math.hypot(sunDir.x, sunDir.z) || 1;

@@ -16,6 +16,8 @@ uniform vec3 uTop;
 uniform vec3 uMid;
 uniform vec3 uHorizon;
 uniform vec3 uGround;
+uniform float uTopoMix;  // topo mode: the sky fades to flat paper
+uniform vec3 uTopoPaper;
 uniform vec3 uGlowColor;
 uniform vec4 uGlow;            // x intensity, y size
 uniform vec3 uSunDir;
@@ -51,6 +53,7 @@ void main() {
   }
   gl_FragColor = vec4( col, 1.0 );
   #include <colorspace_fragment>
+  gl_FragColor.rgb = mix( gl_FragColor.rgb, uTopoPaper, uTopoMix );
 }`;
 
 /**

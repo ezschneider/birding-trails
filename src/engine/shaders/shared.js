@@ -4,12 +4,33 @@ import { FOG_CHUNKS } from './fog.js';
 /** Max clearings (light-shaft spots) the shaders can handle. */
 export const MAX_SPOTS = 8;
 
+/** Sets a colour from a hex value WITHOUT colour-space conversion (the shaders compare it with display values). */
+function displayColor(hex) {
+  return new THREE.Color().setHex(hex, THREE.LinearSRGBColorSpace);
+}
+
+/**
+ * Topographic ("paper map") mode uniforms, shared by every material (see topo.js). Colours are display (sRGB) values.
+ * uTopoLine = (thin contour px, index contour px, hillshade 0..0.08, trail dash px).
+ */
+export const topoUniforms = {
+  uTopoMix: { value: 0 }, // 0 = normal look, 1 = full topo
+  uContourStep: { value: 2 }, // metres between contour lines
+  uTopoTrail: { value: 0 }, // 1 = draw the trail as a dashed ink line in the shader
+  uTopoLine: { value: new THREE.Vector4(0.9, 1.8, 0.06, 1.8) },
+  uTopoPaper: { value: displayColor(0xf2eee4) },
+  uTopoContour: { value: displayColor(0xb9b29f) },
+  uTopoInk: { value: displayColor(0x16201a) },
+  uTopoStream: { value: displayColor(0x3e7ca8) },
+};
+
 /**
  * Uniforms shared by every material in the scene. The atmosphere system writes them; shaders read them.
  * Colours marked "linear" are in three's working space, "display" colours are already sRGB values.
  */
 export const shaderUniforms = {
   uTime: { value: 0 },
+  ...topoUniforms,
   uFogH: { value: new THREE.Vector4(0.012, 0.05, 0, 0.002) },
   uFogSun: { value: new THREE.Vector4(0, 1, 0, 0.5) },
   uFogSunColor: { value: new THREE.Color(1, 0.9, 0.7) }, // display

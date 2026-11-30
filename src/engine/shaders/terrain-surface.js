@@ -3,6 +3,8 @@ import './shared.js';
 import { NOISE_GLSL } from './noise.js';
 
 const RANGE = 8; // metres encoded in the distance map
+/** Length (m) of one dash + gap cycle of the topo trail line. */
+export const TOPO_DASH_PERIOD = 1.6;
 
 /**
  * @typedef {object} GroundSurface
@@ -11,6 +13,7 @@ const RANGE = 8; // metres encoded in the distance map
  * @property {(x:number,z:number)=>number} streamDistance metres to the nearest water centreline
  * @property {number} trailHalfWidth  visual half width of the packed-earth strip
  * @property {number} [trailSoft]     width of the soft edge blend (default 1.1)
+ * @property {(x:number,z:number)=>number} [trailArc] metres along the trail of the nearest point (topo dashed line)
  * @property {number} streamHalfWidth
  * @property {{trailA:number,trailB:number,litter:number,humus:number,moss:number,bank:number}} colors hex colours
  */
@@ -27,6 +30,10 @@ function buildDistanceMap(surface, size) {
       const x = b.minX + ((i + 0.5) / size) * w;
       data[k] = Math.min(RANGE, surface.trailDistance(x, z)) * (255 / RANGE);
       data[k + 1] = Math.min(RANGE, surface.streamDistance(x, z)) * (255 / RANGE);
+      // B: dash phase along the trail (0.5 + 0.5 sin), only read by the topo dashed trail line; 255 = solid
+      data[k + 2] = surface.trailArc && data[k] < 255
+        ? (0.5 + 0.5 * Math.sin((surface.trailArc(x, z) / TOPO_DASH_PERIOD) * Math.PI * 2)) * 255
+        : 255;
       data[k + 3] = 255;
       k += 4;
     }
@@ -207,6 +214,7 @@ export function applyGroundSurface(mesh, surface, opts = {}) {
     uLitter: { value: col(c.litter) }, uHumus: { value: col(c.humus) },
     uMoss: { value: col(c.moss) }, uBank: { value: col(c.bank) },
   };
+  material.userData.surface = uniforms; // read by applyTopo (trail band, dashed trail)
   const prev = material.onBeforeCompile;
   const prevKey = material.customProgramCacheKey;
   material.onBeforeCompile = function onBeforeCompile(shader, renderer) {

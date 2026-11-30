@@ -94,6 +94,7 @@ export function buildTerrain() {
     bounds: BOUNDS,
     trailDistance: (x, z) => trail.distanceToTrail(x, z),
     streamDistance: (x, z) => water.streamDistance(x, z),
+    trailArc: (x, z) => trail.projectToTrail(x, z).t * trail.length,
     bankFactor: (x, z) => water.bankFactor(x, z),
     trailHalfWidth: 1.15,
     trailSoft: 1.2,

@@ -30,6 +30,8 @@ const UP = new THREE.Vector3(0, 1, 0);
  *  update: (elapsed: number) => void,
  *  setTimeOfDay: (t: number) => void,
  *  getTimeOfDay: () => number,
+ *  setTopoMix: (m: number) => void,
+ *  getTopoMix: () => number,
  *  setQuality: (q: 'high'|'medium'|'low') => void,
  *  spots: {x:number,z:number,y:number,radius:number}[],
  *  dispose: () => void
@@ -121,7 +123,20 @@ export function createAtmosphere({ scene, camera, renderer, quality, preset, ter
     const k = c.shadowAware && renderer.shadowMap.enabled ? c.shadowAwareScale : 1;
     U.uCanopy.value.set(c.shade * k, c.scale, c.speed, c.pool);
   }
+  // Topo mode: background / fog colour drift to flat paper, shafts and particles fade. Fog density, the sky dome and
+  // the terrain read uTopoMix in their shaders.
+  const paper = new THREE.Color();
+  function applyTopoMix() {
+    const m = U.uTopoMix.value;
+    const p = U.uTopoPaper.value;
+    paper.setRGB(p.r, p.g, p.b, THREE.SRGBColorSpace);
+    scene.background.set(state.fog.color).lerp(paper, m);
+    scene.fog.color.set(state.fog.color).lerp(paper, m);
+    shafts.setFade(1 - Math.min(1, m * 1.6));
+    particles.setFade(1 - Math.min(1, m * 1.6));
+  }
   applyState();
+  applyTopoMix();
 
   return {
     spots,
@@ -145,7 +160,10 @@ export function createAtmosphere({ scene, camera, renderer, quality, preset, ter
       renderer.getDrawingBufferSize(_v2);
       particles.update(camera, _v2.y);
     },
-    setTimeOfDay(t) { state = resolveState(preset, t); applyState(); },
+    setTimeOfDay(t) { state = resolveState(preset, t); applyState(); applyTopoMix(); },
+    /** Topo mode blend: 0 = normal look, 1 = flat paper map (shared with the terrain and foliage shaders). */
+    setTopoMix(m) { U.uTopoMix.value = Math.min(1, Math.max(0, m)); applyTopoMix(); },
+    getTopoMix() { return U.uTopoMix.value; },
     getTimeOfDay() { return state.timeOfDay.value; },
     setQuality(q) { quality = q; applyShadows(q); applyCanopy(); },
     dispose() {

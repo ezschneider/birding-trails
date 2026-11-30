@@ -127,14 +127,19 @@ export function createParticles(spots, quality, cloudCount) {
       uHeight: { value: 30 },
     }]),
   });
+  let fade = 1;
+  const baseColor = new THREE.Color();
   const points = new THREE.Points(geo, material);
   points.frustumCulled = false;
   points.renderOrder = 3;
   points.name = 'particles';
   return {
     points,
+    /** Topo mode: scales the (additive) particles by f (0..1). */
+    setFade(f) { fade = f; material.uniforms.uColor.value.copy(baseColor).multiplyScalar(fade); points.visible = f > 0.002; },
     setState(s) {
-      material.uniforms.uColor.value.set(s.particles.color);
+      baseColor.set(s.particles.color);
+      material.uniforms.uColor.value.copy(baseColor).multiplyScalar(fade);
       material.uniforms.uSize.value = s.particles.size;
       material.uniforms.uBeamBoost.value = 0.6 * s.particles.intensity;
       material.uniforms.uHeight.value = s.shafts.height;
