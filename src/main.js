@@ -228,7 +228,7 @@ async function route() {
   // No click gate: once the visitor has arrived a soft hint explains how to walk and disappears on the first movement.
   const onArrive = () => {
     arrived = true;
-    if (!document.body.classList.contains('clean')) hint = createWalkHint(app, { touch: isTouch, tourOn: tourMode, controls });
+    if (!document.body.classList.contains('clean')) hint = createWalkHint(app, { touch: isTouch, tourOn: tour.active, controls });
     if (tourMode && diveMode) tour.start();
   };
   controls.on('lock', () => audio.start());
@@ -269,11 +269,12 @@ async function route() {
     tourOn: () => tourMode,
     setTourOn: setTourMode,
     tourPaused: () => !tour.active,
+    tourState: () => tour.state,
     toggleTourPause: () => { if (tour.active) tour.pause(); else if (tour.state === 'paused') tour.resume(); else tour.start(); },
     onBack: () => backToMap(),
     onHome: goHome,
   });
-  tour.on('state', () => menu.refresh());
+  tour.on('state', () => { menu.refresh(); hint?.setTourRunning(tour.active); });
   tour.on('stop', (st) => {
     if (st) ui.open(st.index);
     else { ui.close(); tour.resume(); } // dwell timed out

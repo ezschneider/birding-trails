@@ -7,7 +7,7 @@ const MOVE_CODES = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDow
  * movement key (W A S D / arrows) or moves the joystick / drags to look on touch.
  * @param {HTMLElement} root
  * @param {{touch: boolean, tourOn: boolean, controls: {on: (ev: 'input', fn: () => void) => void}}} o
- * @returns {{dismiss: () => void, suppress: (on: boolean) => void, dispose: () => void}}
+ * @returns {{setTourRunning: (on: boolean) => void, dismiss: () => void, suppress: (on: boolean) => void, dispose: () => void}}
  */
 export function createWalkHint(root, { touch, tourOn, controls }) {
   const el = document.createElement('div');
@@ -15,7 +15,8 @@ export function createWalkHint(root, { touch, tourOn, controls }) {
   el.setAttribute('role', 'status');
   const main = document.createElement('p');
   main.className = 'gw-main';
-  main.textContent = t(tourOn ? (touch ? 'hint.tourTouch' : 'hint.tourDesktop') : (touch ? 'hint.walkTouch' : 'hint.walkDesktop'));
+  const setText = (on) => { main.textContent = t(on ? (touch ? 'hint.tourTouch' : 'hint.tourDesktop') : (touch ? 'hint.walkTouch' : 'hint.walkDesktop')); };
+  setText(tourOn);
   el.appendChild(main);
   if (!touch) {
     const keys = document.createElement('p');
@@ -39,6 +40,8 @@ export function createWalkHint(root, { touch, tourOn, controls }) {
 
   return {
     dismiss,
+    /** Keeps the wording in step with the real tour state. */
+    setTourRunning(on) { if (!gone) setText(on); },
     /** Hides the hint while a dialog is open (it comes back afterwards unless already dismissed). */
     suppress(on) { suppressed = on; if (!gone) el.classList.toggle('quiet', on); },
     dispose() { gone = true; clearTimeout(timer); window.removeEventListener('keydown', onKey, true); el.remove(); },

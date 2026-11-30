@@ -47,7 +47,7 @@ function settingsIcon() {
  * }} o
  * @returns {{open: () => void, refresh: () => void, dispose: () => void}}
  */
-export function createMenu(root, { ui, world, isTouch, tourOn, setTourOn, tourPaused, toggleTourPause, onBack, onHome }) {
+export function createMenu(root, { ui, world, isTouch, tourOn, setTourOn, tourPaused, tourState, toggleTourPause, onBack, onHome }) {
   const tourBtn = el('button', 'g-btn g-tour-btn');
   tourBtn.type = 'button';
   ui.hud.append(tourBtn);
@@ -63,7 +63,8 @@ export function createMenu(root, { ui, world, isTouch, tourOn, setTourOn, tourPa
   }
 
   function refresh() {
-    tourBtn.hidden = !tourOn();
+    const st = tourState ? tourState() : 'walking';
+    tourBtn.hidden = !tourOn() || st === 'off' || st === 'done';
     tourBtn.textContent = tourPaused() ? t('menu.tourResume') : t('menu.tourPause');
   }
   tourBtn.addEventListener('click', () => { toggleTourPause(); refresh(); });

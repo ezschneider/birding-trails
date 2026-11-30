@@ -1,15 +1,15 @@
 /* Trail HUD in the landing page's design system (docs/LANDING_DESIGN.md): paper / ink panels, thin --contour rules,
    Courier Prime for field data, IM Fell English for names, Figtree for body text. No blur, no glass, 2 px corners. */
 .sci { font-family: var(--font-display); font-style: italic; }
-.g-hud button:focus-visible, .touch-layer :focus-visible { outline: 3px solid var(--saira-light); outline-offset: 3px; }
+.g-hud button:focus-visible, .touch-layer :focus-visible { outline: 3px solid var(--saira); box-shadow: 0 0 0 6px var(--paper); outline-offset: 3px; }
 .g-modal button:focus-visible, .g-card button:focus-visible { outline: 3px solid var(--saira); outline-offset: 3px; }
 .g-modal .g-close:focus-visible { outline-color: var(--saira-light); }
 
 /* ---- HUD buttons: translucent ink over the scene ---- */
 .g-hud { position: absolute; top: 14px; right: 14px; z-index: 8; display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; max-width: calc(100vw - 28px); }
-.g-btn { min-height: 40px; padding: .5rem .85rem; font: 400 .875rem/1.2 var(--font-data); color: var(--paper); cursor: pointer;
-  background: rgba(22, 32, 26, .78); border: 1px solid rgba(242, 238, 228, .38); border-radius: 2px; }
-.g-btn:hover { background: rgba(22, 32, 26, .92); border-color: var(--saira-light); }
+.g-btn { min-height: 40px; padding: .5rem .85rem; font: 400 .875rem/1.2 var(--font-data); color: var(--ink); cursor: pointer;
+  background: rgba(242, 238, 228, .92); border: 1px solid var(--contour); border-radius: 2px; box-shadow: 0 1px 4px rgba(22, 32, 26, .35); }
+.g-btn:hover { background: var(--paper); border-color: var(--ink); }
 .g-gear { display: inline-flex; align-items: center; justify-content: center; width: 40px; padding: 0; }
 .g-gear svg { width: 20px; height: 20px; display: block; }
 
@@ -84,7 +84,9 @@
 .menu-h { margin: 22px 0 8px; font: 400 .8125rem/1.3 var(--font-data); color: var(--graphite); }
 .menu-seg { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--ink); border-radius: 2px; overflow: hidden; }
 .menu-opt { min-height: 44px; padding: .5rem; font: 500 1rem/1.2 var(--font-body); color: var(--ink); cursor: pointer; background: transparent; border: 0; }
-.menu-opt + .menu-opt { border-left: 1px solid var(--ink); }
+.menu-opt + .menu-opt { box-shadow: -1px 0 0 var(--ink); }
+.g-modal .menu-opt:focus-visible { outline: 3px solid var(--saira); outline-offset: -5px; }
+.g-modal .menu-opt[aria-pressed="true"]:focus-visible { outline-color: var(--paper); }
 .menu-opt:hover { background: rgba(255, 255, 255, .55); }
 .menu-opt[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
 .menu-note { margin: 8px 0 0; font: 400 .8125rem/1.5 var(--font-data); color: var(--graphite); }
