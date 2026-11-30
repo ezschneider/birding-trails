@@ -42,19 +42,22 @@ const kindLabel = (kind) => t('gallery.kind.' + (kind || 'bird'));
  *  controls: {locked: boolean, lock: () => void},
  *  teleportTo: (i: number) => void,
  *  isActive: () => boolean,
- *  onRelockFailed?: () => void
- * }} opts isActive: false while the intro screen covers the scene
- * @returns {{open: (i: number) => void, openNotebook: () => void, close: () => void, readonly modalOpen: boolean, dispose: () => void}}
+ *  onRelockFailed?: () => void,
+ *  onEscape?: () => void,
+ *  onModalOpen?: (kind: string) => void,
+ *  onModalClose?: (kind: string) => void
+ * }} opts isActive: false while the map dive covers the scene; onEscape: Esc pressed with no dialog open and no pointer lock (opens the menu)
+ * @returns {{modalKind: string|null, open: (i: number) => void, openNotebook: () => void, close: () => void, readonly modalOpen: boolean, dispose: () => void}}
  */
-export function createGalleryUI(root, gallery, { controls, teleportTo, isActive, onRelockFailed, onModalClose, onModalOpen }) {
+export function createGalleryUI(root, gallery, { controls, teleportTo, isActive, onRelockFailed, onModalClose, onModalOpen, onEscape }) {
   const stations = gallery.stations;
   const total = stations.length;
-  let modal = null; // { kind, el, returnFocus, wasLocked }
+  let modal = null; // { kind, el, returnFocus, wasLocked, openedAt }
   let near = null;
 
   // --- HUD -----------------------------------------------------------------------------------------------------
   const hud = el('div', 'g-hud');
-  const nbBtn = el('button', 'g-nb-btn');
+  const nbBtn = el('button', 'g-btn');
   nbBtn.type = 'button';
   hud.appendChild(nbBtn);
 
@@ -131,7 +134,7 @@ export function createGalleryUI(root, gallery, { controls, teleportTo, isActive,
   function openModal(kind, node) {
     if (modal) closeModal(false);
     const wasLocked = controls.locked;
-    modal = { kind, el: node, returnFocus: document.activeElement, wasLocked };
+    modal = { kind, el: node, returnFocus: document.activeElement, wasLocked, openedAt: performance.now() };
     onModalOpen?.(kind);
     if (wasLocked) document.exitPointerLock?.();
     root.appendChild(node);
@@ -169,12 +172,13 @@ export function createGalleryUI(root, gallery, { controls, teleportTo, isActive,
   function onKeyDown(e) {
     if (e.repeat) return;
     if (modal) {
-      if (e.code === 'Escape') { e.preventDefault(); closeModal(); }
+      if (e.code === 'Escape') { e.preventDefault(); if (!(modal.kind === 'menu' && performance.now() - modal.openedAt < 300)) closeModal(); } // the Esc that released pointer lock must not close the menu it opened
       else if (e.code === 'Tab' && modal.kind === 'notebook' && !e.shiftKey && document.activeElement === document.body) { e.preventDefault(); closeModal(); }
       else if (e.code === 'Tab') trapTab(e, modal.el);
       return;
     }
     if (!isActive()) return;
+    if (e.code === 'Escape') { if (!controls.locked) { e.preventDefault(); onEscape?.(); } return; }
     if (e.code === 'KeyE' && near) { e.preventDefault(); open(near.index); }
     else if (e.code === 'Tab') { e.preventDefault(); openNotebook(); }
   }
@@ -238,7 +242,8 @@ export function createGalleryUI(root, gallery, { controls, teleportTo, isActive,
     const h = el('h2', 'nb-title', t('gallery.notebook'));
     h.id = 'nb-title';
     panel.append(h, el('p', 'nb-summary'), el('p', 'nb-help', t('gallery.notebookHelp')), el('ul', 'nb-list'));
-    node.append(panel, close);
+    panel.appendChild(close);
+    node.appendChild(panel);
     node.addEventListener('click', (e) => { if (e.target === node) closeModal(); });
     close.addEventListener('click', () => closeModal());
     lastWasLocked = controls.locked;
@@ -256,6 +261,7 @@ export function createGalleryUI(root, gallery, { controls, teleportTo, isActive,
     hud,
     prompt,
     get modalOpen() { return !!modal; },
+    get modalKind() { return modal ? modal.kind : null; },
     refresh() { refreshHud(); refreshPrompt(); },
     dispose() {
       window.removeEventListener('keydown', onKeyDown, true);

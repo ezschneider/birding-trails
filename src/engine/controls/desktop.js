@@ -15,7 +15,7 @@ export function createDesktopControls(camera, dom, terrain, colliders = [], opts
   const corridor = opts.corridor ?? null;
   camera.rotation.order = 'YXZ';
   let yaw = 0, pitch = 0, bobT = 0;
-  let locked = false;
+  let locked = false, paused = false;
   const keys = { w: false, a: false, s: false, d: false, shift: false };
   const listeners = { lock: [], unlock: [], input: [] };
   const axes = { f: 0, r: 0, run: false }; // external (touch) movement input
@@ -41,7 +41,7 @@ export function createDesktopControls(camera, dom, terrain, colliders = [], opts
       default:
     }
   }
-  const onKeyDown = (e) => { setKey(e, true); if (e.code.startsWith("Key") && "WASD".includes(e.code[3]) || e.code.startsWith("Arrow")) emitInput(); };
+  const onKeyDown = (e) => { if (paused) return; setKey(e, true); if (e.code.startsWith("Key") && "WASD".includes(e.code[3]) || e.code.startsWith("Arrow")) emitInput(); };
   const onKeyUp = (e) => setKey(e, false);
   function onLockChange() {
     locked = document.pointerLockElement === dom;
@@ -56,6 +56,8 @@ export function createDesktopControls(camera, dom, terrain, colliders = [], opts
 
   return {
     get locked() { return locked; },
+    /** Pauses movement while a dialog is open: held keys are released and new ones ignored. */
+    setPaused(on) { paused = on; if (on) keys.w = keys.a = keys.s = keys.d = keys.shift = false; },
     /** Analog movement from touch: f forward, r right (-1..1), run. */
     setAxes(f, r, run) { axes.f = f; axes.r = r; axes.run = run; if (f !== 0 || r !== 0) emitInput(); },
     /** Rotates the view by pixel-like deltas (touch drag). */
@@ -78,8 +80,8 @@ export function createDesktopControls(camera, dom, terrain, colliders = [], opts
     },
     /** @param {number} dt seconds */
     update(dt) {
-      const f = Math.max(-1, Math.min(1, (keys.w ? 1 : 0) - (keys.s ? 1 : 0) + axes.f));
-      const r = Math.max(-1, Math.min(1, (keys.d ? 1 : 0) - (keys.a ? 1 : 0) + axes.r));
+      const f = paused ? 0 : Math.max(-1, Math.min(1, (keys.w ? 1 : 0) - (keys.s ? 1 : 0) + axes.f));
+      const r = paused ? 0 : Math.max(-1, Math.min(1, (keys.d ? 1 : 0) - (keys.a ? 1 : 0) + axes.r));
       const p = camera.position;
       let moving = false;
       if (f !== 0 || r !== 0) {

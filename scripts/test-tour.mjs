@@ -2,7 +2,7 @@
 // --no-package-lock @playwright/test@1.49.1 >/dev/null 2>&1; node scripts/test-tour.mjs"`):
 //  1. keyboard flow: E opens the photo, Esc closes, Tab opens the notebook, focus is trapped, Esc closes.
 //  2. guided tour on a touch device with ?tourSpeed=N: must stop at every station and reach the end.
-//  3. screenshots of the touch UI and the menu at 390x844 (shots/<id>/touch-390.png, menu-390.png).
+//  3. screenshots of the touch UI and the menu at 390x844 (shots/hud-390.png, hud-menu-390.png).
 import fs from 'node:fs';
 import { launchBrowser, defaultBaseUrl } from './lib/browser.mjs';
 
@@ -50,25 +50,25 @@ const touch = await browser.newContext({ viewport: { width: 390, height: 844 }, 
   const page = await touch.newPage();
   page.on('pageerror', (e) => console.error('pageerror:', e.message));
   await page.goto(`${BASE_URL}#/${ID}`, { waitUntil: 'load', timeout: 90000 });
-  await page.waitForSelector('.overlay .btn');
   await ready(page);
-  await page.screenshot({ path: `shots/${ID}/intro-390.png`, timeout: 300000 });
-  await page.click('.overlay .btn');
-  await page.waitForTimeout(2500);
-  await page.screenshot({ path: `shots/${ID}/touch-390.png`, timeout: 300000 });
-  await page.click('.g-menu-btn');
+  await page.waitForSelector('.g-walkhint', { timeout: 120000 });
+  check(await page.locator('.overlay .btn').count() === 0, 'no click gate on touch either');
+  await page.waitForTimeout(800);
+  await page.screenshot({ path: 'shots/hud-390.png', timeout: 300000 });
+  await page.click('.g-gear');
   await page.waitForSelector('.menu[role="dialog"]');
   await page.waitForTimeout(300);
-  await page.screenshot({ path: `shots/${ID}/menu-390.png`, timeout: 300000 });
+  await page.screenshot({ path: 'shots/hud-menu-390.png', timeout: 300000 });
+  check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no horizontal overflow at 390 px');
+  await page.keyboard.press('Escape');
+  check(await page.locator('.menu').count() === 0, 'Esc closes the menu');
   await page.close();
 }
 {
   const page = await touch.newPage();
   page.on('pageerror', (e) => console.error('pageerror:', e.message));
   await page.goto(`${BASE_URL}#/${ID}?tourSpeed=12`, { waitUntil: 'load', timeout: 90000 });
-  await page.waitForSelector('.overlay .btn');
-  await ready(page);
-  await page.click('.overlay .btn');
+  await ready(page); // the guided tour is the default on touch and starts by itself after the dive
   await page.waitForFunction(() => window.__tourLog?.includes('end'), null, { timeout: 600000, polling: 1000 });
   const log = await page.evaluate(() => window.__tourLog);
   console.log('tour stop order (station index, 0-based):', JSON.stringify(log));

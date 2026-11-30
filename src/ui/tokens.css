@@ -1,0 +1,16 @@
+/* Design tokens shared by the landing page and the trail HUD (docs/LANDING_DESIGN.md). Fonts are loaded once, in home.js. */
+:root {
+  --paper: #F2EEE4;
+  --ink: #16201A;
+  --graphite: #5B625C;
+  --contour: #B9B29F;
+  --saira: #1F8A86;
+  --saira-light: #6FD6CF; /* focus / hover on dark photo areas only */
+  --stream: #3E7CA8;
+  --font-display: "IM Fell English", "Iowan Old Style", Georgia, serif;
+  --font-body: "Figtree", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-data: "Courier Prime", "Courier New", monospace;
+  --gutter: clamp(20px, 5vw, 72px);
+  --measure: 68ch;
+  --ease: cubic-bezier(.2, .7, .2, 1);
+}

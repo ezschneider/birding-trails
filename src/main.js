@@ -1,4 +1,6 @@
+import './ui/tokens.css';
 import './style.css';
+import './ui/trail.css';
 import { t } from './i18n/index.js';
 import { trails } from './trails/index.js';
 import { showHome } from './ui/home.js';
@@ -15,10 +17,10 @@ let E = null;
 function loadEngine() {
   enginePromise ??= Promise.all([
     import('./engine/world.js'), import('./engine/renderer.js'), import('./engine/scatter.js'), import('./engine/gallery/birds.js'),
-    import('./ui/gallery-ui.js'), import('./ui/menu.js'), import('./ui/intro.js'), import('./engine/shaders/topo.js'),
+    import('./ui/gallery-ui.js'), import('./ui/menu.js'), import('./ui/walk-hint.js'), import('./engine/shaders/topo.js'),
     import('./engine/transition/index.js'),
-  ]).then(([world, renderer, scatter, birds, galleryUi, menu, intro, topo, transition]) => {
-    E = { ...world, ...renderer, ...scatter, ...birds, ...galleryUi, ...menu, ...intro, ...topo, ...transition };
+  ]).then(([world, renderer, scatter, birds, galleryUi, menu, walkHint, topo, transition]) => {
+    E = { ...world, ...renderer, ...scatter, ...birds, ...galleryUi, ...menu, ...walkHint, ...topo, ...transition };
     return E;
   });
   return enginePromise;
@@ -185,7 +187,7 @@ async function route() {
   await nextFrame();
   if (token !== routeToken) return;
 
-  const { createWorld, resolveQuality, setScatterQuality, loadBirds, createGalleryUI, createMenu, createIntro, createMapDive, buildTopoLayout } = E;
+  const { createWorld, resolveQuality, setScatterQuality, loadBirds, createGalleryUI, createMenu, createWalkHint, createMapDive, buildTopoLayout } = E;
   const view = parseInt(params.get('view'), 10) || null;
   const station = parseInt(params.get('station'), 10) || null; // debug: stand in front of station N
   if (params.get('clean') === '1') document.body.classList.add('clean');
@@ -207,39 +209,35 @@ async function route() {
   if (topoDebug) { await runTopoDebug(world, token, params); return; }
   const { tour, audio, controls } = world;
   const isTouch = world.touch;
-  let intro = null;
   let ui = null;
-  const childrenBefore = new Set(app.children);
-  let introEls = [];
   let menu = null;
+  let hint = null;
+  let arrived = !diveMode; // false while the map dive covers the scene
+  let backing = false;
+  let closed = false;
+  let touringBeforeMenu = false;
 
   // Guided tour mode: default on touch devices, a persisted toggle on desktop.
   let tourMode = getTourPref(isTouch);
   const setTourMode = (on) => {
     tourMode = on;
     saveTourPref(on);
-    if (on) { if (intro && !intro.visible) tour.start(); else if (!intro) tour.start(); } else tour.stop();
+    if (on) { if (arrived && !ui?.modalOpen) tour.start(); } else tour.stop();
     menu?.refresh();
   };
-  const begin = () => {
-    audio.start();
-    if (tourMode && (tour.state === 'off' || tour.state === 'done')) tour.start();
-    else if (tourMode && tour.state === 'paused') tour.resume();
+  // No click gate: once the visitor has arrived a soft hint explains how to walk and disappears on the first movement.
+  const onArrive = () => {
+    arrived = true;
+    if (!document.body.classList.contains('clean')) hint = createWalkHint(app, { touch: isTouch, tourOn: tourMode, controls });
+    if (tourMode && diveMode) tour.start();
   };
-
-  if (!world.frozen) {
-    intro = createIntro(app, {
-      title: t(trail.titleKey),
-      touch: isTouch,
-      onEnter: () => { if (isTouch) { intro.hide(); begin(); } else controls.lock(); },
-      onBack: () => backToMap(),
-      onMenu: () => menu?.open(),
-    });
-    introEls = [...app.children].filter((c) => !childrenBefore.has(c));
-    controls.on('lock', () => { intro.hide(); begin(); });
-    // A gallery modal releases pointer lock on purpose: the intro must not pop up for it.
-    controls.on('unlock', () => { if (!ui?.modalOpen) { tour.pause(); intro.show(); } });
-  }
+  controls.on('lock', () => audio.start());
+  // Esc while pointer-locked is consumed by the browser: it only releases the lock. That release (unless one of our own
+  // dialogs caused it) is the cue to open the menu, so one Esc press = menu open.
+  controls.on('unlock', () => { if (arrived && !closed && !backing && !ui?.modalOpen) menu?.open(); });
+  // The first click into the scene (desktop) captures the mouse; browsers need a gesture for that, so nothing relocks by itself.
+  const onCanvasClick = () => { if (!isTouch && arrived && !backing && !ui.modalOpen && !controls.locked) controls.lock(); };
+  world.canvas.addEventListener('click', onCanvasClick);
   const onGesture = () => audio.start();
   window.addEventListener('pointerdown', onGesture, { once: true });
   window.addEventListener('keydown', onGesture, { once: true });
@@ -247,12 +245,23 @@ async function route() {
   ui = createGalleryUI(app, world.gallery, {
     controls,
     teleportTo: (i) => { tour.pause(); world.teleportTo(i); },
-    isActive: () => !intro || !intro.visible,
-    onRelockFailed: () => intro?.show(),
-    onModalOpen: (kind) => { if (kind !== 'photo') tour.pause(); },
+    isActive: () => arrived,
+    onEscape: () => menu?.open(),
+    onModalOpen: (kind) => {
+      controls.setPaused?.(true);
+      hint?.suppress(true);
+      if (kind === 'menu') touringBeforeMenu = tour.active;
+      if (kind !== 'photo') tour.pause();
+    },
     onModalClose: (kind) => {
+      controls.setPaused?.(false);
+      hint?.suppress(false);
       // Closing the photo a tour stop opened sends the tour on after a short beat.
       if (kind === 'photo' && tour.state === 'dwell') setTimeout(() => { if (tour.state === 'dwell') tour.resume(); }, 600);
+      if (kind === 'menu') {
+        if (tourMode && tour.state === 'off') tour.start();
+        else if (touringBeforeMenu && tour.state === 'paused') tour.resume();
+      }
     },
   });
   menu = createMenu(app, {
@@ -262,6 +271,7 @@ async function route() {
     tourPaused: () => !tour.active,
     toggleTourPause: () => { if (tour.active) tour.pause(); else if (tour.state === 'paused') tour.resume(); else tour.start(); },
     onBack: () => backToMap(),
+    onHome: goHome,
   });
   tour.on('state', () => menu.refresh());
   tour.on('stop', (st) => {
@@ -277,13 +287,12 @@ async function route() {
     setTimeout(() => note.remove(), 8000);
   });
   const startAt = parseInt(params.get('at'), 10) || null; // from the landing page: begin in front of this station
-  // Map dive: the canvas starts as the topo image (same framing), then flies down to the trailhead; the intro appears at the end.
+  // Map dive: the canvas starts as the topo image (same framing), then flies down to the trailhead; the walking hint appears at the end.
   let dive = null;
-  const showIntro = () => { for (const e of introEls) e.style.removeProperty('display'); document.body.classList.remove('map-diving'); };
+  const showTrail = () => { document.body.classList.remove('map-diving'); onArrive(); };
   if (diveMode) {
     ensureMapStageStyle();
     document.body.classList.add('map-diving');
-    for (const e of introEls) e.style.display = 'none';
   }
   const diveSetup = diveMode ? (async () => {
     const saved = await topoPathJson;
@@ -304,7 +313,7 @@ async function route() {
     await dive.enter();
     if (token !== routeToken) return;
     dropStage();
-    showIntro();
+    showTrail();
   })() : null;
   void diveSetup;
   leaveToMap = async () => {
@@ -312,7 +321,6 @@ async function route() {
     backing = true;
     if (document.pointerLockElement) document.exitPointerLock();
     document.body.classList.add('map-diving');
-    for (const e of introEls) e.style.display = 'none';
     const plateStage = stage && !stageGone ? stage : (stage = createMapStage(app, { src: BASE + entry.topo, data: await topoPathJson }));
     stageGone = false;
     plateStage.setCover(0);
@@ -326,10 +334,8 @@ async function route() {
     }, reducedMotion());
     backing = false;
   };
-  let backing = false;
   const backToMap = () => { if (leaveToMap && dive?.state === 'walk') leaveToMap(); else goHome(); };
-  const onEsc = (e) => { if (e.key === 'Escape' && intro?.visible && !ui?.modalOpen && !world.controls.locked) backToMap(); };
-  window.addEventListener('keydown', onEsc);
+  if (!diveMode && !topoDebug) onArrive(); // debug views stand still: hint right away (never with clean=1)
 
   if (startAt && !world.frozen) world.teleportTo(startAt - 1);
   if (station && params.get('open') === '1') ui.open(station - 1);
@@ -338,13 +344,14 @@ async function route() {
     document.body.classList.remove('clean', 'map-diving');
     dive?.dispose();
     dropStage();
-    window.removeEventListener('keydown', onEsc);
+    closed = true;
+    world.canvas.removeEventListener('click', onCanvasClick);
+    hint?.dispose();
     leaveToMap = null;
     window.removeEventListener('pointerdown', onGesture);
     window.removeEventListener('keydown', onGesture);
     menu.dispose();
     ui.dispose();
-    intro?.dispose();
     world.dispose();
   };
 }

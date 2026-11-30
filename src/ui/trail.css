@@ -1,0 +1,169 @@
+/* Trail HUD in the landing page's design system (docs/LANDING_DESIGN.md): paper / ink panels, thin --contour rules,
+   Courier Prime for field data, IM Fell English for names, Figtree for body text. No blur, no glass, 2 px corners. */
+.sci { font-family: var(--font-display); font-style: italic; }
+.g-hud button:focus-visible, .touch-layer :focus-visible { outline: 3px solid var(--saira-light); outline-offset: 3px; }
+.g-modal button:focus-visible, .g-card button:focus-visible { outline: 3px solid var(--saira); outline-offset: 3px; }
+.g-modal .g-close:focus-visible { outline-color: var(--saira-light); }
+
+/* ---- HUD buttons: translucent ink over the scene ---- */
+.g-hud { position: absolute; top: 14px; right: 14px; z-index: 8; display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; max-width: calc(100vw - 28px); }
+.g-btn { min-height: 40px; padding: .5rem .85rem; font: 400 .875rem/1.2 var(--font-data); color: var(--paper); cursor: pointer;
+  background: rgba(22, 32, 26, .78); border: 1px solid rgba(242, 238, 228, .38); border-radius: 2px; }
+.g-btn:hover { background: rgba(22, 32, 26, .92); border-color: var(--saira-light); }
+.g-gear { display: inline-flex; align-items: center; justify-content: center; width: 40px; padding: 0; }
+.g-gear svg { width: 20px; height: 20px; display: block; }
+
+/* ---- Walking hint: soft, at the bottom centre; fades when the visitor starts moving ---- */
+.g-walkhint { position: absolute; left: 50%; bottom: 28px; z-index: 7; width: max-content; max-width: min(92vw, 560px); transform: translateX(-50%);
+  padding: 12px 18px 11px; text-align: center; pointer-events: none; color: var(--paper); background: rgba(22, 32, 26, .74);
+  border: 1px solid rgba(242, 238, 228, .3); border-radius: 2px; transition: opacity .6s var(--ease), visibility .6s; }
+.g-walkhint.out, .g-walkhint.quiet { opacity: 0; visibility: hidden; }
+.gw-main { margin: 0; font: 500 1rem/1.4 var(--font-body); }
+.gw-keys { margin: 4px 0 0; font: 400 .8125rem/1.4 var(--font-data); color: var(--contour); }
+.g-hint { position: absolute; left: 50%; bottom: 12vh; transform: translateX(-50%); z-index: 8; max-width: min(92vw, 520px);
+  padding: 10px 16px; font: 400 .875rem/1.4 var(--font-data); color: var(--paper); text-align: center; background: rgba(22, 32, 26, .78);
+  border: 1px solid rgba(242, 238, 228, .3); border-radius: 2px; pointer-events: none; }
+.g-toast { bottom: 20vh; }
+
+/* ---- Info card ("ficha"): a specimen label. Side panel on desktop, bottom sheet on narrow screens. Only the button takes pointer events. ---- */
+.g-card { position: absolute; z-index: 8; right: 18px; top: 74px; width: min(340px, 34vw); max-height: calc(100% - 100px); overflow: hidden;
+  display: flex; flex-direction: column; gap: 12px; padding: 18px 20px 16px; pointer-events: none;
+  color: var(--ink); background: rgba(242, 238, 228, .97); border: 1px solid var(--contour); border-top: 3px double var(--contour); border-radius: 2px;
+  opacity: 0; transform: translateX(18px); transition: opacity .3s var(--ease), transform .3s var(--ease); }
+.g-card.show { opacity: 1; transform: none; }
+.g-card[hidden] { display: none; }
+.gc-body { min-height: 0; overflow: hidden; }
+.gc-kind { display: flex; align-items: center; gap: 6px; font: 400 .8125rem/1.2 var(--font-data); color: var(--graphite); }
+.kind-icon { width: 1.2em; height: 1.2em; flex: none; vertical-align: -.2em; margin-right: .4em; }
+.gc-kind .kind-icon { margin: 0; width: 16px; height: 16px; }
+.gc-name { margin: 6px 0 0; font: 400 1.75rem/1.1 var(--font-display); color: var(--ink); }
+.gc-sci { margin: 4px 0 10px; font-size: 1.0625rem; color: var(--graphite); }
+.gc-cons { margin: 0 0 10px; padding-top: 8px; border-top: 1px solid var(--contour); font: 400 .8125rem/1.45 var(--font-data); color: var(--ink); }
+.gc-cons-l { color: var(--graphite); }
+.gc-h { margin: 4px 0; font: 400 .8125rem/1.3 var(--font-data); color: var(--graphite); }
+.gc-facts { margin: 0; padding: 0 0 0 1.1em; display: grid; gap: .4rem; font: 400 .9375rem/1.45 var(--font-body); color: var(--ink); }
+.gc-facts li::marker { color: var(--saira); }
+.gc-meta { margin: 12px 0 0; padding-top: 8px; border-top: 1px solid var(--contour); font: 400 .8125rem/1.45 var(--font-data); color: var(--graphite); }
+.g-prompt { flex: none; pointer-events: auto; width: 100%; min-height: 44px; padding: .65rem 1rem; font: 500 1rem/1.2 var(--font-body); color: var(--paper);
+  cursor: pointer; text-align: center; background: var(--ink); border: 1px solid var(--ink); border-radius: 2px; }
+.g-prompt:hover { background: var(--saira); border-color: var(--saira); }
+.g-prompt[hidden] { display: none; }
+
+/* ---- Modals (menu, notebook, photo) ---- */
+.g-modal { position: absolute; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; padding: 16px;
+  background: rgba(22, 32, 26, .78); }
+.g-close { position: absolute; top: 10px; right: 10px; z-index: 2; width: 44px; height: 44px; font: 400 1.75rem/1 var(--font-body);
+  color: var(--paper); cursor: pointer; background: rgba(22, 32, 26, .85); border: 1px solid rgba(242, 238, 228, .45); border-radius: 2px; }
+.g-close:hover { border-color: var(--saira-light); }
+/* In the paper dialogs the close button sits on the panel corner. */
+.nb-panel .g-close { top: 12px; right: 12px; color: var(--ink); background: transparent; border-color: var(--contour); }
+.nb-panel .g-close:hover { border-color: var(--ink); background: rgba(255, 255, 255, .55); }
+.nb-panel .g-close:focus-visible { outline-color: var(--saira); }
+
+/* Paper panel shared by the menu and the notebook. */
+.nb-panel { position: relative; width: min(640px, 100%); max-height: 100%; overflow-y: auto; padding: 26px 24px 22px; color: var(--ink);
+  background: var(--paper); border: 1px solid var(--contour); border-top: 3px double var(--contour); border-radius: 2px; }
+.nb-title { margin: 0; padding-right: 48px; font: 400 clamp(1.75rem, 1.4rem + 1.2vw, 2.25rem)/1.1 var(--font-display); color: var(--ink); }
+.nb-summary { margin: 8px 0 0; font: 400 .875rem/1.5 var(--font-data); color: var(--ink); }
+.nb-help { margin: 2px 0 16px; font: 400 .8125rem/1.5 var(--font-data); color: var(--graphite); }
+.nb-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--contour); }
+.nb-list li { border-bottom: 1px solid var(--contour); }
+.nb-entry { width: 100%; display: grid; grid-template-columns: 96px 1fr auto; gap: 14px; align-items: center; padding: 10px 6px; min-height: 44px;
+  font: inherit; text-align: left; color: var(--ink); cursor: pointer; background: transparent; border: 0; border-radius: 2px; }
+.nb-entry:hover { background: rgba(255, 255, 255, .55); }
+.nb-entry img { width: 96px; height: auto; aspect-ratio: 3 / 2; object-fit: cover; border-radius: 2px; filter: grayscale(1) contrast(.9) brightness(.95); opacity: .75; }
+.nb-entry.seen img { filter: none; opacity: 1; }
+.nb-text { display: grid; gap: 2px; min-width: 0; }
+.nb-name { font: 400 1.25rem/1.15 var(--font-display); overflow-wrap: anywhere; }
+.nb-sci { color: var(--graphite); font-size: 1rem; overflow-wrap: anywhere; }
+.nb-status { font: 400 .8125rem/1.3 var(--font-data); color: var(--graphite); text-align: right; }
+.nb-entry.seen .nb-status { color: var(--saira); }
+
+/* ---- Settings dialog (Esc) ---- */
+.menu .nb-panel { width: min(440px, 100%); }
+.menu-h { margin: 22px 0 8px; font: 400 .8125rem/1.3 var(--font-data); color: var(--graphite); }
+.menu-seg { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--ink); border-radius: 2px; overflow: hidden; }
+.menu-opt { min-height: 44px; padding: .5rem; font: 500 1rem/1.2 var(--font-body); color: var(--ink); cursor: pointer; background: transparent; border: 0; }
+.menu-opt + .menu-opt { border-left: 1px solid var(--ink); }
+.menu-opt:hover { background: rgba(255, 255, 255, .55); }
+.menu-opt[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.menu-note { margin: 8px 0 0; font: 400 .8125rem/1.5 var(--font-data); color: var(--graphite); }
+.menu-rows { margin-top: 18px; border-top: 1px solid var(--contour); }
+.menu-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; min-height: 56px; border-bottom: 1px solid var(--contour); }
+.menu-row-l { font: 400 1.0625rem/1.3 var(--font-body); }
+.menu-switch { min-width: 7.5em; min-height: 40px; padding: .4rem .8rem; font: 400 .875rem/1.2 var(--font-data); color: var(--ink); cursor: pointer;
+  background: transparent; border: 1px solid var(--ink); border-radius: 2px; }
+.menu-switch:hover { background: rgba(255, 255, 255, .55); }
+.menu-switch[aria-checked="true"] { background: var(--ink); color: var(--paper); }
+.menu-howto { margin: 0; font: 400 .9375rem/1.55 var(--font-body); color: var(--ink); max-width: 60ch; }
+.menu-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 20px; margin-top: 22px; }
+.menu-back { min-height: 44px; padding: .6rem 1.2rem; font: 500 1rem/1.2 var(--font-body); color: var(--paper); cursor: pointer; background: var(--ink);
+  border: 1px solid var(--ink); border-radius: 2px; }
+.menu-back:hover { background: var(--saira); border-color: var(--saira); }
+.menu-home { min-height: 44px; padding: .5rem 0; font: 500 1rem/1.2 var(--font-body); color: var(--ink); cursor: pointer; background: none; border: 0;
+  text-decoration: underline; text-decoration-color: var(--saira); text-decoration-thickness: 2px; text-underline-offset: .3em; }
+.menu-home:hover { color: var(--saira); }
+
+/* ---- Framed print: ink moulding > paper mat (thin on three sides, the RIGHT border thick and holding the label) > photo.
+   --W is the mat width; the photo keeps its natural aspect (--ar) and is never cropped. Fractions: mat edge .032, right border .25. ---- */
+.po { overflow-y: auto; padding: 66px 0 16px; --ar: 1.5; background: rgba(22, 32, 26, .93);
+  --W: min(calc(94vw / 1.024), 1180px, calc((100vh - 90px) / (0.718 / var(--ar) + 0.088)));
+  --W: min(calc(94vw / 1.024), 1180px, calc((100dvh - 90px) / (0.718 / var(--ar) + 0.088))); }
+.pf { margin: auto; width: calc(var(--W) * 1.024); padding: calc(var(--W) * .012); background: var(--ink); border-radius: 2px;
+  box-shadow: 0 0 0 1px rgba(185, 178, 159, .4); }
+.pf-mat { margin: 0; display: grid; grid-template-columns: 1fr 25%; align-items: stretch; background: var(--paper); color: var(--ink);
+  padding: calc(var(--W) * .032) 0 calc(var(--W) * .032) calc(var(--W) * .032); }
+.po-img { min-width: 0; align-self: start; box-shadow: 0 0 0 1px var(--contour); background: var(--contour); }
+.po-img img { display: block; width: 100%; height: auto; aspect-ratio: var(--ar); object-fit: contain; }
+.pf-info { --u: clamp(11px, calc(var(--W) * .0125), 15px); min-width: 0; padding: calc(var(--W) * .012) calc(var(--W) * .02) 0 calc(var(--W) * .024);
+  display: flex; flex-direction: column; font-size: var(--u); line-height: 1.35; overflow: hidden; }
+.po-title { margin: 0; font: 400 calc(var(--u) * 1.9)/1.12 var(--font-display); color: var(--ink); }
+.po-sci { margin: .3em 0 0; font: italic 400 calc(var(--u) * 1.2)/1.3 var(--font-display); color: var(--graphite); }
+.pf-rule { width: 100%; margin: 1.1em 0 .9em; border: 0; border-top: 3px double var(--contour); }
+.pf-data { margin: 0; display: grid; gap: .7em; font-family: var(--font-data); }
+.pf-row { display: grid; gap: .1em; padding-bottom: .5em; border-bottom: 1px solid var(--contour); }
+.pf-row dt { font-size: .85em; color: var(--graphite); }
+.pf-row dd { margin: 0; color: var(--ink); overflow-wrap: anywhere; }
+.po-note { margin: 1.1em 0 0; font: 400 1em/1.5 var(--font-body); color: var(--graphite); }
+
+/* ---- Touch controls: translucent ink discs with paper rules ---- */
+.touch-layer { position: absolute; inset: 0; z-index: 5; touch-action: none; -webkit-user-select: none; user-select: none; }
+.touch-layer[hidden] { display: none; }
+.joy-base { position: absolute; left: 22px; bottom: 28px; width: 120px; height: 120px; border-radius: 50%; pointer-events: none; opacity: .6; transition: opacity .2s;
+  border: 1px solid rgba(242, 238, 228, .7); background: rgba(22, 32, 26, .32); }
+.joy-base::before { content: ""; position: absolute; inset: 14px; border-radius: 50%; border: 1px dashed rgba(242, 238, 228, .4); }
+.joy-base.active { opacity: 1; background: rgba(22, 32, 26, .5); }
+.joy-knob { position: absolute; left: 36px; top: 36px; width: 48px; height: 48px; border-radius: 50%; background: var(--paper); border: 2px solid var(--ink); opacity: .9; }
+
+@media (max-width: 520px) {
+  .g-btn { font-size: .8125rem; padding: .45rem .7rem; }
+  .g-hud { top: 10px; right: 10px; }
+  .g-hint { bottom: 22vh; }
+  .g-walkhint { bottom: 172px; padding: 10px 14px; }
+  .gw-main { font-size: .9375rem; }
+  .nb-panel { padding: 22px 16px 18px; }
+  .nb-entry { grid-template-columns: 72px 1fr; }
+  .nb-entry img { width: 72px; }
+  .nb-status { grid-column: 2; text-align: left; }
+  .menu-row-l { font-size: 1rem; }
+  /* Portrait layout: the thick label border moves below the photo. */
+  .po { padding: 66px 0 14px; align-items: flex-start;
+    --W: min(calc(100vw - 24px), calc(62vh * var(--ar) / 0.936));
+    --W: min(calc(100vw - 24px), calc(62dvh * var(--ar) / 0.936)); }
+  .pf { width: calc(var(--W) * 1.024); }
+  .pf-mat { grid-template-columns: 1fr; padding: calc(var(--W) * .032) calc(var(--W) * .032) calc(var(--W) * .04); }
+  .pf-info { --u: 13.5px; padding: 14px 4px 0; }
+  .pf-data { grid-template-columns: 1fr 1fr; gap: .8em 1em; }
+  /* Info card becomes a bottom sheet (shortened: the walking joystick sits below it). */
+  .g-card { left: 8px; right: 8px; top: auto; bottom: 8px; width: auto; max-height: 55dvh; padding: 12px 14px; gap: 8px; transform: translateY(30px); }
+  .gc-name { font-size: 1.5rem; }
+  .gc-facts { font-size: .875rem; gap: .3rem; }
+  .gc-body { overflow-y: auto; pointer-events: auto; overscroll-behavior: contain; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .g-walkhint, .g-card { transition: opacity .2s linear; transform: none; }
+  .g-walkhint { transform: translateX(-50%); }
+}
+
+/* ?clean=1 debug mode (cover capture): hide every overlay and HUD element */
+body.clean .overlay, body.clean .g-hud, body.clean .g-card, body.clean .g-hint, body.clean .g-walkhint, body.clean .touch-layer { display: none !important; }

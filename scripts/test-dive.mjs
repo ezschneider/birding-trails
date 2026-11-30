@@ -1,4 +1,4 @@
-// End-to-end check of "entrar no mapa": landing card click -> view transition -> dive -> intro overlay -> back to the card.
+// End-to-end check of "entrar no mapa": landing card click -> view transition -> dive -> walking hint (no click gate) -> Esc menu -> back to the card.
 //   docker compose run --rm shots sh -c "npm i --no-save --no-package-lock @playwright/test@1.49.1 >/dev/null 2>&1; node scripts/test-dive.mjs"
 import fs from 'node:fs';
 import { launchBrowser, defaultBaseUrl } from './lib/browser.mjs';
@@ -21,10 +21,19 @@ await page.waitForTimeout(900);
 await page.screenshot({ path: 'shots/dive-mid.png' });
 await page.waitForFunction(() => window.__dive.state === 'walk', null, { timeout: 60000 });
 check(await page.locator('.map-stage').count() === 0, 'map stage removed after the dive');
-await page.waitForSelector('.overlay:not(.hidden) .btn', { timeout: 10000 });
-check(true, 'trail intro overlay shown at the trailhead');
+await page.waitForSelector('.g-walkhint:not(.out)', { timeout: 10000 });
+check(await page.locator('.overlay .btn').count() === 0, 'no "enter" click gate at the trailhead');
+check(true, 'walking hint shown at the trailhead');
 await page.screenshot({ path: 'shots/dive-end.png' });
-await page.getByRole('button', { name: /voltar/i }).first().click();
+await page.keyboard.press('KeyW');
+await page.waitForSelector('.g-walkhint.out, .g-walkhint[hidden]', { state: 'attached', timeout: 5000 }).catch(() => {});
+check(await page.evaluate(() => { const h = document.querySelector('.g-walkhint'); return !h || h.classList.contains('out'); }), 'hint fades out after pressing W');
+check(await page.locator('.g-menu-btn, .g-gear').count() === 0, 'no persistent menu button on desktop');
+await page.keyboard.press('Escape');
+await page.waitForSelector('.menu[role="dialog"]', { timeout: 5000 });
+check(await page.evaluate(() => { const r = document.querySelector('.menu .nb-panel').getBoundingClientRect(); return Math.abs(r.left + r.width / 2 - innerWidth / 2) < 2 && Math.abs(r.top + r.height / 2 - innerHeight / 2) < 4; }), 'Esc opens a centered settings dialog');
+await page.screenshot({ path: 'shots/hud-menu-1440.png' });
+await page.getByRole('button', { name: /voltar ao mapa/i }).click();
 await page.waitForFunction(() => location.hash === '#/' || location.hash === '', null, { timeout: 60000 });
 await page.waitForSelector('.map-plate img', { timeout: 60000 });
 check(await page.locator('canvas.scene').count() === 0, 'back on the landing page, canvas gone');
