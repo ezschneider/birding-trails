@@ -4,7 +4,7 @@ import { NOISE_GLSL } from './noise.js';
 
 const RANGE = 8; // metres encoded in the distance map
 /** Length (m) of one dash + gap cycle of the topo trail line. */
-export const TOPO_DASH_PERIOD = 1.6;
+export const TOPO_DASH_PERIOD = 4.8;
 
 /**
  * @typedef {object} GroundSurface

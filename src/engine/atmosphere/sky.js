@@ -53,7 +53,7 @@ void main() {
   }
   gl_FragColor = vec4( col, 1.0 );
   #include <colorspace_fragment>
-  gl_FragColor.rgb = mix( gl_FragColor.rgb, uTopoPaper, uTopoMix );
+  gl_FragColor.rgb = mix( gl_FragColor.rgb, uTopoPaper, min( 1.0, uTopoMix * 2.5 ) );
 }`;
 
 /**

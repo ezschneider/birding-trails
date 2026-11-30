@@ -38,7 +38,9 @@ uniform float uTopoMix; // topo mode blend (topo.js): fog fades out as the map t
     float f = abs( kd ) < 1e-3 ? 1.0 : ( 1.0 - exp( -kd ) ) / kd;
     float avg = exp( -clamp( k * hc, -12.0, 12.0 ) ) * f;
     float od = ( uFogH.x * avg + uFogH.w ) * dist;
-    return ( 1.0 - exp( -od ) ) * ( 1.0 - uTopoMix );
+    // seen from high above (the map dive) the haze thins out instead of washing the ground to grey
+    float aerial = mix( 1.0, 0.3, smoothstep( 12.0, 70.0, hc ) );
+    return ( 1.0 - exp( -od ) ) * aerial * ( 1.0 - uTopoMix ) * ( 1.0 - uTopoMix ); // fog leaves quickly: no milky mid-dive
   }
   vec3 atmoFogColor( vec3 wp ) {
     vec3 v = normalize( wp - cameraPosition );

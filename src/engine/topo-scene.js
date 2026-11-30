@@ -2,23 +2,42 @@ import * as THREE from 'three';
 import { applyTopo, applyTopoFoliage, topoUniforms } from './shaders/topo.js';
 
 /**
- * Growth choreography: each layer has its own copy of `uTopoMix` and leaves topo mode in its own window of the overall
- * progress t = 1 - mix, so the paper first tints toward the forest floor, then trunks rise, crowns follow, then the
- * understory and last the litter / ground cover.
+ * Growth choreography. The ground and the stream follow the shared `uTopoMix` (the watercolour look is driven by it).
+ * Plants get their own copy of the mix and leave topo mode in windows of the overall progress t = 1 - mix:
+ * trees (trunks together with their crowns) first, then understory, then the lianas (only once their host trees are
+ * in), litter and ground cover last. Nothing 3D appears before t = 0.4 (the map phase).
  */
-const LAYERS = { ground: [0.0, 0.32], trunk: [0.2, 0.55], crown: [0.3, 0.7], under: [0.45, 0.85], litter: [0.65, 1.0] };
+const LAYERS = { tree: [0.4, 0.7], under: [0.6, 0.85], liana: [0.72, 0.88], litter: [0.75, 1.0] };
 const layerMix = Object.fromEntries(Object.keys(LAYERS).map((k) => [k, { value: 1 }]));
 const smooth = (a, b, x) => { const t = x <= a ? 0 : x >= b ? 1 : (x - a) / (b - a); return t * t * (3 - 2 * t); };
 
-/** Which growth layer a mesh belongs to: by material kind (leaf atlas / bare) and geometry height. */
-function classify(o, mat) {
+/**
+ * Per-material facts gathered over every mesh that uses it (a material is shared by many meshes and LODs, so the layer
+ * must come from all of them, not from whichever is wired first).
+ * @type {WeakMap<THREE.Material, {maxH: number, leafy: boolean, instanced: boolean, liana: boolean}>}
+ */
+const matInfo = new WeakMap();
+function noteMesh(o, mat) {
   const g = o.geometry;
   if (g && !g.boundingBox) g.computeBoundingBox();
-  const h = g?.boundingBox ? g.boundingBox.max.y - g.boundingBox.min.y : 0;
+  const bb = g?.boundingBox;
+  const h = bb ? bb.max.y - bb.min.y : 0;
+  const wide = bb ? Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z) : 0;
   const leafy = !!(mat.userData.foliage || mat.map);
-  if (!o.isInstancedMesh && !leafy && h < 6) return 'litter'; // props, stations, fauna
-  if (leafy) return h > 6 ? 'crown' : h > 1.2 ? 'under' : 'litter';
-  return h > 5 ? 'trunk' : h > 1 ? 'under' : 'litter';
+  const i = matInfo.get(mat) ?? { maxH: 0, leafy, instanced: false, liana: false };
+  i.maxH = Math.max(i.maxH, h);
+  i.instanced ||= !!o.isInstancedMesh;
+  // Lianas are one merged cord mesh spanning the whole forest: bare, not instanced, enormous.
+  if (!o.isInstancedMesh && !leafy && wide > 40) i.liana = true;
+  matInfo.set(mat, i);
+}
+function classify(mat) {
+  const i = matInfo.get(mat);
+  if (!i) return 'litter';
+  if (i.liana) return 'liana';
+  if (!i.instanced && i.maxH < 6) return 'litter'; // props, stations, fauna
+  if (i.leafy) return i.maxH > 6 ? 'tree' : i.maxH > 1.2 ? 'under' : 'litter';
+  return i.maxH > 5 ? 'tree' : i.maxH > 1 ? 'under' : 'litter';
 }
 
 /** Mix value above which objects that cannot dissolve (beams, glow sprites, particles) are hidden. */
@@ -59,9 +78,9 @@ export function createTopoScene(scene, { ground, water = [] }) {
   function wireMaterial(mat, kind, o) {
     if (!mat || mat.userData.topoWired) return;
     mat.userData.topoWired = true;
-    if (kind === 'ground') { applyTopo(mat, { kind: 'terrain' }); useLayer(mat, 'ground'); }
-    else if (kind === 'water') { applyTopo(mat, { kind: 'water' }); useLayer(mat, 'ground'); } // the stream turns real together with the floor
-    else { applyTopoFoliage(mat); useLayer(mat, classify(o, mat)); }
+    if (kind === 'ground') applyTopo(mat, { kind: 'terrain' });
+    else if (kind === 'water') applyTopo(mat, { kind: 'water' });
+    else { applyTopoFoliage(mat); useLayer(mat, classify(mat)); }
   }
 
   function wireObject(o) {
@@ -84,12 +103,16 @@ export function createTopoScene(scene, { ground, water = [] }) {
 
   /** Wires `root` and all its descendants (idempotent), pruning `userData.noTopo` subtrees. */
   function wireTree(root) {
+    const found = [];
     const stack = [root];
     while (stack.length) {
       const o = stack.pop();
-      if (!wireObject(o)) continue;
+      if (o.userData.noTopo) continue;
+      found.push(o);
       for (let i = 0; i < o.children.length; i++) stack.push(o.children[i]);
     }
+    for (const o of found) if (o.isMesh && o.material && o !== ground) for (const m of Array.isArray(o.material) ? o.material : [o.material]) noteMesh(o, m);
+    for (const o of found) wireObject(o);
   }
 
   /** @type {THREE.DirectionalLight[]} */
@@ -106,7 +129,7 @@ export function createTopoScene(scene, { ground, water = [] }) {
       const t = 1 - mix;
       for (const k in LAYERS) layerMix[k].value = 1 - smooth(LAYERS[k][0], LAYERS[k][1], t);
       // Shadows of plants that have not grown yet would fall on the paper: bring them in with the crowns.
-      const si = smooth(0.35, 0.85, t);
+      const si = smooth(0.5, 0.8, t);
       for (let i = 0; i < lights.length; i++) lights[i].shadow.intensity = si;
       const hide = mix > HIDE_ABOVE;
       for (let i = 0; i < hideList.length; i++) {

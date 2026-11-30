@@ -153,6 +153,8 @@ export function createWorld(trail, container, opts = {}) {
     terrain,
     stations,
     gfx,
+    /** Circular trunk colliders `{x, z, radius}` (the dive steers its camera around them). */
+    colliders: flora.colliders ?? [],
     audio,
     tour,
     touch,

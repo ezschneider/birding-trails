@@ -23,6 +23,9 @@ export const topoUniforms = {
   uTopoContour: { value: displayColor(0xb9b29f) },
   uTopoInk: { value: displayColor(0x16201a) },
   uTopoStream: { value: displayColor(0x3e7ca8) },
+  uTopoSaira: { value: displayColor(0x1f8a86) },
+  uTopoStations: { value: Array.from({ length: 16 }, () => new THREE.Vector3()) }, // x, z, unused: photo station dots
+  uTopoStationCount: { value: 0 },
 };
 
 /**

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { topoUniforms } from './shared.js';
-import { buildTopoHeightMap } from './terrain-surface.js';
+import { buildTopoHeightMap, TOPO_DASH_PERIOD } from './terrain-surface.js';
 
 export { topoUniforms };
 
@@ -39,6 +39,9 @@ uniform vec3 uTopoPaper;
 uniform vec3 uTopoContour;
 uniform vec3 uTopoInk;
 uniform vec3 uTopoStream;
+uniform vec3 uTopoSaira;
+uniform vec3 uTopoStations[ 16 ];
+uniform float uTopoStationCount;
 #ifdef TOPO_SURFACE
 uniform sampler2D uTopoMap;
 uniform vec4 uTopoBounds;
@@ -87,87 +90,127 @@ float topoLine( float h, float widthPx, float fadeLo, float fadeHi ) {
 `;
 
 // Runs after colorspace_fragment: gl_FragColor.rgb is the lit, tone-mapped display colour (fog still to come, and
-// atmoFogAmount is already scaled by 1 - uTopoMix).
+// atmoFogAmount is already scaled by 1 - uTopoMix). Stages, by uTopoMix:
+//   1.0        paper + contours + dashed ink trail + station dots + stream blue (the topo.webp look)
+//   1.0 - 0.7  hand-tinted washes bloom on the paper: green on the forest, ochre on the trail, blue on the stream
+//   0.6 - 0.0  the washes deepen into the real lit terrain while contours and ink fade out
 const TERRAIN_FRAG = /* glsl */ `
   if ( uTopoMix > 0.0 ) {
     float m = uTopoMix;
     vec3 lit = gl_FragColor.rgb;
-    float L = dot( lit, vec3( 0.2126, 0.7152, 0.0722 ) );
+    vec2 wxz = vTopoP.xz;
+    float kpx = uTopoLine.w / 3.0; // image pixel scale (dot sizes follow the line widths)
 
-    // faint hillshade from a fixed north-west light (relative to flat ground)
     float vg = 1.0; // edge vignette: lines and hillshade fade out toward uTopoVignette's ellipse
-    if ( uTopoVignette.z > 0.0 ) vg = 1.0 - smoothstep( 0.55, 1.0, length( ( vTopoP.xz - uTopoVignette.xy ) / uTopoVignette.zw ) );
+    if ( uTopoVignette.z > 0.0 ) vg = 1.0 - smoothstep( 0.55, 1.0, length( ( wxz - uTopoVignette.xy ) / uTopoVignette.zw ) );
     vec3 wn = normalize( vTopoN );
     vec3 hl = normalize( vec3( -0.6, 0.9, -0.5 ) );
     float hill = clamp( ( dot( wn, hl ) - hl.y ) * 2.2, -1.0, 1.0 ) * min( uTopoLine.z, 0.08 ) * vg;
-    
-    // trails and stream banks are carved into the mesh: keep their (meaningless) hillshade out
+
+    // distance data: trail, stream, dash phase
+    float trailD = 1e3, streamD = 1e3, dashPhase = 1.0;
     float flatZone = 1.0;
     #ifdef TOPO_SURFACE
-      vec4 sm0 = texture2D( uTopoMap, ( vTopoP.xz - uTopoBounds.xy ) * uTopoBounds.zw );
-      flatZone = smoothstep( uTopoParams.x, uTopoParams.x + 2.5, sm0.r * 8.0 ) * smoothstep( uTopoParams.y, uTopoParams.y + 3.5, sm0.g * 8.0 );
+      vec4 sm = texture2D( uTopoMap, ( wxz - uTopoBounds.xy ) * uTopoBounds.zw );
+      trailD = sm.r * ${8.0.toFixed(1)};
+      streamD = sm.g * ${8.0.toFixed(1)};
+      dashPhase = sm.b;
+      // trails and stream banks are carved into the mesh: keep their (meaningless) hillshade out
+      flatZone = smoothstep( uTopoParams.x, uTopoParams.x + 2.5, trailD ) * smoothstep( uTopoParams.y, uTopoParams.y + 3.5, streamD );
     #endif
     hill *= flatZone;
-    vec3 paper = uTopoPaper * ( 1.0 + hill + topoPaperTex( gl_FragCoord.xy ) * smoothstep( 0.3, 1.0, m ) );
+    float tex = topoPaperTex( gl_FragCoord.xy );
+    float paperAmt = smoothstep( 0.2, 0.9, m );
+    vec3 paper = uTopoPaper * ( 1.0 + hill + tex * paperAmt );
 
-    // 1) colour desaturates and the contrast flattens, 2) the colour drifts to paper
-    vec3 c = mix( lit, vec3( L ), smoothstep( 0.0, 0.55, m ) );
-    c = mix( c, vec3( mix( L, 0.62, 0.7 ) ) * ( paper / max( uTopoPaper, vec3( 1e-3 ) ) ) * vec3( 1.0, 0.98, 0.93 ), smoothstep( 0.1, 0.7, m ) );
-    c = mix( c, paper, smoothstep( 0.35, 1.0, m ) );
+    // ---- hand-tinted washes (multiplicative, like transparent watercolour) ----
+    float wash = smoothstep( 1.0, 0.72, m ); // 0 at the pure map, 1 once fully tinted
+    vec3 cw = paper;
+    if ( wash > 0.0 ) {
+      vec2 wp = wxz + vec2( topoPn( wxz * 0.11 ) - 0.5, topoPn( wxz * 0.11 + 7.0 ) - 0.5 ) * 7.0; // wobbly pigment edges
+      float fo = 0.5 * topoPn( wp * 0.022 + 3.0 ) + 0.3 * topoPn( wp * 0.049 + 11.0 ) + 0.2 * topoPn( wp * 0.105 + 21.0 );
+      float shade = 0.5 * topoPn( wp * 0.013 + 41.0 ) + 0.5 * topoPn( wp * 0.03 + 5.0 );
+      float away = 0.65 + 0.35 * smoothstep( 2.0, 14.0, trailD ); // the forest thins out along the trail
+      float dens = smoothstep( 0.36, 0.56, fo * away + 0.1 * ( 1.0 - away ) );
+      float rim = 1.0 - smoothstep( 0.0, 0.05, abs( fo * away - 0.46 ) ); // pigment pools along the wash edge
+      float grain = topoPn( gl_FragCoord.xy * 0.7 ) * 0.6 + topoPn( gl_FragCoord.xy * 0.23 + 4.0 ) * 0.4;
+      float gran = 1.0 + ( grain - 0.5 ) * 0.5; // granulation
+      vec3 greenA = vec3( 0.74, 0.85, 0.60 ), greenB = vec3( 0.50, 0.68, 0.42 ), gold = vec3( 0.90, 0.88, 0.62 );
+      vec3 green = mix( greenA, greenB, smoothstep( 0.35, 0.8, shade ) );
+      green = mix( green, gold, ( 1.0 - dens ) * 0.6 );
+      float wv = ( 0.55 + 0.45 * dens ) * smoothstep( 0.0, 0.7, vg );
+      vec3 tint = mix( vec3( 1.0 ), green, clamp( wv * wash * gran, 0.0, 1.0 ) );
+      tint *= 1.0 - 0.10 * rim * dens * wash;
+      cw = paper * tint;
+      // pale ochre on the trail (irregular edge, spills a little past the band)
+      float tn = topoPn( wxz * 0.9 ) - 0.5;
+      float trailW = 1.0 - smoothstep( uTopoParams.x - 0.1 + tn * 0.7, uTopoParams.x + 0.8 + tn * 0.9, trailD );
+      cw = mix( cw, paper * vec3( 0.90, 0.73, 0.44 ) * ( 0.94 + 0.12 * grain ), trailW * wash * 0.9 );
+    }
 
-    // trail band and distance data
-    float trailD = 1e3;
-    float dashPhase = 1.0;
-    #ifdef TOPO_SURFACE
-      vec2 suv = ( vTopoP.xz - uTopoBounds.xy ) * uTopoBounds.zw;
-      vec4 sm = texture2D( uTopoMap, suv );
-      trailD = sm.r * ${8.0.toFixed(1)};
-      dashPhase = sm.b;
-    #endif
+    // ---- real terrain: the washes deepen into the lit ground ----
+    float real = smoothstep( 0.62, 0.0, m );
+    float bank = 1.0 - smoothstep( uTopoParams.y + 0.2, uTopoParams.y + 2.6, streamD );
+    vec3 litAdj = mix( lit, lit * 0.62 + uTopoStream * 0.38, bank * smoothstep( 0.0, 0.5, m ) ); // banks keep a water-blue read
+    vec3 c = mix( cw, litAdj, real );
+
+    // ---- contour lines: stay through the washes, fade out while the terrain turns real ----
     float trailMask = 1.0 - smoothstep( uTopoParams.x, uTopoParams.x + 0.5, trailD );
-    // the carved stream channel: no contour lines on its walls (they read as a grey halo around the water); the bed itself
-    // is painted stream blue so the ribbon never shows ground specks through it
-    float streamD = 1e3;
-    #ifdef TOPO_SURFACE
-      streamD = sm.g * 8.0;
-    #endif
     float channel = 1.0 - smoothstep( uTopoParams.y + 0.4, uTopoParams.y + 1.6, streamD );
-    float bed = ( 1.0 - smoothstep( uTopoParams.y * 0.72, uTopoParams.y * 0.8, streamD ) ) * smoothstep( 0.0, 0.6, m );
-
-    // contour lines (fade in while the lighting flattens): thin every uContourStep, index every 5th
-    float lineAmt = smoothstep( 0.2, 0.75, m );
+    float inkAmt = smoothstep( 0.2, 0.6, m );
     float topoY = vTopoP.y;
     #ifdef TOPO_HEIGHT
-      vec2 huv = ( vTopoP.xz - uTopoBounds.xy ) * uTopoBounds.zw;
+      vec2 huv = ( wxz - uTopoBounds.xy ) * uTopoBounds.zw;
       if ( huv.x > 0.0 && huv.y > 0.0 && huv.x < 1.0 && huv.y < 1.0 ) topoY = topoHeight( huv );
     #endif
     float hh = topoY / max( uContourStep, 1e-3 );
     float thin = topoLine( hh, uTopoLine.x, 0.22, 0.5 );
     float idx = topoLine( hh * 0.2, uTopoLine.y, 0.12, 0.3 );
     vec3 idxCol = mix( uTopoContour, uTopoInk, 0.5 );
-    float vis = lineAmt * ( 1.0 - trailMask ) * ( 1.0 - channel ) * vg;
+    float vis = inkAmt * ( 1.0 - trailMask ) * ( 1.0 - channel ) * vg;
     c = mix( c, uTopoContour, thin * vis );
     c = mix( c, idxCol, idx * vis );
 
-    c = mix( c, uTopoStream, bed );
+    // ---- stream bed in blue (under the ribbon, so the water reads from the first frame) ----
+    float bed = 1.0 - smoothstep( uTopoParams.y * 0.72, uTopoParams.y * 0.8, streamD );
+    c = mix( c, uTopoStream, bed * smoothstep( 0.0, 0.5, m ) );
 
-    // optional dashed ink trail line (for the pre-rendered topo image)
+    // ---- dashed ink trail and station dots: the map furniture, ink fades as the terrain turns real ----
     #ifdef TOPO_SURFACE
-      if ( uTopoTrail > 0.5 ) {
-        float tw = max( fwidth( trailD ), 1e-5 );
-        float tcover = clamp( uTopoLine.w * 0.5 + 0.5 - trailD / tw, 0.0, 1.0 );
-        float dw = max( fwidth( dashPhase ), 1e-4 );
+      {
+        float mpp0 = max( sqrt( length( dFdx( wxz ) ) * length( dFdy( wxz ) ) ), 1e-4 ); // metres per pixel (the 8-bit distance map has stepped derivatives)
+        float tcover = clamp( 1.6 * kpx + 0.5 - trailD / mpp0, 0.0, 1.0 );
+        float dw = clamp( 1.5 * mpp0 / ${TOPO_DASH_PERIOD.toFixed(2)} * 1.57, 0.02, 0.4 );
         float dash = smoothstep( ${DASH_DUTY.toFixed(2)} - dw, ${DASH_DUTY.toFixed(2)} + dw, dashPhase );
-        c = mix( c, uTopoInk, tcover * dash * smoothstep( 0.8, 1.0, m ) );
+        c = mix( c, uTopoInk, tcover * dash * 0.85 * inkAmt );
       }
     #endif
+    if ( uTopoStationCount > 0.5 && inkAmt > 0.0 ) {
+      float mpp = max( sqrt( length( dFdx( wxz ) ) * length( dFdy( wxz ) ) ), 1e-4 );
+      for ( int i = 0; i < 16; i++ ) {
+        if ( float( i ) >= uTopoStationCount ) break;
+        float dpx = distance( wxz, uTopoStations[ i ].xy ) / mpp;
+        float dotR = 8.0 * kpx, halo = 3.5 * kpx;
+        c = mix( c, uTopoPaper, clamp( dotR + halo + 0.5 - dpx, 0.0, 1.0 ) * inkAmt );
+        c = mix( c, uTopoSaira, clamp( dotR + 0.5 - dpx, 0.0, 1.0 ) * inkAmt );
+      }
+    }
 
     gl_FragColor.rgb = c;
   }
 `;
 
+// Water: real look at mix 0 (but never black seen from above), flat stream blue at the map end. Display-space colours.
 const WATER_FRAG = /* glsl */ `
-  gl_FragColor.rgb = mix( gl_FragColor.rgb, uTopoStream, smoothstep( 0.0, 0.6, uTopoMix ) ); // flat: no sun glint or fresnel left
+  {
+    vec3 wv = normalize( cameraPosition - vWorld );
+    float up = smoothstep( 0.5, 0.95, wv.y ); // seen from above the surface mirrors the pale canopy sky, not the dark bed
+    vec3 col = gl_FragColor.rgb;
+    vec3 skyCol = vec3( 0.13, 0.28, 0.29 ) + col * 0.5;
+    col = mix( col, skyCol, up * 0.85 );
+    col = mix( col, uTopoStream * 0.6, up * 0.3 );
+    gl_FragColor.rgb = mix( col, uTopoStream, smoothstep( 0.0, 0.6, uTopoMix ) ); // flat blue at high mix: no glint or fresnel
+  }
 `;
 
 /**
@@ -277,7 +320,12 @@ const FOLIAGE_FRAG = /* glsl */ `
   if ( uTopoMix > 0.0 ) {
     float topoG = smoothstep( 0.0, 1.0, clamp( ( vTopoAppear - uTopoMix ) / min( 0.3, vTopoAppear ), 0.0, 1.0 ) );
     // dissolve: a fine world-space dither carries the plant in while it also grows from its base
-    if ( topoG <= 0.001 || topoHash31( floor( vTopoW * 28.0 ) ) > smoothstep( 0.0, 0.55, topoG ) ) discard;
+    if ( topoG <= 0.001 ) discard;
+    #ifndef USE_INSTANCING
+      // plain meshes cannot shrink toward an origin: they dissolve with a world-space dither. Instanced plants only scale
+      // (a dither on a scaled trunk leaves star-shaped fragments).
+      if ( topoHash31( floor( vTopoW * 28.0 ) ) > smoothstep( 0.0, 0.55, topoG ) ) discard;
+    #endif
   }
 `;
 
@@ -315,4 +363,16 @@ export function applyTopoFoliage(material) {
   };
   material.needsUpdate = true;
   return material;
+}
+
+/**
+ * Publishes the photo station positions to the topo shaders (dots on the map, up to 16). Call it whenever the stations
+ * change (once per world / map layout). Allocation-free after the first call.
+ * @param {ArrayLike<{x:number, z:number}>} stations world positions
+ */
+export function setTopoStations(stations) {
+  const arr = topoUniforms.uTopoStations.value;
+  const n = Math.min(arr.length, stations?.length ?? 0);
+  for (let i = 0; i < n; i++) arr[i].set(stations[i].x, stations[i].z, 0);
+  topoUniforms.uTopoStationCount.value = n;
 }

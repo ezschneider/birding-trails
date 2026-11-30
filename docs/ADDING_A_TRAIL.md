@@ -309,3 +309,6 @@ Generic, nothing to write in the trail folder: it only needs `terrain.trail` (po
   when the card is on screen, so the landing needs no extra hook. Back ("voltar", Esc on the intro) plays the flight in reverse.
 - Debug: `?transition=0..1&cover=0` freezes the dive (`window.__dive.set(p)`), `?topo=1[&contour=m]` the map render.
   `scripts/transition-shots.mjs` writes `shots/transition-*.png` and `shots/topo-check.png`; `scripts/test-dive.mjs` is the e2e check.
+- Look by `uTopoMix`: 1 = paper map (contours, dashed ink trail, `--saira` station dots, stream blue); 1 to 0.7 = watercolour washes
+  (green forest, ochre trail) bloom; 0.6 to 0 = washes deepen into the real terrain while contours and ink fade. Call
+  `setTopoStations(stations)` (`{x, z}[]`, max 16) so the dots are drawn; the dashed trail needs `surface.trailArc`.

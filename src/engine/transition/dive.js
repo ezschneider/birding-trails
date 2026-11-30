@@ -46,6 +46,7 @@ export function createMapDive(world, o) {
   const f = o.framing;
   const endFov = o.endFov ?? camera.fov;
   const gameFar = camera.far; // the overhead view needs a longer far plane; gameplay gets its own back at the end
+  const colliders = world.colliders ?? [];
   const groundAt = world.terrain.groundAt ?? world.terrain.heightAt;
   const phiMid = THREE.MathUtils.degToRad(cfg.pitchDeg);
   const bobFreq = 7.5;
@@ -83,8 +84,9 @@ export function createMapDive(world, o) {
   /** Applies progress p (0 overhead topo .. 1 first person) to the camera, the topo mix and the cover. */
   function set(p) {
     progress = p < 0 ? 0 : p > 1 ? 1 : p;
-    const s = easeInOut(progress);
-    world.setTopoMix(1 - smooth(0.04, 0.92, progress));
+    // Mix 1 -> 0.6: watercolour map, camera nearly still; 0.6 -> 0.3: tilt, descent, trees grow; 0.3 -> 0: understory, litter, fog.
+    const s = Math.pow(smooth(0, 1, progress), 2);
+    world.setTopoMix(1 - smooth(0, 1, progress));
     setTopoLineScale(topoUniforms.uTopoLine, f, world.canvas.width, world.canvas.height);
     if (cfg.reduced) { // crossfade: the scene already stands at the end pose
       camera.position.copy(C);
@@ -97,8 +99,8 @@ export function createMapDive(world, o) {
       o.stage?.setOverlay?.(1 - progress);
       return;
     }
-    o.stage?.setCover(1 - smooth(0, 0.07, progress)); // the canvas below is identical: the image just steps aside
-    o.stage?.setOverlay?.(1 - smooth(0.0, 0.14, progress)); // trail and dots leave with the paper
+    o.stage?.setCover(1 - smooth(0, 0.06, progress)); // the canvas below is identical: the image just steps aside
+    o.stage?.setOverlay?.(1 - smooth(0.1, 0.3, progress)); // trail and dots stay until the canvas draws its own, then leave with the paper
 
     // Pitch: 90 -> phiMid (by half-way) -> final pitch.
     const phi = s < 0.5
@@ -106,17 +108,26 @@ export function createMapDive(world, o) {
       : phiEnd + (phiMid - phiEnd) * (1 - smooth(0.5, 1, s));
     // Distance: geometric from the overhead height to the half-way distance to the end distance.
     const dMid = Math.min(cfg.approach, Math.sqrt(dA * dEnd));
-    const d = s < 0.5 ? dA * Math.pow(dMid / dA, s * 2) : dMid * Math.pow(dEnd / dMid, (s - 0.5) * 2);
+    const d = s < 0.5 ? dA * Math.pow(dMid / dA, Math.pow(s * 2, 1.5)) : dMid * Math.pow(dEnd / dMid, (s - 0.5) * 2);
     const e = smooth(0, 0.8, s);
     T.set(TA.x + (TC.x - TA.x) * e, TA.y + (TC.y - TA.y) * e, TA.z + (TC.z - TA.z) * e);
-    const yaw = Math.PI + dYaw * smooth(0, 0.45, s);
+    const yaw = Math.PI + dYaw * smooth(0.18, 0.6, s); // stays north-up while the map is on screen
     const sy = Math.sin(yaw), cy = Math.cos(yaw), cp = Math.cos(phi), sp = Math.sin(phi);
     let py = T.y + d * sp;
     const px = T.x - d * cp * sy, pz = T.z - d * cp * cy;
-    if (s > 0.02) { const g = groundAt(px, pz) + cfg.clearance; if (py < g) py = g; }
+    let px2 = px, pz2 = pz;
+    if (s > 0.3 && s < 0.98) { // keep trunks out of the lens: steer around colliders
+      for (let i = 0; i < colliders.length; i++) {
+        const c = colliders[i], dx = px2 - c.x, dz = pz2 - c.z, rr = c.radius + 1.2;
+        if (dx > rr || dx < -rr || dz > rr || dz < -rr) continue;
+        const d2 = dx * dx + dz * dz;
+        if (d2 < rr * rr) { const l = Math.sqrt(d2) || 1e-4; px2 = c.x + (dx / l) * rr; pz2 = c.z + (dz / l) * rr; }
+      }
+    }
+    if (s > 0.02) { const g = groundAt(px2, pz2) + cfg.clearance; if (py < g) py = g; }
     // Walking sway: fades in for the last stretch and is zero again at the handoff.
     py += smooth(0.55, 0.85, progress) * (1 - smooth(0.9, 1, progress)) * cfg.bobAmp * Math.sin(progress * cfg.duration * bobFreq);
-    camera.position.set(px, py, pz);
+    camera.position.set(px2, py, pz2);
     // Screen-up: the heading (north) while looking straight down, world up once the view is oblique.
     const w = smooth(1.2, HALF_PI, phi);
     camera.up.set(sy * w, 1 - w, cy * w);

@@ -130,8 +130,9 @@ export function createAtmosphere({ scene, camera, renderer, quality, preset, ter
     const m = U.uTopoMix.value;
     const p = U.uTopoPaper.value;
     paper.setRGB(p.r, p.g, p.b, THREE.SRGBColorSpace);
-    scene.background.set(state.fog.color).lerp(paper, m);
-    scene.fog.color.set(state.fog.color).lerp(paper, m);
+    const bg = Math.min(1, m * 2.5); // the margin around the terrain stays paper until the very end of the dive
+    scene.background.set(state.fog.color).lerp(paper, bg);
+    scene.fog.color.set(state.fog.color).lerp(paper, bg);
     shafts.setFade(1 - Math.min(1, m * 1.6));
     particles.setFade(1 - Math.min(1, m * 1.6));
   }
