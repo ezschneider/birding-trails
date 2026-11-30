@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { buildStationMesh, beamTime } from './station-mesh.js';
 import { buildAnimalStation } from './spot-mesh.js';
+import { CAM_DIST } from './placement.js';
+import { measureFraming } from './framing.js';
 import { mulberry32 } from '../util/rng.js';
 import { loadSeen, saveSeen } from './progress.js';
 
@@ -17,11 +19,11 @@ const EYE = 1.65;
  * Per-frame `update` is allocation-free.
  * @param {{
  *  scene: THREE.Scene, stations: import('./placement.js').Station[], trailId: string,
- *  groundAt: (x:number, z:number) => number, style?: object|string, anisotropy?: number,
+ *  groundAt: (x:number, z:number) => number, surfaceAt?: (x:number, z:number) => number (rendered ground, slower), style?: object|string, anisotropy?: number,
  *  fauna?: Record<string, (rng: () => number) => object>
  * }} opts fauna: the trail contract's `fauna` (model id -> factory)
  */
-export function createGallery({ scene, stations, trailId, groundAt, style, anisotropy = 4, fauna }) {
+export function createGallery({ scene, stations, trailId, groundAt, surfaceAt, style, anisotropy = 4, fauna }) {
   const seen = loadSeen(trailId);
   const meshes = new Array(stations.length).fill(null);
   const listeners = { near: [], seen: [] };
@@ -46,7 +48,7 @@ export function createGallery({ scene, stations, trailId, groundAt, style, aniso
     if (st.kind === 'animal') {
       try {
         const animal = fauna[st.bird.model](mulberry32(hashId(st.bird.id)));
-        const a = buildAnimalStation(st, animal, groundAt);
+        const a = buildAnimalStation(st, animal, groundAt, surfaceAt ?? groundAt);
         a.setSeen(isSeen(i));
         scene.add(a.root);
         animals[i] = a;
@@ -92,8 +94,31 @@ export function createGallery({ scene, stations, trailId, groundAt, style, aniso
     /** Camera pose in front of station i, facing it (plain objects reused between calls). */
     poseFor(i) {
       const st = stations[i];
-      pose.position.x = st.view.x; pose.position.z = st.view.z;
-      pose.position.y = groundAt(st.view.x, st.view.z) + EYE;
+      let vx = st.view.x, vz = st.view.z;
+      if (st.kind === 'animal') {
+        // Close enough that the animal fills a readable part of the frame (the visitor can walk closer still).
+        const dx = vx - st.x, dz = vz - st.z, l = Math.hypot(dx, dz) || 1;
+        const d = st.animal.perch === 'ground' ? CAM_DIST.ground : CAM_DIST.perched;
+        vx = st.x + (dx / l) * d; vz = st.z + (dz / l) * d;
+      }
+      pose.position.x = vx; pose.position.z = vz;
+      pose.position.y = groundAt(vx, vz) + EYE;
+      pose.target.x = st.x; pose.target.y = st.centerY; pose.target.z = st.z;
+      return pose;
+    },
+    /** Debug: framing / occlusion report of station i's animal from `camera` (null when it has none). */
+    framing(camera, scn, i) {
+      const o = animals[i]?.object;
+      return o ? measureFraming(camera, scn, o) : null;
+    },
+    /** Debug: camera on a circle around the station's look-at point ({deg, dist, elev}: azimuth, metres, elevation degrees). */
+    poseOrbit(i, { deg, dist, elev }) {
+      const st = stations[i];
+      const a = (deg * Math.PI) / 180, e = (elev * Math.PI) / 180;
+      const base = Math.atan2(st.facing.x, st.facing.z);
+      pose.position.x = st.x + Math.sin(base + a) * Math.cos(e) * dist;
+      pose.position.z = st.z + Math.cos(base + a) * Math.cos(e) * dist;
+      pose.position.y = Math.max(groundAt(pose.position.x, pose.position.z) + 0.25, st.centerY + Math.sin(e) * dist);
       pose.target.x = st.x; pose.target.y = st.centerY; pose.target.z = st.z;
       return pose;
     },

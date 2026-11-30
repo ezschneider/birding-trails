@@ -50,8 +50,16 @@ export function createWorld(trail, container, opts = {}) {
   }
   const atmosphere = createAtmosphere({ scene, camera, renderer: gfx.renderer, quality: gfx.quality, preset: trail.atmosphere, terrain });
 
+  // Height of the RENDERED ground (the tessellated mesh can sit a few cm off the analytic height): build-time only.
+  const rayDown = new THREE.Raycaster(new THREE.Vector3(), new THREE.Vector3(0, -1, 0), 0, 400);
+  const analytic = terrain.groundAt ?? terrain.heightAt;
+  const surfaceAt = (x, z) => {
+    rayDown.ray.origin.set(x, analytic(x, z) + 3, z);
+    const hit = rayDown.intersectObject(ground, false)[0];
+    return hit ? hit.point.y : analytic(x, z);
+  };
   const gallery = createGallery({
-    scene, stations, trailId: trail.id, groundAt: terrain.groundAt ?? terrain.heightAt, style: trail.stationStyle, fauna: trail.fauna,
+    scene, stations, trailId: trail.id, groundAt: terrain.groundAt ?? terrain.heightAt, surfaceAt, style: trail.stationStyle, fauna: trail.fauna,
     anisotropy: Math.min(8, gfx.renderer.capabilities.getMaxAnisotropy()),
   });
   // Walkable corridor around the trail, wider near the bridge and the stations (teleports and debug cameras are exempt).
@@ -62,8 +70,11 @@ export function createWorld(trail, container, opts = {}) {
   const view = opts.view ? trail.viewpoints[opts.view - 1] : null;
   const stationN = !view && opts.station && stations[opts.station - 1] ? opts.station - 1 : -1;
   if (stationN >= 0) {
-    const p = gallery.poseFor(stationN);
+    const p = opts.orbit ? gallery.poseOrbit(stationN, opts.orbit) : gallery.poseFor(stationN);
     controls.setPose(p.position, p.target);
+    // Debug aid: screen framing + occlusion of this station's animal from the current camera (see gallery/framing.js).
+    window.__spotFraming = () => gallery.framing(camera, scene, stationN);
+    window.__setOrbit = (o) => { const q = gallery.poseOrbit(stationN, o); controls.setPose(q.position, q.target); }; // debug aid (orbit shots)
   } else if (view) {
     // Viewpoints flagged `relative` give y as an offset above the ground.
     const rel = view.relative ? 1 : 0;

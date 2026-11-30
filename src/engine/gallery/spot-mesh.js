@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { mulberry32 } from '../util/rng.js';
+import '../shaders/shared.js';
+import { createLeafAtlas, createFoliageMaterial, tileRect, tileU, tileV } from '../flora-kit/index.js';
 import { paint, box, cylinder, getGlowTexture } from './station-mesh.js';
 
 /**
@@ -12,6 +14,7 @@ import { paint, box, cylinder, getGlowTexture } from './station-mesh.js';
 
 const BARK = [0x4a3a2c, 0x5a4634, 0x3b2f24];
 const LEAF = [0x4a8a38, 0x5c9c42, 0x3a7030, 0x6aa84a];
+const TRUNK = [0x8a7459, 0x7c6a53, 0x927e60, 0x6f5f4a];
 const STAKE = 0x5b4330;
 const PLANK = 0x8a6a46;
 const DARK = 0x1c1712;
@@ -32,7 +35,7 @@ function paintVaried(g, colors, rng, spread = 0.25) {
 }
 
 /** Tapered, slightly lumpy tube along a curve (indexed; position/normal/color). */
-function taperedTube(points, r0, r1, rng, seg = 8, steps = 12) {
+function taperedTube(points, r0, r1, rng, seg = 8, steps = 12, noise = 0.16, colors = BARK, dark0 = 0) {
   const curve = new THREE.CatmullRomCurve3(points);
   const frames = curve.computeFrenetFrames(steps, false);
   const pos = [], col = [], idx = [];
@@ -40,8 +43,8 @@ function taperedTube(points, r0, r1, rng, seg = 8, steps = 12) {
   for (let i = 0; i <= steps; i++) {
     const u = i / steps;
     curve.getPointAt(u, p);
-    const r = (r0 + (r1 - r0) * Math.pow(u, 0.85)) * (0.92 + 0.16 * rng());
-    _c.set(BARK[Math.floor(rng() * BARK.length)]).multiplyScalar(0.85 + 0.3 * rng());
+    const r = (r0 + (r1 - r0) * Math.pow(u, 0.85)) * (1 - noise / 2 + noise * rng());
+    _c.set(colors[Math.floor(rng() * colors.length)]).multiplyScalar((0.85 + 0.3 * rng()) * (1 - dark0 * Math.max(0, 1 - u / 0.25)));
     for (let j = 0; j <= seg; j++) {
       const a = (j / seg) * Math.PI * 2, cs = Math.cos(a), sn = Math.sin(a);
       const nx = frames.normals[i].x * cs + frames.binormals[i].x * sn;
@@ -72,6 +75,72 @@ function leafClump(x, y, z, r, rng) {
   g.rotateY(rng() * Math.PI);
   g.translate(x, y, z);
   return paintVaried(g, LEAF, rng, 0.3);
+}
+
+let _atlas = null;
+/** One small leaf atlas (engine flora-kit) shared by every station: leaf sprays and ground litter cards. */
+function getAtlas() { return (_atlas ??= createLeafAtlas({ size: 512, seed: 11, anisotropy: 4 })); }
+
+const LITTER = [0x7a5230, 0x8e6436, 0x65401f, 0x9c7a46, 0x5a4326];
+const newCards = () => ({ pos: [], uv: [], col: [], idx: [] });
+const _d = new THREE.Vector3(), _s = new THREE.Vector3(), _a = new THREE.Vector3();
+
+/** Cupped 3x2 strip leaf card: base at p, pointing along unit d, side vector sd (unit); cup / curl raise the edges / the tip. */
+function addCard(buf, p, d, sd, L, W, tile, color, cup = 0, curl = 0) {
+  const r = tileRect(tile);
+  const base = buf.pos.length / 3;
+  for (let t = 0; t < 2; t++) {
+    for (let k = 0; k < 3; k++) {
+      const sv = k / 2, lift = (k === 1 ? 0 : cup) + t * curl;
+      buf.pos.push(p.x + d.x * L * t + sd.x * W * (sv - 0.5), p.y + d.y * L * t + sd.y * W * (sv - 0.5) + lift, p.z + d.z * L * t + sd.z * W * (sv - 0.5));
+      buf.uv.push(tileU(r, sv), tileV(r, t));
+      buf.col.push(color.r, color.g, color.b);
+    }
+  }
+  buf.idx.push(base, base + 1, base + 4, base, base + 4, base + 3, base + 1, base + 2, base + 5, base + 1, base + 5, base + 4);
+}
+
+/** A small spray of n leaves fanning out from p around the direction dir. */
+function leafSpray(buf, p, dir, rng, n, size) {
+  for (let i = 0; i < n; i++) {
+    _d.set(dir.x + (rng() - 0.5) * 1.3, dir.y + (rng() - 0.35) * 0.9, dir.z + (rng() - 0.5) * 1.3).normalize();
+    _s.crossVectors(_d, _a.set((rng() - 0.5) * 0.6, 1, (rng() - 0.5) * 0.6)).normalize();
+    const L = size * (0.8 + 0.5 * rng());
+    _c.set(LEAF[Math.floor(rng() * LEAF.length)]).multiplyScalar(1.05 + 0.4 * rng());
+    addCard(buf, p, _d, _s, L, L * 0.62, rng() < 0.7 ? 'ovalB' : 'oval', _c);
+  }
+}
+
+/** Small curled leaf-litter cards scattered on the ground around (cx, cz), never inside foot. */
+function scatterLitter(buf, rng, surfaceAt, cx, cz, R, count, foot) {
+  const cs = Math.cos(foot.yaw), sn = Math.sin(foot.yaw);
+  for (let i = 0, k = 0; i < count && k < 600; k++) {
+    const a = rng() * Math.PI * 2, rr = Math.sqrt(rng()) * R;
+    const x = cx + Math.cos(a) * rr, z = cz + Math.sin(a) * rr;
+    const dx = x - foot.x, dz = z - foot.z;
+    if (Math.abs(dx * cs - dz * sn) < foot.hx && Math.abs(dx * sn + dz * cs) < foot.hz) continue;
+    i++;
+    const yaw = rng() * Math.PI * 2;
+    _d.set(Math.sin(yaw), 0, Math.cos(yaw));
+    _s.set(_d.z, 0, -_d.x);
+    const twig = rng() < 0.12;
+    const L = twig ? 0.18 + 0.1 * rng() : 0.07 + 0.07 * rng();
+    _c.set(LITTER[Math.floor(rng() * LITTER.length)]).multiplyScalar(0.8 + 0.4 * rng());
+    _a.set(x, surfaceAt(x, z) + 0.012, z);
+    addCard(buf, _a, _d, _s, L, twig ? L * 0.5 : L * 0.55, twig ? 'twig' : (rng() < 0.5 ? 'oval' : 'ovalB'), _c, twig ? 0 : 0.012 + 0.01 * rng(), twig ? 0 : 0.01 + 0.025 * rng());
+  }
+}
+
+function cardsMesh(buf, material) {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(buf.pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(buf.uv, 2));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(buf.col, 3));
+  g.setIndex(buf.idx);
+  g.computeVertexNormals();
+  const m = new THREE.Mesh(g, material);
+  m.receiveShadow = true;
+  return m;
 }
 
 const _tex = {};
@@ -122,19 +191,32 @@ function getTexture(name) {
   return tex;
 }
 
-/** Flat decal lying on the ground, following the highest terrain point under it so it never sinks. */
-function groundDecal(map, radius, groundAt, x, z, material) {
-  const geo = new THREE.PlaneGeometry(radius * 2, radius * 2);
-  geo.rotateX(-Math.PI / 2);
-  let y = -Infinity;
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * Math.PI * 2;
-    y = Math.max(y, groundAt(x + Math.cos(a) * radius * 0.7, z + Math.sin(a) * radius * 0.7));
+/** Decal draped over the terrain (a grid following `groundAt`, 3 cm above it), so it lies flush on slopes. */
+function groundDecal(map, radius, groundAt, x, z, material, grid = 14) {
+  const n = grid + 1;
+  const pos = new Float32Array(n * n * 3), uv = new Float32Array(n * n * 2), idx = [];
+  for (let j = 0; j < n; j++) {
+    for (let i = 0; i < n; i++) {
+      const u = i / grid, v = j / grid, k = j * n + i;
+      const px = x + (u * 2 - 1) * radius, pz = z + (v * 2 - 1) * radius;
+      pos[k * 3] = px; pos[k * 3 + 1] = groundAt(px, pz) + 0.03; pos[k * 3 + 2] = pz;
+      uv[k * 2] = u; uv[k * 2 + 1] = 1 - v;
+    }
   }
-  y = Math.max(y, groundAt(x, z));
+  for (let j = 0; j < grid; j++) {
+    for (let i = 0; i < grid; i++) {
+      const a = j * n + i;
+      idx.push(a, a + n, a + 1, a + 1, a + n, a + n + 1);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
   const m = new THREE.Mesh(geo, material);
-  m.position.set(x, y + 0.03, z);
   m.renderOrder = 1;
+  m.frustumCulled = false;
   return m;
 }
 
@@ -175,14 +257,16 @@ function buildMarkerGeometry(rng) {
  * @param {import('./placement.js').Station} st station of kind 'animal'
  * @param {{object: THREE.Object3D, height: number, length?: number, perch?: string, displayScale?: number,
  *   update?: (dt:number, t:number, cam:object) => void, dispose?: () => void}} animal
- * @param {(x:number, z:number) => number} groundAt
+ * @param {(x:number, z:number) => number} groundAt analytic ground height
+ * @param {(x:number, z:number) => number} [surfaceAt] height of the rendered ground mesh (ground animals rest on it)
  */
-export function buildAnimalStation(st, animal, groundAt) {
+export function buildAnimalStation(st, animal, groundAt, surfaceAt = groundAt) {
   const rng = mulberry32(Math.floor((st.x * 31 + st.z * 17) * 100) + st.index * 977);
   const a = st.animal;
-  // Never smaller than ~34 cm on screen-relevant size: small birds must read from the walkway.
-  const dim = Math.max(animal.height ?? 0.2, animal.length ?? 0.2, 0.01);
-  const scale = Math.max(animal.displayScale ?? 1, 0.34 / dim);
+  // Minimum on-screen size so the animal reads from the spot: 0.4 m for perched animals, 1.4 m long on the ground.
+  const ground = (animal.perch ?? a.perch) === 'ground';
+  const dim = Math.max(ground ? (animal.length ?? 0.2) : Math.max(animal.height ?? 0.2, animal.length ?? 0.2), 0.01);
+  const scale = Math.max(animal.displayScale ?? 1, (ground ? 1.4 : 0.4) / dim);
   const root = new THREE.Group();
   const disposables = [];
   const track = (o) => { disposables.push(o); return o; };
@@ -210,7 +294,7 @@ export function buildAnimalStation(st, animal, groundAt) {
   ring.renderOrder = 2;
   root.add(ring);
 
-  // --- Perch.
+  // --- The animal (placed first: the perch / ground dressing is built around its measured size).
   const gAnimal = groundAt(a.x, a.z);
   const perchType = animal.perch ?? a.perch;
   const h = perchType === 'ground' ? 0 : a.perchHeight;
@@ -219,12 +303,103 @@ export function buildAnimalStation(st, animal, groundAt) {
   const bl = Math.hypot(dirBack.x, dirBack.z) || 1;
   dirBack.x /= bl; dirBack.z /= bl;
   const parts = [];
-  let yaw = a.yaw;
-  let px = a.x, pz = a.z;
+  const yaw = perchType === 'trunk' ? Math.atan2(-dirBack.x, -dirBack.z) : a.yaw;
+  const px = a.x, pz = a.z;
 
-  if (perchType === 'branch' || perchType === 'water') {
+  const obj = animal.object;
+  obj.rotation.order = 'YXZ';
+  obj.position.set(px, perchType === 'ground' ? gAnimal : topY, pz);
+  obj.scale.multiplyScalar(scale);
+  root.add(obj);
+  obj.updateMatrixWorld(true);
+  const bb = new THREE.Box3().setFromObject(obj);
+  const ext = ground ? Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z) : Math.max(bb.max.x - bb.min.x, bb.max.y - bb.min.y, bb.max.z - bb.min.z);
+  const need = ground ? 1.5 : 0.45;
+  // Fit by the measured size (declared dimensions can differ from the geometry): grow until the minimum is met.
+  if (ext > 0 && ext < need) obj.scale.multiplyScalar(need / ext);
+  obj.rotation.set(0, 0, 0);
+  obj.updateMatrixWorld(true);
+  const local = new THREE.Box3().setFromObject(obj, true); // footprint with yaw 0 (world frame = animal frame)
+  const lc = local.getCenter(new THREE.Vector3()).sub(obj.position);
+  const hx = (local.max.x - local.min.x) / 2, hz = (local.max.z - local.min.z) / 2;
+  const cy = Math.cos(yaw), sy = Math.sin(yaw);
+  const toWorld = (lx, lz, out) => { out.x = px + lx * cy + lz * sy; out.z = pz - lx * sy + lz * cy; return out; };
+  const _w = { x: 0, z: 0 };
+  obj.rotation.y = yaw;
+  if (perchType === 'ground') {
+    // Lie flat: follow the slope under the body (pitch along its axis, roll across it) so the belly rests on the ground.
+    const gAt = (lx, lz) => { toWorld(lx, lz, _w); return surfaceAt(_w.x, _w.z); };
+    const gF = gAt(lc.x, lc.z + hz * 0.8), gB = gAt(lc.x, lc.z - hz * 0.8), gR = gAt(lc.x + hx * 0.8, lc.z), gL = gAt(lc.x - hx * 0.8, lc.z);
+    const clampA = (v) => Math.max(-0.3, Math.min(0.3, v));
+    obj.rotation.x = clampA(-Math.atan2(gF - gB, hz * 1.6));
+    obj.rotation.z = clampA(Math.atan2(gR - gL, hx * 1.6));
+    // Lowest point (feet / belly) on the highest ground under the body: it may hover a little, never sinks.
+    const minRel = local.min.y - obj.position.y, sx = -Math.sin(obj.rotation.x), sz = Math.sin(obj.rotation.z);
+    let y = -Infinity;
+    for (const fz of [-0.8, -0.4, 0, 0.4, 0.8]) {
+      for (const fx of [-0.8, 0, 0.8]) {
+        const lx = lc.x + hx * fx, lz = lc.z + hz * fz;
+        y = Math.max(y, gAt(lx, lz) - minRel - (sx * lz + sz * lx));
+      }
+    }
+    obj.position.y = y + 0.004;
+  }
+  obj.updateMatrixWorld(true);
+  // Oriented footprint (world) used to keep the leaf litter and the log off the body.
+  const foot = { yaw, hx: hx + 0.22, hz: hz + 0.22, ...toWorld(lc.x, lc.z, { x: 0, z: 0 }) };
+
+  // --- Perch.
+  const cards = newCards();
+  if (perchType === 'branch') {
+    // A lateral branch growing out of a real trunk: it starts inside the trunk and tapers outward with a slight upward curve.
+    const R0 = 0.26, R1 = 0.15, tx = a.back.x, tz = a.back.z;
+    const gT = groundAt(tx, tz);
+    const hX = -dirBack.x, hZ = -dirBack.z; // trunk -> animal
+    const sideX = -hZ, sideZ = hX;
+    const trunkTop = gT + 13; // runs on up into the canopy (out of frame)
+    parts.push(taperedTube([
+      new THREE.Vector3(tx, gT - 0.4, tz), new THREE.Vector3(tx + sideX * 0.03, gT + 3, tz + sideZ * 0.03),
+      new THREE.Vector3(tx - sideX * 0.04, gT + 7, tz - sideZ * 0.04), new THREE.Vector3(tx, trunkTop, tz),
+    ], R0, R1, rng, 12, 16, 0.1, TRUNK));
+    // Buttress roots flaring into the ground (away from the animal's side).
+    for (let k = 0; k < 4; k++) {
+      const ang = Math.atan2(hZ, hX) + Math.PI * (0.55 + 0.3 * k) + (rng() - 0.5) * 0.3;
+      const ox = Math.cos(ang), oz = Math.sin(ang), len = 0.5 + rng() * 0.3;
+      const gE = groundAt(tx + ox * len, tz + oz * len);
+      parts.push(taperedTube([new THREE.Vector3(tx + ox * 0.05, gT + 0.6, tz + oz * 0.05), new THREE.Vector3(tx + ox * len * 0.5, gT + 0.22, tz + oz * len * 0.5),
+        new THREE.Vector3(tx + ox * len, gE - 0.04, tz + oz * len)], 0.1, 0.035, rng, 6, 6, 0.1, TRUNK));
+    }
+    // The branch: 7 cm at the trunk (darker where it emerges) tapering to 2 cm, a gentle upward S-curve under the animal's feet.
+    const dAnimal = Math.hypot(px - tx, pz - tz);
+    const r0 = 0.07, r1 = 0.02, tipLen = 0.5;
+    const along = (dd, y, lat = 0) => new THREE.Vector3(tx + hX * dd + sideX * lat, y, tz + hZ * dd + sideZ * lat);
+    let rB = 0.034, branchPts, curve;
+    for (let it = 0; it < 3; it++) {
+      const feetY = topY - rB * 0.97;
+      branchPts = [along(0.03, feetY - 0.32), along(dAnimal * 0.4, feetY - 0.17, 0.06), along(dAnimal * 0.75, feetY - 0.05, -0.04), along(dAnimal, feetY, 0), along(dAnimal + tipLen, feetY + 0.13, 0.05)];
+      curve = new THREE.CatmullRomCurve3(branchPts);
+      let best = 0, bd = Infinity;
+      for (let q = 0; q <= 200; q++) { curve.getPointAt(q / 200, _a); const dd = _a.distanceToSquared(branchPts[3]); if (dd < bd) { bd = dd; best = q / 200; } }
+      rB = r0 + (r1 - r0) * Math.pow(best, 0.85);
+    }
+    parts.push(taperedTube(branchPts, r0, r1, rng, 8, 24, 0.06, TRUNK, 0.45));
+    // Forks: two side twigs (one rising on each side) and one beyond the animal, each ending in a leaf spray.
+    const sprayDir = { x: 0, y: 0.5, z: 0 };
+    const forks = [[0.3, 1, 0.36, 0.3, 0.2], [0.52, -1, 0.34, 0.26, 0.18], [0.97, 1, 0.3, 0.28, 0.2]];
+    for (const [u, sg, len, rise, sz] of forks) {
+      const p0 = curve.getPointAt(u);
+      const ux = hX * 0.7 + sideX * sg * 0.7, uz = hZ * 0.7 + sideZ * sg * 0.7;
+      const e = new THREE.Vector3(p0.x + ux * len, p0.y + rise, p0.z + uz * len);
+      parts.push(taperedTube([p0.clone(), new THREE.Vector3(p0.x + ux * len * 0.5, p0.y + rise * 0.35, p0.z + uz * len * 0.5), e], 0.016, 0.006, rng, 5, 6, 0.1, TRUNK));
+      sprayDir.x = ux; sprayDir.z = uz;
+      leafSpray(cards, e, sprayDir, rng, 9, sz);
+    }
+    const tip = curve.getPointAt(1);
+    sprayDir.x = hX; sprayDir.z = hZ;
+    leafSpray(cards, tip, sprayDir, rng, 7, 0.16);
+  } else if (perchType === 'water') {
     const gb = groundAt(a.back.x, a.back.z);
-    const topTrunk = Math.max(topY, gb) + (perchType === 'water' ? 0.9 : 1.15);
+    const topTrunk = Math.max(topY, gb) + 0.9;
     const lean = 0.25 + rng() * 0.2;
     const sideX = -dirBack.z, sideZ = dirBack.x;
     parts.push(taperedTube([
@@ -232,26 +407,15 @@ export function buildAnimalStation(st, animal, groundAt) {
       new THREE.Vector3(a.back.x + sideX * 0.05, gb + (topTrunk - gb) * 0.35, a.back.z + sideZ * 0.05),
       new THREE.Vector3(a.back.x + sideX * lean * 0.5 + dirBack.x * 0.1, gb + (topTrunk - gb) * 0.7, a.back.z + sideZ * lean * 0.5 + dirBack.z * 0.1),
       new THREE.Vector3(a.back.x + sideX * lean, topTrunk, a.back.z + sideZ * lean),
-    ], perchType === 'water' ? 0.075 : 0.13, 0.035, rng, 8, 10));
+    ], 0.075, 0.05, rng, 8, 10));
     // Arm: from the trunk out and slightly up to the animal, then a short tip beyond it.
-    const r = 0.042;
+    const r = 0.05;
     const armY = topY - r;
-    const t0 = new THREE.Vector3(a.back.x, armY - 0.5 - (perchType === 'water' ? 0.1 : 0.2), a.back.z);
+    const t0 = new THREE.Vector3(a.back.x, armY - 0.6, a.back.z);
     const t1 = new THREE.Vector3(a.back.x - dirBack.x * 0.45, armY - 0.28, a.back.z - dirBack.z * 0.45);
     const t2 = new THREE.Vector3(a.x, armY, a.z);
     const t3 = new THREE.Vector3(a.x - dirBack.x * 0.45 + sideX * 0.08, armY + 0.1, a.z - dirBack.z * 0.45 + sideZ * 0.08);
-    parts.push(taperedTube([t0, t1, t2, t3], 0.065, 0.022, rng, 7, 14));
-    // A couple of twigs and leaf clumps keep it from reading as a bare pole (nothing on the animal's line of sight).
-    const twigY = armY - 0.02;
-    parts.push(taperedTube([new THREE.Vector3(a.x + dirBack.x * 0.5, twigY - 0.1, a.z + dirBack.z * 0.5),
-      new THREE.Vector3(a.x + dirBack.x * 0.6 + sideX * 0.25, twigY + 0.15, a.z + dirBack.z * 0.6 + sideZ * 0.25),
-      new THREE.Vector3(a.x + dirBack.x * 0.7 + sideX * 0.55, twigY + 0.3, a.z + dirBack.z * 0.7 + sideZ * 0.55)], 0.022, 0.008, rng, 5, 5));
-    for (let i = 0; i < 7; i++) {
-      const k = i / 6;
-      parts.push(leafClump(a.back.x + sideX * (lean + (rng() - 0.5) * 1.3) + dirBack.x * (rng() - 0.5) * 0.6,
-        topTrunk + (rng() - 0.3) * 0.5 - k * 0.5, a.back.z + sideZ * (lean + (rng() - 0.5) * 1.3) + dirBack.z * (rng() - 0.5) * 0.6, 0.26 + rng() * 0.2, rng));
-    }
-    parts.push(leafClump(a.x + dirBack.x * 0.75 + sideX * 0.5, twigY + 0.34, a.z + dirBack.z * 0.75 + sideZ * 0.5, 0.2, rng));
+    parts.push(taperedTube([t0, t1, t2, t3], 0.085, 0.03, rng, 8, 14));
   } else if (perchType === 'trunk') {
     // Animal clings to a thick trunk: axis a little behind it, contact point on the surface, facing outward.
     const R = 0.3;
@@ -261,29 +425,37 @@ export function buildAnimalStation(st, animal, groundAt) {
       new THREE.Vector3(ax, gb - 0.3, az), new THREE.Vector3(ax + 0.03, gb + 2, az), new THREE.Vector3(ax - 0.04, gb + 4.2, az + 0.03),
       new THREE.Vector3(ax, gb + 6.5, az),
     ], R * 1.15, R * 0.55, rng, 12, 12));
-    // The cling spot lies on the trunk's surface, which is a little lower where it tapers: nudge in with the taper.
-    yaw = Math.atan2(-dirBack.x, -dirBack.z);
     parts.push(taperedTube([new THREE.Vector3(ax, gb + 3.3, az), new THREE.Vector3(ax + 0.5, gb + 3.7, az + 0.1), new THREE.Vector3(ax + 0.95, gb + 3.8, az + 0.15)], 0.05, 0.015, rng, 6, 6));
     parts.push(leafClump(ax + 0.9, gb + 3.85, az + 0.15, 0.3, rng));
   } else {
-    // Ground: a low log beside the animal, plus leaf litter and a faint sunfleck underneath.
-    const sx = -dirBack.z * a.side, sz = dirBack.x * a.side;
-    const logX = a.x + dirBack.x * 0.55 + sx * 0.95, logZ = a.z + dirBack.z * 0.55 + sz * 0.95;
-    const L = 1.5;
-    const g = new THREE.CylinderGeometry(0.15, 0.17, L, 9);
-    g.rotateZ(Math.PI / 2);
-    g.rotateY(Math.atan2(dirBack.x, dirBack.z) + 0.2);
-    g.translate(logX, groundAt(logX, logZ) + 0.1, logZ);
+    // Ground: leaf litter draped on the terrain (clear of the body) and a low log lying behind the animal, touching the ground.
+    const R = 1.6;
+    scatterLitter(cards, rng, surfaceAt, px, pz, R, 55, foot);
+    // Log parallel-ish to the body, on the side away from the visitor, beyond the footprint.
+    const ex = { x: cy, z: -sy }, ez = { x: sy, z: cy }; // local X / Z axes in world
+    const wx = -st.facing.x, wz = -st.facing.z;
+    const support = Math.abs(wx * ex.x + wz * ex.z) * foot.hx + Math.abs(wx * ez.x + wz * ez.z) * foot.hz;
+    const rl = 0.16, off = support + rl + 0.08;
+    const lcx = foot.x + wx * off, lcz = foot.z + wz * off;
+    const ang = yaw + 0.2, dx = Math.sin(ang), dz = Math.cos(ang), L = 1.6;
+    const e1 = { x: lcx + dx * L / 2, z: lcz + dz * L / 2 }, e2 = { x: lcx - dx * L / 2, z: lcz - dz * L / 2 };
+    const g1 = surfaceAt(e1.x, e1.z), g2 = surfaceAt(e2.x, e2.z), gm = surfaceAt(lcx, lcz);
+    const y1 = g1 + rl * 0.7, y2 = g2 + rl * 0.7;
+    const lift = Math.max(0, gm + rl * 0.7 - (y1 + y2) / 2);
+    const v1 = new THREE.Vector3(e1.x, y1 + lift, e1.z), v2 = new THREE.Vector3(e2.x, y2 + lift, e2.z);
+    const axis = v1.clone().sub(v2), len = axis.length();
+    const g = new THREE.CylinderGeometry(rl * 0.95, rl, len, 9);
+    g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), axis.normalize()));
+    g.translate((v1.x + v2.x) / 2, (v1.y + v2.y) / 2, (v1.z + v2.z) / 2);
     parts.push(paintVaried(g, BARK, rng, 0.25));
-    const litterMat = track(new THREE.MeshBasicMaterial({ map: getTexture('litter'), transparent: true, depthWrite: false, opacity: 0.95, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
-    root.add(track(groundDecal(null, 1.5, groundAt, a.x, a.z, litterMat)));
-    const flekMat = track(new THREE.MeshBasicMaterial({ map: getGlowTexture(), color: 0xffd9a0, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.12, fog: true, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
-    const fleck = track(groundDecal(null, 1.7, groundAt, a.x, a.z, flekMat));
-    fleck.position.y += 0.02;
-    fleck.renderOrder = 2;
-    root.add(fleck);
   }
 
+  if (cards.idx.length) {
+    const fm = track(createFoliageMaterial({ atlas: getAtlas(), alphaTest: 0.4, translucency: 0.9 }));
+    const cm = cardsMesh(cards, fm);
+    track(cm.geometry);
+    root.add(cm);
+  }
   if (parts.length) {
     const perchGeo = track(mergeGeometries(parts));
     parts.forEach((g) => g.dispose());
@@ -293,12 +465,7 @@ export function buildAnimalStation(st, animal, groundAt) {
     root.add(perchMesh);
   }
 
-  // --- The animal.
-  const obj = animal.object;
-  obj.position.set(px, perchType === 'ground' ? gAnimal : topY, pz);
-  obj.rotation.y = yaw;
-  obj.scale.multiplyScalar(scale);
-  root.add(obj);
+  console.info('[gallery] animal', st.bird.model, 'scale', +obj.scale.x.toFixed(2), 'extent', +ext.toFixed(2), 'footprint', +(hx * 2).toFixed(2), +(hz * 2).toFixed(2), 'minY', +(local.min.y - obj.position.y).toFixed(3), 'at', +a.x.toFixed(1), +a.z.toFixed(1), 'y', +obj.position.y.toFixed(2));
   const bodyH = (animal.height ?? 0.2) * scale;
   const bodyL = (animal.length ?? animal.height ?? 0.2) * scale;
   st.centerY = obj.position.y + bodyH * 0.5;
@@ -317,6 +484,7 @@ export function buildAnimalStation(st, animal, groundAt) {
   const phase = st.index * 1.7;
   return {
     root,
+    object: obj,
     setSeen(v) { seen = v; },
     /** Per frame: animal animation (when within range) and the pulsing, distance-faded cue. */
     update(dt, t, cam) {

@@ -7,6 +7,10 @@ import { resolveSpots } from '../atmosphere/spots.js';
  *  width: photo width (m); kind: 'post' | 'trunk' | 'floating'; radius: flora clearance around the base;
  *  viewDist: how far in front of the station the visitor is placed (m); interact: prompt radius (m).
  */
+/** Distance (m) from the animal to the camera pose of `?station=N` / teleports: perched birds / ground animals. */
+export const CAM_DIST = { perched: 1.8, ground: 2.0 };
+const EYE_HEIGHT = 1.65;
+
 const HABITATS = {
   ground: { offsets: [2.7, 3.3, 4, 2.3], height: 0.95, width: 0.95, kind: 'post', radius: 1.7, viewDist: 2.8, interact: 4.2 },
   understory: { offsets: [3.4, 4.2, 5, 3], height: 1.5, width: 1.05, kind: 'post', radius: 2.2, viewDist: 3.2, interact: 4.5 },
@@ -168,8 +172,8 @@ export function planStations({ terrain, birds, atmosphere, seed = 7, fauna }) {
   /** Habitat -> perch type and height above ground (m) of the animal. */
   function perchFor(habitat) {
     switch (habitat) {
-      case 'canopy': case 'sky': return { perch: 'branch', h: 3.3 + rng() * 0.5 };
-      case 'understory': return { perch: 'branch', h: 2.5 + rng() * 0.3 };
+      case 'canopy': case 'sky': return { perch: 'branch', h: 2.4 + rng() * 0.4 };
+      case 'understory': return { perch: 'branch', h: 1.9 };
       case 'trunk': return { perch: 'trunk', h: 2.4 + rng() * 0.4 };
       case 'water': return { perch: 'water', h: 1.1 };
       default: return { perch: 'ground', h: 0 };
@@ -181,36 +185,61 @@ export function planStations({ terrain, birds, atmosphere, seed = 7, fauna }) {
    * spot and the animal both read in one view (spot low in the foreground, animal beyond it).
    */
   function planAnimal(i, bird, habitat, t0, side) {
-    const { perch, h } = perchFor(habitat);
+    const pf = perchFor(habitat);
+    const perch = pf.perch;
+    let h = pf.h;
     const lat = i % 2 ? 1 : -1;
     const found = habitat === 'water' && bodies.length ? waterAnimal(t0, lat) : landAnimal(t0, side, perch, lat);
     if (!found) return null;
-    const { spot, ax, az, back, off } = found;
+    const { spot, ax, az, off } = found;
+    let back = found.back;
     const gy = ground(ax, az);
     // The visitor stands on the trail side of the spot, looking across it at the animal.
-    const vd = found.vd ?? Math.min(1.8, Math.max(1.2, off - 0.5));
+    const vd = found.vd ?? 0.9;
     const view = { x: spot.x + found.tx * vd, z: spot.z + found.tz * vd };
     let fx = view.x - ax, fz = view.z - az;
     const fl = Math.hypot(fx, fz) || 1;
     fx /= fl; fz /= fl;
     // The animal faces across the view rather than into the camera.
-    const yaw = Math.atan2(fx, fz) + lat * (0.85 + rng() * 0.35);
+    let yaw = Math.atan2(fx, fz) + lat * (0.85 + rng() * 0.35);
+    const af = Math.atan2(fx, fz);
+    if (perch === 'ground') {
+      // Broadside to the sight line, head toward the trail side, turned a little toward the visitor (~75 deg to the line of sight).
+      let px = -fz, pz = fx;
+      if (px * found.tx + pz * found.tz < 0) { px = -px; pz = -pz; }
+      const base = Math.atan2(px, pz);
+      let dlt = Math.atan2(fx, fz) - base;
+      dlt = Math.atan2(Math.sin(dlt), Math.cos(dlt));
+      yaw = base + Math.sign(dlt || 1) * 0.25;
+    } else if (perch === 'branch') {
+      // The tree holding the branch stands 1.2 m from the bird, behind it and ~65 deg off the line of sight, so the
+      // branch reads side-on with the forest behind the bird; the bird sits ~75 deg off the branch axis.
+      yaw = af + lat * (0.75 + rng() * 0.2);
+      for (const sg of [lat, -lat]) {
+        const bx = ax + Math.sin(af + sg * 2.0) * 1.2, bz = az + Math.cos(af + sg * 2.0) * 1.2;
+        back = { x: bx, z: bz };
+        if (terrain.water.streamDistance(bx, bz) > 1.2 && slopeOk(bx, bz)) break;
+      }
+      // Perch near eye level: the camera stands CAM_DIST.perched from the animal, 1.65 m above its own ground.
+      const cx = ax + fx * CAM_DIST.perched, cz = az + fz * CAM_DIST.perched;
+      h = Math.min(2.2, Math.max(1.6, ground(cx, cz) + EYE_HEIGHT + 0.05 - gy));
+    }
     const st = {
       index: i, bird, habitat, kind: 'animal', x: ax, z: az, groundY: gy, centerY: gy + h + (perch === 'ground' ? 0.25 : 0.2),
       width: 1, spot: { x: spot.x, z: spot.z },
       animal: { x: ax, z: az, yaw, perch, perchHeight: h, back, side: lat },
       facing: { x: fx, z: fz }, view, interact: 6, clearance: [],
     };
-    st.clearance.push({ x: spot.x, z: spot.z, radius: 1.5 }, { x: ax, z: az, radius: perch === 'ground' ? 1.7 : 1.5 },
+    st.clearance.push({ x: spot.x, z: spot.z, radius: 1.5 }, { x: ax, z: az, radius: 2.1 },
       { x: back.x, z: back.z, radius: 1.1 }, { x: view.x, z: view.z, radius: 1.3 });
     const vx = ax - view.x, vz = az - view.z, vl = Math.hypot(vx, vz);
-    for (let d = 1.7; d < vl - 1; d += 1.7) st.clearance.push({ x: view.x + (vx / vl) * d, z: view.z + (vz / vl) * d, radius: 1.3 });
+    for (let d = 1.0; d < vl - 0.5; d += 1.0) st.clearance.push({ x: view.x + (vx / vl) * d, z: view.z + (vz / vl) * d, radius: 1.5 });
     return st;
   }
 
   /** Spot beside the trail and an animal spot 3-5 m from it; `tx, tz` = unit vector spot -> trail. */
   function landAnimal(t0, side, perch, lat) {
-    const dists = perch === 'ground' ? [3.3, 4.0, 3.0] : [3.6, 3.2, 4.2];
+    const dists = perch === 'ground' ? [2.3, 2.55, 2.2] : [3.0, 3.4, 2.6];
     const angs = [0.5 * lat, -0.5 * lat, 0.25 * lat, -0.25 * lat, 0.8 * lat];
     for (let k = 0; k <= 8; k++) {
       const t = t0 + (k === 0 ? 0 : (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.008);

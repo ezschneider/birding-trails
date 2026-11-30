@@ -106,4 +106,28 @@ for (const id of ids) {
   console.log(`${dir}/notebook.png`);
   await page.close();
 }
+// Orbit shots around every modelled animal (set ORBIT=0 to skip): 6 azimuths, a low grazing shot and a high 3/4 shot.
+// They expose floating or buried animals and perches that do not attach to a trunk.
+if (process.env.ORBIT !== '0') {
+  for (const id of ids) {
+    for (let n = 1; n <= 6; n++) {
+      page = await open(`${BASE_URL}#/${id}?station=${n}&orbit=0&orbitDist=3&orbitElev=8&clean=1`);
+      await ready(page);
+      const info = await page.evaluate((k) => ({ animal: window.__stations[k - 1].kind === 'animal', ground: window.__stations[k - 1].animal?.perch === 'ground' }), n);
+      if (info.animal) {
+        const dir = path.join('shots', id, `station-${n}-orbit`);
+        fs.mkdirSync(dir, { recursive: true });
+        const views = [0, 60, 120, 180, 240, 300].map((d) => [`az${d}`, { deg: d, dist: 3, elev: info.ground ? 14 : 4 }]);
+        views.push(['low', { deg: 30, dist: 2.6, elev: -60 }], ['high', { deg: 30, dist: 3.4, elev: 45 }]);
+        for (const [name, o] of views) {
+          await page.evaluate((v) => window.__setOrbit(v), o);
+          await page.waitForTimeout(700);
+          await page.screenshot({ path: `${dir}/${name}.png`, timeout: 300000 });
+          console.log(`${dir}/${name}.png`);
+        }
+      }
+      await page.close();
+    }
+  }
+}
 await browser.close();

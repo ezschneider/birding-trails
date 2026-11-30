@@ -27,7 +27,7 @@ const GENERIC = { size: 1, sheen: 0 };
 const seedOf = (rng) => Math.floor(rng() * 1e6) + 1;
 
 export default {
-  'seven-colored-tanager': (rng) => animate(createPasserine(rng, TANAGER), { seed: seedOf(rng), activity: 1, glanceDistance: 5 }, { displayScale: 1.6 }),
-  tegu: (rng) => animate(createLizard(rng, { tailLength: 0.9 }), { seed: seedOf(rng), glanceDistance: 4 }, { displayScale: 1 }),
+  'seven-colored-tanager': (rng) => animate(createPasserine(rng, TANAGER), { seed: seedOf(rng), activity: 1, glanceDistance: 5 }, { displayScale: 2 }),
+  tegu: (rng) => animate(createLizard(rng, { tailLength: 0.9 }), { seed: seedOf(rng), glanceDistance: 4 }, { displayScale: 1.2 }),
   'generic-passerine': (rng) => animate(createPasserine(rng, GENERIC), { seed: seedOf(rng) }, { displayScale: 1.6 }),
 };

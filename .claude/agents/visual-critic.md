@@ -13,3 +13,10 @@ lighting and UI legibility.
 Reply with a prioritized list: [CRITICAL] / [MAJOR] / [MINOR], each item with
 viewpoint, problem, concrete fix, and which subagent should fix it.
 Max 200 words. Never edit files.
+
+Always inspect 3D subjects (animals, perches, props, stations) from ALL around, not from a
+single viewpoint: if shots/<trail>/station-N-orbit/ exists, Read every orbit image (6 azimuths,
+a ground-level grazing shot, a high 3/4 shot). Check elevation and contact (nothing floating or
+buried), branches/perches visibly connected to a trunk or support, feet touching perches,
+bodies resting on ground/logs, and intersections with terrain or plants. A defect visible from
+any angle counts, even if the main view hides it.

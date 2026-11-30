@@ -88,7 +88,7 @@ async function route() {
   setScatterQuality(quality); // flora cell size, baking and LOD collapse follow the quality level
   if (token !== routeToken) return;
   const world = createWorld(trail, app, {
-    view, station, birds, fauna, tourSpeed, quality, bench: benchTime, dynamicResolution: params.get('dynres') !== '0',
+    view, station, orbit: params.has('orbit') ? { deg: +params.get('orbit') || 0, dist: +params.get('orbitDist') || 3, elev: +(params.get('orbitElev') ?? 10) } : null, birds, fauna, tourSpeed, quality, bench: benchTime, dynamicResolution: params.get('dynres') !== '0',
   });
   const { tour, audio, controls } = world;
   const isTouch = world.touch;
