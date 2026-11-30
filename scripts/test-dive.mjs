@@ -33,7 +33,7 @@ await page.keyboard.press('Escape');
 await page.waitForSelector('.menu[role="dialog"]', { timeout: 5000 });
 check(await page.evaluate(() => { const r = document.querySelector('.menu .nb-panel').getBoundingClientRect(); return Math.abs(r.left + r.width / 2 - innerWidth / 2) < 2 && Math.abs(r.top + r.height / 2 - innerHeight / 2) < 4; }), 'Esc opens a centered settings dialog');
 await page.screenshot({ path: 'shots/hud-menu-1440.png' });
-await page.getByRole('button', { name: /voltar ao mapa/i }).click();
+await page.getByRole('button', { name: /sair da trilha/i }).click();
 await page.waitForFunction(() => location.hash === '#/' || location.hash === '', null, { timeout: 60000 });
 await page.waitForSelector('.map-plate img', { timeout: 60000 });
 check(await page.locator('canvas.scene').count() === 0, 'back on the landing page, canvas gone');

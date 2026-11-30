@@ -90,7 +90,8 @@ export default {
     howTo: 'Como jogar',
     howToDesktop: 'W A S D ou as setas andam, Shift corre e o mouse olha ao redor. Perto de uma moldura, E abre a foto. Tab abre o caderno de campo e Esc abre este menu.',
     howToTouch: 'Arraste à esquerda para andar e à direita para olhar. Toque no aviso perto de uma moldura para ver a foto. Tocar e arrastar pausa o passeio guiado.',
-    backToMap: 'Voltar ao mapa',
+    resume: 'Continuar caminhando',
+    leaveTrail: 'Sair da trilha',
   },
   gallery: {
     prompt: 'Pressione E / toque para ver a foto',

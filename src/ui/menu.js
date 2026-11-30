@@ -120,13 +120,14 @@ export function createMenu(root, { ui, world, isTouch, tourOn, setTourOn, tourPa
     panel.appendChild(el('p', 'menu-howto', t(isTouch ? 'menu.howToTouch' : 'menu.howToDesktop')));
 
     const actions = el('div', 'menu-actions');
-    const back = el('button', 'menu-back', t('menu.backToMap'));
-    back.type = 'button';
-    back.addEventListener('click', () => { ui.closeModal(false); onBack(); });
-    const home = el('button', 'menu-home', t('trail.backHome'));
-    home.type = 'button';
-    home.addEventListener('click', () => { ui.closeModal(false); onHome(); });
-    actions.append(back, home);
+    // Primary action resumes the walk (same as Esc); the quiet link leaves the trail back to its map on the landing page.
+    const resume = el('button', 'menu-back', t('menu.resume'));
+    resume.type = 'button';
+    resume.addEventListener('click', () => ui.closeModal());
+    const leave = el('button', 'menu-home', t('menu.leaveTrail'));
+    leave.type = 'button';
+    leave.addEventListener('click', () => { ui.closeModal(false); onBack(); });
+    actions.append(resume, leave);
     panel.append(actions, close);
 
     node.appendChild(panel);
