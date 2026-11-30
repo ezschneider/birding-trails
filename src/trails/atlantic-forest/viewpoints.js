@@ -40,5 +40,5 @@ export default [
   { relative: true, position: at(bridgeView, 3.4), target: at(c, -0.3) },
   { relative: true, position: at(streamHigh, 4.5), target: at(c, 1.3) },
   { relative: true, position: at(clearingCam, 1.6), target: { x: clearing.x + SUN.x * 6, y: 4, z: clearing.z + SUN.z * 6 } },
-  { relative: true, position: { x: -125, y: 16, z: -44 }, target: { x: 12, y: -4, z: 50 } },
+  { relative: true, position: { x: -125, y: 34, z: -44 }, target: { x: 12, y: -2, z: 50 } },
 ];

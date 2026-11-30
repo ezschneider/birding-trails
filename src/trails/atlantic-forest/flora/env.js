@@ -103,7 +103,7 @@ export function createEnv(ctx, terrain) {
 
   const views = viewpoints.map((p) => p.position);
   // Extra clear radius per viewpoint: raised cameras (3-5 m) and the rim overview need open space around them.
-  const viewPad = viewpoints.map((p, i) => (i === 5 ? 32 : p.position.y > 3 ? 2.5 : 1.5));
+  const viewPad = viewpoints.map((p, i) => (i === 5 ? 52 : p.position.y > 3 ? 2.5 : 1.5));
   /** Distance to the closest viewpoint camera position. */
   // Photo stations are planned before the flora: plants keep clear of their frame, post and sight line.
   const discs = ctx?.stationClearance ?? [];

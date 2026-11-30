@@ -59,28 +59,54 @@ public/trails/atlantic-forest/
 ```json
 {
   "id": "saira-sete-cores",
+  "kind": "bird",
+  "model": "seven-colored-tanager",
   "file": "saira-sete-cores.jpg",
   "commonName": "Saíra-sete-cores",
   "scientificName": "Tangara seledon",
-  "location": "Domingos Martins, ES",
-  "date": "2025-08-14",
-  "note": "Texto curto opcional sobre a foto.",
+  "location": "Parque Municipal, Domingos Martins, ES",
+  "date": "2026-06-19",
+  "note": "",
   "habitat": "canopy",
-  "song": "saira-sete-cores.mp3"
+  "song": "saira-sete-cores.mp3",
+  "conservation": "Pouco preocupante (IUCN)",
+  "facts": [
+    "É endêmica da Mata Atlântica...",
+    "O nome vem da plumagem...",
+    "Come principalmente frutos pequenos e insetos..."
+  ]
 }
 ```
 
 | Campo | O que é |
 |---|---|
 | `id` | Identificador único, sem espaços nem acentos (ex.: `saira-sete-cores`). Usado para salvar o progresso do caderno de campo. |
+| `kind` | Tipo de animal: `bird` (ave), `reptile` (réptil) etc. Define o ícone na ficha e no caderno. |
+| `model` | Modelo 3D que aparece no ponto de observação (ex.: `seven-colored-tanager`, `tegu`, `generic-passerine`). Sem `model`, a estação mostra a foto numa placa de madeira. |
 | `file` | Nome do arquivo da foto dentro de `photos/`. |
 | `commonName` | Nome popular, como aparece para o visitante. |
 | `scientificName` | Nome científico (aparece em itálico). |
 | `location` | Onde a foto foi feita. |
-| `date` | Data no formato `AAAA-MM-DD` (o site mostra como "14 de agosto de 2025"). |
+| `date` | Data no formato `AAAA-MM-DD` (o site mostra como "19 de junho de 2026"). |
 | `note` | Texto curto opcional. Pode deixar `""`. |
 | `habitat` | Onde a estação fica na trilha (veja abaixo). |
 | `song` | Nome do `.mp3` dentro de `songs/`. Opcional: pode omitir ou deixar `""`. |
+| `conservation` | Status de conservação, mostrado na ficha (ex.: "Pouco preocupante (IUCN)"). |
+| `facts` | Lista de curiosidades, mostrada na ficha quando o visitante se aproxima. |
+| `camera` | Opcional. Só use para corrigir os dados técnicos lidos da foto (veja abaixo). |
+
+**Dados da câmera (EXIF):** câmera, lente, distância focal, abertura, velocidade e ISO são
+lidos automaticamente do próprio `.jpg` a cada build (`scripts/exif.mjs`, que gera
+`photos/exif.json`) e aparecem na borda direita do quadro. Coordenadas de GPS nunca são
+publicadas. Se quiser corrigir algum valor, adicione na entrada:
+
+```json
+"camera": { "lens": "FE 200-600mm F5.6-6.3 G OSS", "iso": "ISO 1250" }
+```
+
+**Modelos 3D disponíveis hoje:** `seven-colored-tanager` (saíra-sete-cores), `tegu` (teiú) e
+`generic-passerine` (pássaro genérico). Novos modelos são gerados por código em
+`src/trails/<trilha>/fauna/` usando o kit `src/engine/fauna-kit/`.
 
 **Valores de `habitat`:**
 
@@ -96,9 +122,16 @@ public/trails/atlantic-forest/
 As estações aparecem **na ordem do `birds.json`** ao longo da trilha. A exceção são as de
 `water`, que ficam onde a trilha encontra o córrego.
 
-**Substituindo os exemplos:** as 6 aves atuais são exemplos com imagens provisórias (cor
-sólida + nome). Basta sobrescrever o `.jpg` com a sua foto, de preferência com o mesmo nome,
-e ajustar os textos no `birds.json`. As miniaturas antigas são regeneradas no próximo build.
+**Substituindo os exemplos:** as estações 1 (saíra-sete-cores) e 2 (teiú) já têm suas fotos
+reais. As estações 3 a 6 ainda são exemplos com imagens provisórias (cor sólida + nome). Basta
+sobrescrever o `.jpg` com a sua foto, de preferência com o mesmo nome, e ajustar os textos no
+`birds.json`. As miniaturas são regeneradas no próximo build.
+
+**Como o visitante vê cada animal:** na beira da trilha há um ponto de observação (uma estaca
+com o emblema de binóculo). O animal fica perto dele: as aves pousadas num galho, os répteis
+no chão, com pequenos movimentos naturais. Quem se aproxima vê a **ficha** do animal, com
+curiosidades e status de conservação. Com `E` (ou um toque), a foto abre como um **quadro**:
+passe-partout branco, com a borda direita mais larga trazendo os dados da câmera.
 
 **Capa da trilha:** `cover.jpg` hoje é uma imagem renderizada da própria cena. Se você
 colocar a sua, ela nunca será sobrescrita: o script `scripts/cover.mjs` só regenera a capa
@@ -159,6 +192,8 @@ O visitante anda na trilha e um pouco fora dela (até ~10 m), sem paredes visív
 
 - `#/atlantic-forest?view=3`: abre num dos 6 pontos de vista fixos (1 a 6)
 - `?station=2&open=1`: vai até a estação 2 e abre a foto; `&notebook=1` abre o caderno
+- `?station=1&orbit=60`: olha o animal da estação 1 a partir de outro ângulo (para conferir galhos e apoio)
+- `?fauna=tegu`: mostra só o modelo 3D, num ponto neutro (para ajustar modelos)
 - `?bench=1`: caminhada automática de 30 s com relatório de fps, p99 e draw calls
   (`&quality=low|medium|high` força a qualidade)
 

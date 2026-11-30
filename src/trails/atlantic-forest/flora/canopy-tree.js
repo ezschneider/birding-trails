@@ -256,7 +256,7 @@ export function buildCanopyTrees(env) {
     bounds: env.terrain.bounds, heightAt: env.groundAt, zones: env.zones, zoneDensity: { near: 0, mid: 0, far: 1 },
     count: Math.round(2600 * env.k), rng: 4601, minSpacing: 5, slopeMax: 0.85, scaleRange: [0.8, 1.5], scaleYRange: [0.8, 1.15],
     densityAt: (x, z) => 0.25 + 0.75 * grove(x, z) * open(x, z),
-    avoid: (x, z) => env.streamD(x, z) < 4,
+    avoid: (x, z) => env.streamD(x, z) < 4 || env.viewD(x, z) < 3.2,
   });
   for (const t of dTrees) {
     const r = rng(), vi = r < 0.5 ? 0 : r < 0.97 ? 1 : 2;

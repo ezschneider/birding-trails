@@ -1,13 +1,48 @@
 # Adding a trail
 
-1. Create `src/trails/<id>/` with `index.js` exporting the trail contract
-   (`id, titleKey, buildTerrain, buildFlora, atmosphere, audio, viewpoints, dataUrl`).
-2. Register it in `src/trails/index.js` with a lazy `load: () => import('./<id>/index.js')`.
-3. Add strings to `src/i18n/pt-BR.js` and photos/data under `public/trails/<id>/`.
+Checklist (validated by scaffolding a throwaway flat trail from scratch; the minimal version is ~100 lines in 5 files):
 
-## buildTerrain contract
+1. Create `src/trails/<id>/` with `index.js` exporting the trail contract (default export):
 
-`buildTerrain(ctx)` returns `{ heightAt, trailCurve, water, bounds, meshes, colorAt? }`.
+   | key | required | notes |
+   | --- | --- | --- |
+   | `id`, `titleKey` | yes | `id` = folder = URL hash (`#/<id>`) = `public/trails/<id>/`; `titleKey` is an i18n key |
+   | `buildTerrain(ctx)` | yes | see below |
+   | `buildFlora(ctx, terrain)` | yes | `ctx = { quality, stationClearance }`; see "Flora contract" |
+   | `atmosphere` | yes | preset object, every key optional (schema in `engine/atmosphere/state.js`; `{}` works) |
+   | `audio` | yes | data preset, every key optional (`{}` = engine defaults, see `engine/audio/index.js`) |
+   | `viewpoints` | yes | 6 entries, used as the screenshot set (`?view=N`) |
+   | `dataUrl` | yes | `'trails/<id>/photos/birds.json'` (relative to `public/`) |
+   | `fauna` | no | `{ [modelId]: (rng) => Animal }`, see "Fauna kit" |
+   | `backdrop`, `stationStyle`, `corridor` | no | see "Backdrop" / "Photo stations" |
+
+2. Register it in `src/trails/index.js` (the engine never imports it; `main.js` and the home screen read the registry):
+
+   ```js
+   { id: '<id>', titleKey: 'trails.<camelId>.title', cover: 'trails/<id>/cover.jpg',
+     dataUrl: 'trails/<id>/photos/birds.json', load: () => import('./<id>/index.js') },
+   ```
+
+   The `load` call makes the trail its own Vite chunk: opening another trail never fetches it (verify in the build output:
+   `dist/assets/<id>-*.js`).
+3. Add `trails.<camelId>.title` (and any other visitor text) to `src/i18n/pt-BR.js`. Visitor-facing strings live only there.
+4. Create `public/trails/<id>/photos/birds.json` (fields below), then generate placeholder images and the cover for every
+   entry whose file is missing (run it where Node exists, i.e. in Docker; it only creates missing files):
+   `docker compose run --rm build node scripts/make-placeholders.mjs`. Real photos go in `photos/`, songs in `songs/`
+   (`public/trails/<id>/songs/<song>.mp3`, optional). `npm run build` then also writes `photos/exif.json` and `photos/thumbs/`
+   (see EXIF below); thumbnails are required by the scene, so run the build (or `npm run thumbs`) before opening the trail
+   from a clean checkout.
+5. Verify: `docker compose run --rm build`; `docker compose up -d dev`; open `#/<id>`, `#/<id>?station=1`,
+   `#/<id>?station=N&open=1` and `#/<id>?view=1..6`. The home screen must show one more card.
+
+## Trail terrain: required shape
+
+`buildTerrain(ctx)` is called once and must return an object with at least `heightAt`, `trailCurve`, `trail`, `water`, `bounds`
+and `meshes` (`groundAt` and `colorAt` are strongly recommended). **`water` is always required even without a stream**: station
+placement calls `terrain.water.streamDistance`, so a dry trail returns `createWater([])` (empty bodies, `Infinity` distances).
+`crossing`, `surface` and `lodFocus` are optional.
+
+### Composing it
 Compose it from the engine terrain kit (`src/engine/terrain/`):
 
 ```js
@@ -16,15 +51,20 @@ const stream = createStream({ points, width, rawHeightAt });               // wa
 const water = createWater([stream]);
 const crossing = buildCrossing(trail, stream, { type: 'bridge' });         // crossing.js ('stones' also)
 const heightAt = makeHeightSampler(rawHeightAt, { trail, water, decks: [crossing?.deck] });
-return { heightAt, trailCurve: trail.curve, trail, water, bounds, meshes: [...water.meshes, crossing.mesh] };
+return { heightAt, groundAt: heightAt.ground, trailCurve: trail.curve, trail, water, crossing, bounds,
+  meshes: [...water.meshes, crossing.mesh] };   // crossing is null without a stream: guard crossing?.mesh
 ```
+
+`heightAt` includes walkable decks; `groundAt` (= `heightAt.ground`) is the bare terrain used for the visible mesh, planting
+and stations. A flat trail is just `rawHeightAt = () => 0` with `createTrail` and `createWater([])`.
 
 `world.js` builds the ground via `buildTerrainMesh(heightAt, bounds, { quality, colorAt })`,
 adds `meshes`, calls `water.update(elapsed)` every frame and uses `heightAt` for collision.
 
 ## Viewpoints
 
-`{ position, target, relative? }`. With `relative: true`, `y` is an offset above `heightAt`.
+`{ position, target, relative? }`, six per trail. With `relative: true`, `y` is an offset above `heightAt`. They are evaluated
+when the module loads, so a viewpoints file typically calls `buildTerrain()` again (or derives points from `trailCurve.getPointAt(u)`).
 
 ## Flora kit (`src/engine/flora-kit/`)
 
@@ -48,6 +88,13 @@ material lights both sides. Import from `flora-kit/index.js`; every param is opt
   lodDistance, cullDistance})` - K seeded variants plus an optional simplified far LOD.
 - `createFloraMaterial({vertexColors, roughness, translucency, lambert})` - plain standard material
   (kept patchable via `onBeforeCompile` for fog/wind).
+
+### Flora contract
+
+`buildFlora(ctx, terrain)` returns an `Object3D[]` (the layers' `group`s) with extra properties the world uses:
+`update(cameraPosition)` (per-frame LOD/culling), `colliders: {x, z, radius}[]` (may be empty), `dispose()`
+(and optionally `setQuality(q)`). Always respect `ctx.stationClearance` in the `avoid` callbacks. Smallest working example:
+one `createSpecies` + `scatter` + `toInstancedMeshes` per generator (grass tuft, rock) with `createFloraMaterial({ vertexColors: true })`.
 
 Placement (`src/engine/scatter.js`):
 
@@ -120,7 +167,9 @@ stands, `spot` = marker position, `animal` = placement details.
 
 | key | notes |
 | --- | --- |
-| `id`, `file`, `commonName`, `scientificName`, `location`, `date` (YYYY-MM-DD), `habitat`, `song`, `note` | as before |
+| `id`, `file`, `commonName`, `scientificName` | required (`file` is a name inside `photos/`) |
+| `location`, `date` (YYYY-MM-DD), `song` (file in `songs/`, or empty), `note` | optional text |
+| `habitat` | `ground`, `understory`, `trunk`, `canopy`, `water`, `clearing`, `open-field` or `sky` (unknown values fall back to `ground`); picks the station recipe and the animal perch |
 | `kind` | optional: `bird` (default), `reptile`, `mammal`, `amphibian`, `fish`, `insect`; icon and label on the card and in the notebook |
 | `model` | optional: id in the trail's `fauna` map |
 | `conservation` | optional, e.g. `"Pouco preocupante (IUCN)"` |
@@ -147,7 +196,12 @@ order). Trail-specific hooks:
 - Clearings for the `clearing` habitat come from `trail.atmosphere.shafts.spots`.
 - Thumbnails: `scripts/thumbs.mjs` writes `photos/thumbs/<file>` (800 px wide); the scene only loads those, the full photo
   loads when the overlay opens. Photos keep their natural aspect ratio everywhere.
-- Debug URL params: `?station=N` (camera in front of station N), `&open=1` (overlay), `&notebook=1` (field notebook).
+- Debug URL params: `?station=N` (camera in front of station N), `&open=1` (overlay), `&notebook=1` (field notebook),
+  `&clean=1` (hide the UI), `?view=N` (viewpoint N).
+- **Orbit shots**: `?station=N&orbit=<deg>&orbitDist=3&orbitElev=8` puts the camera on a circle around the animal (`deg` = azimuth,
+  `orbitDist` metres, `orbitElev` degrees). `window.__setOrbit({deg, dist, elev})` re-poses it live; `scripts/shots.mjs` uses it to write
+  `shots/<id>/station-N-orbit/` (6 azimuths + a low and a high shot) for every station that has a `model` (`ORBIT=0` skips).
+  Check each new model with these before shipping.
 
 ## Adaptive terrain (`terrain/adaptive.js`, `heightfield.js`)
 
