@@ -1,6 +1,6 @@
 /**
- * The full-screen "map cover" shown while a trail loads and while the dive starts: the topo image (with the trail line
- * and station dots of the card's SVG overlay) on paper, a thin mono progress line at the bottom (never a spinner).
+ * The full-screen "map cover" shown while a trail loads and while the dive starts: the topo image (the dashed trail and the
+ * station dots are baked into it, exactly as the canvas draws them) on paper, a thin mono progress line at the bottom (never a spinner).
  * It carries the shared `view-transition-name: trail-map`, so the card's map morphs into it.
  * Styles are injected by this module (it must not depend on the landing page CSS).
  */
@@ -38,8 +38,8 @@ export function ensureMapStageStyle() {
 /**
  * @param {HTMLElement} root
  * @param {{src?: string, plate?: Element|null, data?: {viewBox: string, path: string, stations?: {x:number,y:number}[]}, label?: string}} [o]
- *   src: topo image URL; plate: the card's `.map-plate` (its image URL and SVG overlay are copied so the first frame equals
- *   the card); data: `topo-path.json` content, used when there is no plate; label: progress text
+ *   src: topo image URL; plate: the card's `.map-plate` (its image URL is copied so the first frame equals
+ *   the card); data: unused (kept for call compatibility); label: progress text
  * @returns {{
  *   el: HTMLElement,
  *   ready: Promise<void>,
@@ -65,30 +65,6 @@ export function createMapStage(root, o = {}) {
   const src = o.src ?? plateImg?.currentSrc ?? plateImg?.src ?? '';
   if (src) img.src = src;
   el.appendChild(img);
-  const plateSvg = o.plate?.querySelector('svg');
-  if (plateSvg && plateSvg.getAttribute('viewBox')) {
-    const svg = plateSvg.cloneNode(true);
-    svg.setAttribute('class', 'stage-svg');
-    el.appendChild(svg);
-  }
-  else if (o.data?.viewBox && o.data.path) {
-    const NS = 'http://www.w3.org/2000/svg';
-    const svg = document.createElementNS(NS, 'svg');
-    svg.setAttribute('class', 'stage-svg');
-    svg.setAttribute('viewBox', o.data.viewBox);
-    svg.setAttribute('preserveAspectRatio', 'xMidYMid slice');
-    const path = document.createElementNS(NS, 'path');
-    path.setAttribute('class', 'map-trail');
-    path.setAttribute('d', o.data.path);
-    svg.appendChild(path);
-    for (const st of o.data.stations ?? []) {
-      const c = document.createElementNS(NS, 'circle');
-      c.setAttribute('class', 'map-station');
-      c.setAttribute('cx', st.x); c.setAttribute('cy', st.y); c.setAttribute('r', '5');
-      svg.appendChild(c);
-    }
-    el.appendChild(svg);
-  }
   const prog = document.createElement('div');
   prog.className = 'stage-progress';
   prog.setAttribute('role', 'status');

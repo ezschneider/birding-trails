@@ -173,7 +173,7 @@ const TERRAIN_FRAG = /* glsl */ `
 
     // ---- stream bed in blue (under the ribbon, so the water reads from the first frame) ----
     float bed = 1.0 - smoothstep( uTopoParams.y * 0.72, uTopoParams.y * 0.8, streamD );
-    c = mix( c, uTopoStream, bed * smoothstep( 0.0, 0.5, m ) );
+    c = mix( c, uTopoStream, bed * smoothstep( 0.0, 0.5, m ) * ( 1.0 - smoothstep( 0.6, 0.9, m ) ) ); // the ribbon carries the blue at the map end (its ends fade out)
 
     // ---- dashed ink trail and station dots: the map furniture, ink fades as the terrain turns real ----
     #ifdef TOPO_SURFACE
@@ -196,6 +196,15 @@ const TERRAIN_FRAG = /* glsl */ `
       }
     }
 
+    // the terrain ends in a straight cut: while the map is on screen it dissolves into plain paper (= the clear colour)
+    #ifdef TOPO_SURFACE
+      {
+        vec2 buv = ( wxz - uTopoBounds.xy ) * uTopoBounds.zw;
+        float edge = smoothstep( 0.0, 0.08, min( min( buv.x, 1.0 - buv.x ), min( buv.y, 1.0 - buv.y ) ) );
+        c = mix( uTopoPaper, c, mix( 1.0, edge, smoothstep( 0.1, 0.5, m ) ) );
+      }
+    #endif
+
     gl_FragColor.rgb = c;
   }
 `;
@@ -210,6 +219,7 @@ const WATER_FRAG = /* glsl */ `
     col = mix( col, skyCol, up * 0.85 );
     col = mix( col, uTopoStream * 0.6, up * 0.3 );
     gl_FragColor.rgb = mix( col, uTopoStream, smoothstep( 0.0, 0.6, uTopoMix ) ); // flat blue at high mix: no glint or fresnel
+    gl_FragColor.a *= 1.0 - vEnd * smoothstep( 0.6, 0.9, uTopoMix ); // the stream fades into the paper at its open ends
   }
 `;
 
@@ -275,6 +285,12 @@ export function applyTopo(material, opts = {}) {
 const FOLIAGE_VERT_DECL = /* glsl */ `
 uniform float uTopoMix;
 uniform vec4 uTopoNear;
+uniform vec2 uTopoGrow; // growth window inside a plant's own appearance: smoothstep(x, y, progress); y <= x = whole window
+uniform sampler2D uTopoMap; // distance map of the ground (r = metres to the trail / 8); a 1x1 "far" texture when absent
+uniform vec4 uTopoBounds;
+uniform float uTopoTrailGuard; // 1 = keep growth off the trail and the station dots until the end of the dive
+uniform vec3 uTopoStations[ 16 ];
+uniform float uTopoStationCount;
 varying float vTopoAppear;
 varying vec3 vTopoW;
 varying float vTopoOD;
@@ -297,7 +313,19 @@ const FOLIAGE_VERT = /* glsl */ `
     // per-instance threshold: the mix value below which this plant starts to grow back
     vTopoOD = distance( topoOW, uTopoNear.xyz );
     vTopoAppear = 1.0 - 0.9 * topoHash21( floor( topoOW.xz * 3.0 ) + 17.0 );
-    float topoG = smoothstep( 0.0, 1.0, clamp( ( vTopoAppear - uTopoMix ) / min( 0.3, vTopoAppear ), 0.0, 1.0 ) );
+    if ( uTopoTrailGuard > 0.5 && uTopoMix > 0.0 ) {
+      // plants on the trail, within 4 m of it or of a station dot only grow back once the map phase is over (mix < 0.35)
+      float topoNear = 0.0;
+      vec2 topoUv = ( topoOW.xz - uTopoBounds.xy ) * uTopoBounds.zw;
+      if ( topoUv.x > 0.0 && topoUv.y > 0.0 && topoUv.x < 1.0 && topoUv.y < 1.0 ) topoNear = 1.0 - smoothstep( 3.0, 5.0, texture2D( uTopoMap, topoUv ).r * 8.0 );
+      for ( int i = 0; i < 16; i++ ) {
+        if ( float( i ) >= uTopoStationCount ) break;
+        topoNear = max( topoNear, 1.0 - smoothstep( 3.0, 5.0, distance( topoOW.xz, uTopoStations[ i ].xy ) ) );
+      }
+      vTopoAppear = mix( vTopoAppear, min( vTopoAppear, 0.35 ), topoNear );
+    }
+    float topoU = clamp( ( vTopoAppear - uTopoMix ) / min( 0.3, vTopoAppear ), 0.0, 1.0 );
+    float topoG = uTopoGrow.y > uTopoGrow.x ? smoothstep( uTopoGrow.x, uTopoGrow.y, topoU ) : smoothstep( 0.0, 1.0, topoU );
     #ifdef USE_INSTANCING
       transformed = topoO + ( transformed - topoO ) * mix( 0.0, 1.0, topoG );
     #endif
@@ -311,6 +339,7 @@ const FOLIAGE_VERT = /* glsl */ `
 
 const FOLIAGE_FRAG_DECL = /* glsl */ `
 uniform vec4 uTopoNear;
+uniform vec2 uTopoGrow;
 varying float vTopoAppear;
 varying vec3 vTopoW;
 varying float vTopoOD;
@@ -329,7 +358,8 @@ const FOLIAGE_FRAG = /* glsl */ `
     if ( topoNk < 0.999 && topoHash31( floor( vTopoW * 40.0 ) ) > topoNk ) discard;
   }
   if ( uTopoMix > 0.0 ) {
-    float topoG = smoothstep( 0.0, 1.0, clamp( ( vTopoAppear - uTopoMix ) / min( 0.3, vTopoAppear ), 0.0, 1.0 ) );
+    float topoU = clamp( ( vTopoAppear - uTopoMix ) / min( 0.3, vTopoAppear ), 0.0, 1.0 );
+    float topoG = uTopoGrow.y > uTopoGrow.x ? smoothstep( uTopoGrow.x, uTopoGrow.y, topoU ) : smoothstep( 0.0, 1.0, topoU );
     // dissolve: a fine world-space dither carries the plant in while it also grows from its base
     if ( topoG <= 0.001 ) discard;
     #ifndef USE_INSTANCING
@@ -339,6 +369,11 @@ const FOLIAGE_FRAG = /* glsl */ `
     #endif
   }
 `;
+
+const GROW_DEFAULT = new THREE.Vector2(0, 0);
+const GROW_DEFAULT4 = new THREE.Vector4(0, 0, 1, 1);
+const FAR_TEX = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1, THREE.RGBAFormat);
+FAR_TEX.needsUpdate = true;
 
 /**
  * Makes foliage / trunks / props vanish in topo mode and "grow in" as `uTopoMix` goes 1 -> 0: each instance has its own
@@ -356,6 +391,10 @@ export function applyTopoFoliage(material) {
   const prevKey = material.customProgramCacheKey;
   material.onBeforeCompile = function onBeforeCompile(shader, renderer) {
     prev.call(this, shader, renderer);
+    shader.uniforms.uTopoGrow ??= { value: GROW_DEFAULT };
+    shader.uniforms.uTopoMap ??= { value: FAR_TEX };
+    shader.uniforms.uTopoBounds ??= { value: GROW_DEFAULT4 };
+    shader.uniforms.uTopoTrailGuard ??= { value: 0 };
     shader.vertexShader = shader.vertexShader
       .replace('void main() {', `${FOLIAGE_VERT_DECL}void main() {`)
       .replace('#include <project_vertex>', `${FOLIAGE_VERT}\n#include <project_vertex>`);

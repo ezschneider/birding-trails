@@ -8,6 +8,8 @@ import { applyTopo, applyTopoFoliage, topoUniforms } from './shaders/topo.js';
  * in), litter and ground cover last. Nothing 3D appears before t = 0.4 (the map phase).
  */
 const LAYERS = { tree: [0.4, 0.7], under: [0.6, 0.85], liana: [0.72, 0.88], litter: [0.75, 1.0] };
+const TRUNK_GROW = new THREE.Vector2(0, 0.6);
+const CROWN_GROW = new THREE.Vector2(0.5, 1);
 const layerMix = Object.fromEntries(Object.keys(LAYERS).map((k) => [k, { value: 1 }]));
 const smooth = (a, b, x) => { const t = x <= a ? 0 : x >= b ? 1 : (x - a) / (b - a); return t * t * (3 - 2 * t); };
 
@@ -69,8 +71,18 @@ export function createTopoScene(scene, { ground, water = [] }) {
   /** Gives the material the mix uniform of its growth layer (instead of the shared one). */
   function useLayer(mat, layer) {
     const prev = mat.onBeforeCompile;
+    const leafy = !!(mat.userData.foliage || mat.map);
     mat.onBeforeCompile = function onBeforeCompile(shader, renderer) {
       shader.uniforms.uTopoMix = layerMix[layer];
+      // Trees: the trunk shoots up first (first 60% of the plant's own growth), the crown follows (last 50%).
+      if (layer === 'tree') shader.uniforms.uTopoGrow = { value: leafy ? CROWN_GROW : TRUNK_GROW };
+      // Growth stays off the trail and the station dots until the map phase is over (see the foliage shader).
+      const surf = ground.material.userData.surface;
+      if (surf && layer !== 'litter') {
+        shader.uniforms.uTopoMap = surf.uSurfaceMap;
+        shader.uniforms.uTopoBounds = surf.uSurfaceBounds;
+        shader.uniforms.uTopoTrailGuard = { value: 1 };
+      }
       prev.call(this, shader, renderer);
     };
   }

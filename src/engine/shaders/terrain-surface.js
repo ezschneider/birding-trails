@@ -274,6 +274,47 @@ void main() {`)
 }
 
 /**
+ * The trail bed and the stream channel are carved into the terrain, which makes the contour lines spike and break up where
+ * they cross them. Inside a band around both, the height is replaced by a linear interpolation between the first
+ * uncarved texels on either side (along the shorter of the row / column runs).
+ * @param {GroundSurface} surface
+ * @param {Float32Array} h heights (size x size, row = z); modified in place
+ * @param {number} size
+ */
+function smoothAcrossCarving(surface, h, size) {
+  const { bounds: b } = surface;
+  const trailBand = surface.trailHalfWidth + (surface.trailSoft ?? 1.1) + 1.2;
+  const streamBand = surface.streamHalfWidth + 3;
+  const mask = new Uint8Array(size * size);
+  let any = false;
+  for (let j = 0; j < size; j++) {
+    const z = b.minZ + ((j + 0.5) / size) * (b.maxZ - b.minZ);
+    for (let i = 0; i < size; i++) {
+      const x = b.minX + ((i + 0.5) / size) * (b.maxX - b.minX);
+      if (surface.trailDistance(x, z) < trailBand || surface.streamDistance(x, z) < streamBand) { mask[j * size + i] = 1; any = true; }
+    }
+  }
+  if (!any) return;
+  const MAXRUN = 48;
+  const out = Float32Array.from(h);
+  for (let j = 0; j < size; j++) {
+    for (let i = 0; i < size; i++) {
+      const k = j * size + i;
+      if (!mask[k]) continue;
+      let l = 1; while (l <= MAXRUN && i - l >= 0 && mask[k - l]) l++;
+      let r = 1; while (r <= MAXRUN && i + r < size && mask[k + r]) r++;
+      let u = 1; while (u <= MAXRUN && j - u >= 0 && mask[k - u * size]) u++;
+      let d = 1; while (d <= MAXRUN && j + d < size && mask[k + d * size]) d++;
+      const okX = l <= MAXRUN && r <= MAXRUN && i - l >= 0 && i + r < size;
+      const okZ = u <= MAXRUN && d <= MAXRUN && j - u >= 0 && j + d < size;
+      if (okX && (!okZ || l + r <= u + d)) out[k] = h[k - l] + (h[k + r] - h[k - l]) * (l / (l + r));
+      else if (okZ) out[k] = h[k - u * size] + (h[k + d * size] - h[k - u * size]) * (u / (u + d));
+    }
+  }
+  h.set(out);
+}
+
+/**
  * Smoothed height map for the topo contour lines (16-bit height in RG8, 3x3 blurred): the contours follow this field instead of
  * the (coarse, faceted) mesh, so they are smooth even where the terrain mesh is decimated. Built from `surface.heightAt`.
  * @param {GroundSurface & {heightAt: (x:number,z:number)=>number}} surface
@@ -292,6 +333,7 @@ export function buildTopoHeightMap(surface, size) {
       if (v < lo) lo = v; if (v > hi) hi = v;
     }
   }
+  smoothAcrossCarving(surface, h, size);
   const range = Math.max(hi - lo, 1e-3);
   const data = new Uint8Array(size * size * 4);
   for (let j = 0; j < size; j++) {

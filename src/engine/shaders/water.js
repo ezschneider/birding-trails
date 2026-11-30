@@ -3,11 +3,14 @@ import './shared.js';
 import { NOISE_GLSL } from './noise.js';
 
 const VERT = /* glsl */ `
+attribute float aEnd; // 1 at the open ends of a stream ribbon, 0 inside (0 when absent): the map fades the ends into the paper
+varying float vEnd;
 varying vec2 vUv;
 varying vec3 vWorld;
 #include <fog_pars_vertex>
 void main() {
   vUv = uv;
+  vEnd = aEnd;
   vec4 wp = modelMatrix * vec4( position, 1.0 );
   vWorld = wp.xyz;
   vec4 mvPosition = viewMatrix * wp;
@@ -27,6 +30,7 @@ uniform vec3 uSunDir;
 uniform vec3 uSunColor;
 uniform vec3 uSkyTop;
 uniform vec3 uSkyHorizon;
+varying float vEnd;
 varying vec2 vUv;
 varying vec3 vWorld;
 ${NOISE_GLSL}

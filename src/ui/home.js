@@ -129,25 +129,6 @@ function buildHero(trailsSection, aboutSection) {
 }
 
 // --- Trails: map plate + specimen label -----------------------------------------------------------------------------
-/**
- * Draws the trail line and station dots over the topographic map. Contract of `topoPath` JSON (produced with topo.webp):
- * { viewBox: "0 0 W H", path: "<SVG path d>", stations: [{ x, y }] }.
- */
-function fillOverlay(svg, data) {
-  svg.setAttribute('viewBox', data.viewBox);
-  const p = document.createElementNS(SVG_NS, 'path');
-  p.setAttribute('class', 'map-trail');
-  p.setAttribute('d', data.path);
-  p.setAttribute('pathLength', '1');
-  svg.appendChild(p);
-  for (const s of data.stations ?? []) {
-    const c = document.createElementNS(SVG_NS, 'circle');
-    c.setAttribute('class', 'map-station');
-    c.setAttribute('cx', s.x); c.setAttribute('cy', s.y); c.setAttribute('r', '5');
-    svg.appendChild(c);
-  }
-}
-
 function buildPlate(trail, birds, onSelect) {
   const name = t(trail.titleKey);
   const article = el('article', 'trail-plate');
@@ -177,7 +158,7 @@ function buildPlate(trail, birds, onSelect) {
   svg.setAttribute('class', 'map-overlay');
   svg.setAttribute('aria-hidden', 'true');
   svg.setAttribute('preserveAspectRatio', 'xMidYMid slice');
-  if (trail.topoPath) fetchJson(trail.topoPath).then((d) => { if (d?.viewBox && d.path) fillOverlay(svg, d); });
+  // The dashed trail and the station dots are baked into topo.webp (same shader look as the dive canvas): no overlay to fill.
   fig.append(img, svg);
   link.appendChild(fig);
   link.addEventListener('click', go);

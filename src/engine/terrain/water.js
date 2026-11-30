@@ -17,11 +17,14 @@ import { makePolyline, createPolylineIndex, smoothstep, smoothInPlace } from './
  */
 
 const VERT = /* glsl */ `
+attribute float aEnd; // 1 at the open ends of a stream ribbon, 0 inside (0 when absent): the map fades the ends into the paper
+varying float vEnd;
 varying vec2 vUv;
 varying vec3 vWorld;
 #include <fog_pars_vertex>
 void main() {
   vUv = uv;
+  vEnd = aEnd;
   vec4 wp = modelMatrix * vec4(position, 1.0);
   vWorld = wp.xyz;
   vec4 mvPosition = viewMatrix * wp;
@@ -122,6 +125,13 @@ export function createStream(o) {
   const n = pts.length;
   const pos = new Float32Array(n * 2 * 3), uv = new Float32Array(n * 2 * 2);
   const idx = new Uint32Array((n - 1) * 6);
+  const runs = new Float32Array(n);
+  for (let i = 1; i < n; i++) runs[i] = runs[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z);
+  const endFade = new Float32Array(n * 2); // 1 at both ends of the ribbon, 0 beyond ~18 m from them
+  for (let i = 0; i < n; i++) {
+    const t = Math.min(1, Math.min(runs[i], runs[n - 1] - runs[i]) / 18);
+    endFade[i * 2] = endFade[i * 2 + 1] = 1 - t * t * (3 - 2 * t);
+  }
   let run = 0;
   for (let i = 0; i < n; i++) {
     const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)];
@@ -139,6 +149,7 @@ export function createStream(o) {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  geo.setAttribute('aEnd', new THREE.BufferAttribute(endFade, 1));
   geo.setIndex(new THREE.BufferAttribute(idx, 1));
   const material = o.material ?? createWaterMaterial();
   const mesh = new THREE.Mesh(geo, material);
