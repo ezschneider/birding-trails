@@ -7,11 +7,15 @@ Full spec: `PROMPT.md`. Project memory / current phase: `PROGRESS.md` (resume fr
 Three.js + Vite, plain JS (ES modules), WebGL2. No UI framework. Hosted on GitHub Pages
 (`base: '/birding-trails/'`, workflow `.github/workflows/deploy.yml`). Hash routing.
 
-## Docker (Node is NOT on the host)
+## Docker (dev server + build run in Docker; Node 22 on host only for Playwright scripts)
 - Dev server: `docker compose up dev` → http://localhost:5173/birding-trails/
 - Build: `docker compose run --rm build` → `dist/`
 - Install deps: `docker compose run --rm dev npm install <pkg>`
-- Screenshots: `docker compose up -d dev && docker compose run --rm shots` → `shots/`
+- Playwright scripts (screenshots, tests, bench) run on the HOST GPU (RTX 4060 Ti, ~50x faster):
+  `docker compose up -d dev` then `node scripts/<script>.mjs` (e.g. shots, test-tour, test-shadows,
+  test-dive, bench, topo, transition-shots). Host deps: `npm install --no-save --no-package-lock
+  @playwright/test@1.49.1` + `npx playwright install chromium`. `node scripts/check-gpu.mjs` shows the GPU.
+  Fallback in Docker (SwiftShader, slow): `docker compose run --rm shots`. Launcher: scripts/lib/browser.mjs.
 
 ## Architecture rule
 `src/engine/` is biome-agnostic and must NEVER import from `src/trails/`.

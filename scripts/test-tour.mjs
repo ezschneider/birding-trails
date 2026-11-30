@@ -4,12 +4,11 @@
 //  2. guided tour on a touch device with ?tourSpeed=N: must stop at every station and reach the end.
 //  3. screenshots of the touch UI and the menu at 390x844 (shots/<id>/touch-390.png, menu-390.png).
 import fs from 'node:fs';
-import { chromium } from '@playwright/test';
+import { launchBrowser, defaultBaseUrl } from './lib/browser.mjs';
 
-const BASE_URL = process.env.BASE_URL || 'http://localhost:5173/birding-trails/';
+const BASE_URL = defaultBaseUrl();
 const ID = 'atlantic-forest';
-const browser = await chromium.launch({
-  args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--enable-webgl', '--ignore-gpu-blocklist'],
+const browser = await launchBrowser({
 });
 let failures = 0;
 const check = (ok, msg) => { console.log((ok ? 'PASS ' : 'FAIL ') + msg); if (!ok) failures++; };

@@ -1,12 +1,11 @@
 // Runs ?bench=1 for each quality level and prints window.__bench (fps under SwiftShader is meaningless; compare draw calls/triangles).
 //   docker compose run --rm shots sh -c "npm i --no-save --no-package-lock @playwright/test@1.49.1 >/dev/null 2>&1; node scripts/bench.mjs"
-import { chromium } from '@playwright/test';
+import { launchBrowser, defaultBaseUrl } from './lib/browser.mjs';
 
-const BASE_URL = process.env.BASE_URL || 'http://localhost:5173/birding-trails/';
+const BASE_URL = defaultBaseUrl();
 const ID = process.env.TRAIL || 'atlantic-forest';
 const SECONDS = process.env.BENCH_SECONDS || '8';
-const browser = await chromium.launch({
-  args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--enable-webgl', '--ignore-gpu-blocklist'],
+const browser = await launchBrowser({
 });
 for (const q of ['high', 'medium', 'low']) {
   const page = await (await browser.newContext({ viewport: { width: 960, height: 540 } })).newPage();

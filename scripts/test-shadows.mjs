@@ -10,16 +10,15 @@
 //   docker compose run --rm shots sh -c "npm i --no-save --no-package-lock @playwright/test@1.49.1 >/dev/null 2>&1; node scripts/test-shadows.mjs"
 // Env: BASE_URL, TRAIL (default atlantic-forest), STEP_M (default 8; ~25 s per step under SwiftShader), MAX_M (default whole trail), QUALITY (default high), NEAR_M (default 60),
 // DROP (default 0.35).
-import { chromium } from '@playwright/test';
+import { launchBrowser, defaultBaseUrl } from './lib/browser.mjs';
 
-const BASE_URL = process.env.BASE_URL || 'http://localhost:5173/birding-trails/';
+const BASE_URL = defaultBaseUrl();
 const ID = process.env.TRAIL || 'atlantic-forest';
 const QUALITY = process.env.QUALITY || 'high';
 const STEP_M = parseFloat(process.env.STEP_M || '8');
 const NEAR_M = parseFloat(process.env.NEAR_M || '60');
 const DROP = parseFloat(process.env.DROP || '0.35');
-const browser = await chromium.launch({
-  args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--enable-webgl', '--ignore-gpu-blocklist'],
+const browser = await launchBrowser({
 });
 const page = await (await browser.newContext({ viewport: { width: 640, height: 360 } })).newPage();
 page.on('pageerror', (e) => console.error('pageerror:', e.message));

@@ -1,10 +1,10 @@
 // Screenshots of fauna models: node scripts/fauna-shots.mjs <modelId> [angle,angle,...] [elevation] [dist] [trailId]
 import fs from 'node:fs';
-import { chromium } from '@playwright/test';
+import { launchBrowser, defaultBaseUrl } from './lib/browser.mjs';
 
-const BASE_URL = process.env.BASE_URL || 'http://localhost:5173/birding-trails/';
+const BASE_URL = defaultBaseUrl();
 const [id, angles = "0,90", elevation = '12', dist = '1', trail = 'atlantic-forest', seed = '1', shift = ''] = process.argv.slice(2);
-const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--enable-webgl', '--ignore-gpu-blocklist'] });
+const browser = await launchBrowser();
 const context = await browser.newContext({ viewport: { width: 1000, height: 700 } });
 fs.mkdirSync('shots/fauna', { recursive: true });
 for (const a of angles.split(',')) {

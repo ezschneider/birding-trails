@@ -9,17 +9,16 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { chromium } from '@playwright/test';
+import { launchBrowser, defaultBaseUrl } from './lib/browser.mjs';
 
-const BASE_URL = process.env.BASE_URL || 'http://localhost:5173/birding-trails/';
+const BASE_URL = defaultBaseUrl();
 const VIEW = process.env.COVER_VIEW || '5';
 const trailsDir = path.resolve('src/trails');
 const outDir = path.resolve('public/trails');
 const ids = fs.readdirSync(trailsDir, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
 const sha = (file) => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 
-const browser = await chromium.launch({
-  args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--enable-webgl', '--ignore-gpu-blocklist'],
+const browser = await launchBrowser({
 });
 for (const id of ids) {
   const dir = path.join(outDir, id);
