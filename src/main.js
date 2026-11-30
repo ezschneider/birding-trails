@@ -2,15 +2,31 @@ import './style.css';
 import { t } from './i18n/index.js';
 import { trails } from './trails/index.js';
 import { showHome } from './ui/home.js';
-import { createIntro } from './ui/intro.js';
-import { createWorld } from './engine/world.js';
-import { resolveQuality } from './engine/renderer.js';
-import { setScatterQuality } from './engine/scatter.js';
-import { loadBirds } from './engine/gallery/birds.js';
-import { createGalleryUI } from './ui/gallery-ui.js';
-import { createMenu } from './ui/menu.js';
-import { topoUniforms } from './engine/shaders/topo.js';
-import { createMapDive, createMapStage, ensureMapStageStyle, withMapTransition, buildTopoLayout, setTopoCamera, setTopoLineScale, applyTopoStyle } from './engine/transition/index.js';
+import { createMapStage, ensureMapStageStyle, withMapTransition } from './engine/transition/stage.js';
+
+/**
+ * The 3D engine (three.js and everything that needs it) is NOT part of the landing page: it is imported on demand, when a
+ * map plate is hovered / focused (prefetch) or a trail is opened.
+ * @type {Promise<object>|null}
+ */
+let enginePromise = null;
+/** Resolved engine modules, set once loadEngine() has finished. */
+let E = null;
+function loadEngine() {
+  enginePromise ??= Promise.all([
+    import('./engine/world.js'), import('./engine/renderer.js'), import('./engine/scatter.js'), import('./engine/gallery/birds.js'),
+    import('./ui/gallery-ui.js'), import('./ui/menu.js'), import('./ui/intro.js'), import('./engine/shaders/topo.js'),
+    import('./engine/transition/index.js'),
+  ]).then(([world, renderer, scatter, birds, galleryUi, menu, intro, topo, transition]) => {
+    E = { ...world, ...renderer, ...scatter, ...birds, ...galleryUi, ...menu, ...intro, ...topo, ...transition };
+    return E;
+  });
+  return enginePromise;
+}
+// Hover / focus on a map plate warms the engine chunk together with the trail chunk (home.js prefetches the latter).
+const warm = (e) => { if (e.target instanceof Element && e.target.closest('.trail-plate')) loadEngine(); };
+document.addEventListener('pointerover', warm, { passive: true });
+document.addEventListener('focusin', warm);
 
 const TOUR_KEY = 'birding-trails.tour';
 function getTourPref(isTouch) {
@@ -101,6 +117,7 @@ function message(text) {
  * `public/trails/<id>/topo.webp`, captured by scripts/topo.mjs). Publishes the projected layout on `window.__topo`.
  */
 async function runTopoDebug(world, token, params) {
+  const { buildTopoLayout, applyTopoStyle, topoUniforms, setTopoLineScale, setTopoCamera } = E;
   document.body.classList.add('clean');
   const layout = buildTopoLayout(world, { aspect: 1.6, width: 2400, contourStep: params.has('contour') ? +params.get('contour') || 4 : undefined });
   applyTopoStyle(layout.framing);
@@ -152,7 +169,7 @@ async function route() {
   const topoPathJson = entry.topoPath ? fetchJson(entry.topoPath) : Promise.resolve(null);
   let trail;
   try {
-    trail = (await entry.load()).default;
+    [trail] = await Promise.all([entry.load().then((m) => m.default), loadEngine()]);
   } catch (err) {
     console.error(err);
     removeLoading?.();
@@ -168,6 +185,7 @@ async function route() {
   await nextFrame();
   if (token !== routeToken) return;
 
+  const { createWorld, resolveQuality, setScatterQuality, loadBirds, createGalleryUI, createMenu, createIntro, createMapDive, buildTopoLayout } = E;
   const view = parseInt(params.get('view'), 10) || null;
   const station = parseInt(params.get('station'), 10) || null; // debug: stand in front of station N
   if (params.get('clean') === '1') document.body.classList.add('clean');
@@ -298,6 +316,7 @@ async function route() {
     const plateStage = stage && !stageGone ? stage : (stage = createMapStage(app, { src: BASE + entry.topo, data: await topoPathJson }));
     stageGone = false;
     plateStage.setCover(0);
+    plateStage.setOverlay(0);
     await dive.leave();
     await withMapTransition(async () => {
       window.location.hash = '#/';

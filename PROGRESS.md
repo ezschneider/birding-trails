@@ -2,6 +2,7 @@
 
 ## Current phase
 DELIVERED 2026-11-30 (trail). NOW: LANDING_PROMPT.md (landing page + topo map + "enter the map" dive). Design system: docs/LANDING_DESIGN.md. Owner: no stats row. In progress: gallery (landing UI), atmosphere (topo shader), engine (shadow-pop fix; then topo render + camera flight + transition).
+Landing critic cycle 1 (2026-11-30): CRIT dive mid-frames glitchy; MAJOR trail overlay mismatch + tiny station dots (engine), branches crowd text + generic bird silhouettes (gallery). Rejected critic item: "generic AI tells" for hero caps label, middle-dot captions, cream+serif palette — all pinned by LANDING_PROMPT (brief wins). Perf: engine to lazy-load three.js off home; decor on idle.
 Owner data (LANDING_PROMPT header was reset to placeholders by owner; data lives in i18n): Ezequiel Schneider Reinholtz, Domingos Martins ES, @ezschwildlife, WikiAves perfil_fddc7401fa88fbc. New hero images 2026-11-30 13:31; old ones kept in public/brand/previous/ (owner to decide deletion). Landing round 2: §5b low-res hero, §5c GSAP branches+birds (gallery).
 Next ideas: models for stations 3-6 as user adds real photos; Pantanal trail (see final report).
 

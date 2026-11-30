@@ -37,6 +37,15 @@ function furniture(metresPerPixel) {
   return Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}">${bar}${north}</svg>`);
 }
 
+/**
+ * The trail as a soft solid ink line plus the station dots (about 8 px radius once the card shows the image), from the same
+ * polyline and camera as topo-path.json; the card's SVG overlay draws the crisp dashed line on top of it.
+ */
+function trailLayer({ path: d, stations }) {
+  const dots = stations.map((s) => `<circle cx="${s.x}" cy="${s.y}" r="20" fill="#1F8A86" stroke="${PAPER}" stroke-width="6"/>`).join('');
+  return Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"><path d="${d}" fill="none" stroke="${INK}" stroke-opacity="0.5" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>${dots}</svg>`);
+}
+
 const browser = await launchBrowser();
 fs.mkdirSync('shots', { recursive: true });
 for (const id of ids) {
@@ -57,7 +66,7 @@ for (const id of ids) {
   fs.writeFileSync(`shots/topo-raw-${id}.png`, raw);
   const outDir = path.resolve('public/trails', id);
   fs.mkdirSync(outDir, { recursive: true });
-  await sharp(raw).composite([{ input: furniture(layout.metresPerPixel), top: 0, left: 0 }]).webp({ quality: 80, effort: 5 }).toFile(path.join(outDir, 'topo.webp'));
+  await sharp(raw).composite([{ input: trailLayer(layout), top: 0, left: 0 }, { input: furniture(layout.metresPerPixel), top: 0, left: 0 }]).webp({ quality: 80, effort: 5 }).toFile(path.join(outDir, 'topo.webp'));
   const { framing, viewBox, path: d, stations } = layout;
   fs.writeFileSync(path.join(outDir, 'topo-path.json'), JSON.stringify({ viewBox, path: d, stations, framing }, null, 1) + '\n');
   console.log(`${id}: topo.webp ${(fs.statSync(path.join(outDir, 'topo.webp')).size / 1024) | 0} kB, ${stations.length} stations, ${layout.metresPerPixel.toFixed(3)} m/px`);

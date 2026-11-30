@@ -242,7 +242,7 @@ function buildFeatured(items, openPhoto) {
     }));
     btn.addEventListener('click', () => openPhoto(item, btn));
     const cap = el('figcaption', 'shot-cap');
-    const meta = [bird.location, bird.date ? formatDate(bird.date) : ''].filter(Boolean).join(' · ');
+    const meta = [bird.location, bird.date ? formatDate(bird.date).replace(/ /g, ' ') : ''].filter(Boolean).join(' · ');
     const first = el('span', 'shot-name', bird.commonName);
     cap.append(first, ' · ', el('i', 'sci', bird.scientificName), el('br'), meta);
     fig.append(btn, cap);
@@ -335,7 +335,8 @@ export function showHome(root, onSelect) {
   let featuredEl = null;
 
   // Scroll decoration (Lenis, ink branches, landing birds) is its own chunk, loaded after the first paint.
-  import('./decor/index.js').then(({ createDecor }) => {
+  const idle = window.requestIdleCallback ?? ((fn) => setTimeout(fn, 400));
+  idle(() => import('./decor/index.js').then(({ createDecor }) => {
     if (!alive) return;
     decor = createDecor({
       page, hero, main,
@@ -349,7 +350,7 @@ export function showHome(root, onSelect) {
     smoothScroll = (el) => decor?.scrollTo(el) ?? false;
     decor.refresh();
     document.fonts?.ready.then(() => decor?.refresh());
-  });
+  }), { timeout: 2000 });
 
   function closePhoto() {
     if (!modal) return;

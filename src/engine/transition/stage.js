@@ -44,6 +44,7 @@ export function ensureMapStageStyle() {
  *   el: HTMLElement,
  *   ready: Promise<void>,
  *   setCover: (opacity: number) => void,
+ *   setOverlay: (opacity: number) => void,
  *   showProgress: () => void,
  *   hideProgress: () => void,
  *   fromRect: (rect: DOMRect, ms?: number) => Promise<void>,
@@ -97,16 +98,26 @@ export function createMapStage(root, o = {}) {
   root.appendChild(el);
   const ready = src ? img.decode().catch(() => {}) : Promise.resolve();
 
-  let cover = 1;
+  let cover = 1, overlay = 1;
+  const svgEl = () => el.querySelector('.stage-svg');
+  const refresh = () => { el.hidden = cover <= 0.001 && (overlay <= 0.001 || !svgEl()); el.style.background = cover >= 0.999 ? '' : 'transparent'; };
   return {
     el,
     ready,
     setCover(c) {
       if (c === cover) return;
       cover = c;
-      el.style.opacity = String(c);
-      el.hidden = c <= 0.001;
+      img.style.opacity = String(c);
       el.style.pointerEvents = 'none';
+      refresh();
+    },
+    /** Opacity of the trail line and station dots (they can outlive the image while the canvas takes over). */
+    setOverlay(c) {
+      if (c === overlay) return;
+      overlay = c;
+      const svg = svgEl();
+      if (svg) svg.style.opacity = String(c);
+      refresh();
     },
     showProgress() { prog.classList.add('on'); },
     hideProgress() { prog.classList.remove('on'); },

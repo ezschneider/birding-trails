@@ -215,6 +215,7 @@ export function applyGroundSurface(mesh, surface, opts = {}) {
     uMoss: { value: col(c.moss) }, uBank: { value: col(c.bank) },
   };
   material.userData.surface = uniforms; // read by applyTopo (trail band, dashed trail)
+  material.userData.surfaceSource = surface; // applyTopo builds the smoothed contour height map from surface.heightAt
   const prev = material.onBeforeCompile;
   const prevKey = material.customProgramCacheKey;
   material.onBeforeCompile = function onBeforeCompile(shader, renderer) {
@@ -270,4 +271,46 @@ void main() {`)
   material.needsUpdate = true;
   mesh.receiveShadow = true;
   return () => map.dispose();
+}
+
+/**
+ * Smoothed height map for the topo contour lines (16-bit height in RG8, 3x3 blurred): the contours follow this field instead of
+ * the (coarse, faceted) mesh, so they are smooth even where the terrain mesh is decimated. Built from `surface.heightAt`.
+ * @param {GroundSurface & {heightAt: (x:number,z:number)=>number}} surface
+ * @param {number} size texels per side
+ * @returns {{tex: THREE.DataTexture, size: number, min: number, range: number}}
+ */
+export function buildTopoHeightMap(surface, size) {
+  const { bounds: b } = surface;
+  const h = new Float32Array(size * size);
+  let lo = Infinity, hi = -Infinity;
+  for (let j = 0; j < size; j++) {
+    const z = b.minZ + ((j + 0.5) / size) * (b.maxZ - b.minZ);
+    for (let i = 0; i < size; i++) {
+      const v = surface.heightAt(b.minX + ((i + 0.5) / size) * (b.maxX - b.minX), z);
+      h[j * size + i] = v;
+      if (v < lo) lo = v; if (v > hi) hi = v;
+    }
+  }
+  const range = Math.max(hi - lo, 1e-3);
+  const data = new Uint8Array(size * size * 4);
+  for (let j = 0; j < size; j++) {
+    for (let i = 0; i < size; i++) {
+      let s = 0, n = 0;
+      for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+        const jj = j + dj, ii = i + di;
+        if (jj < 0 || ii < 0 || jj >= size || ii >= size) continue;
+        s += h[jj * size + ii]; n++;
+      }
+      const q = Math.round(((s / n - lo) / range) * 65535);
+      const k = (j * size + i) * 4;
+      data[k] = q >> 8; data[k + 1] = q & 255; data[k + 3] = 255;
+    }
+  }
+  const tex = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
+  tex.magFilter = tex.minFilter = THREE.NearestFilter;
+  tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.generateMipmaps = false;
+  tex.needsUpdate = true;
+  return { tex, size, min: lo, range };
 }

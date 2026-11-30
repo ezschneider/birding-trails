@@ -2,32 +2,33 @@ import * as THREE from 'three';
 import { topoFovFor, topoFarFor, applyTopoStyle, setTopoLineScale } from './framing.js';
 import { topoUniforms } from '../shaders/topo.js';
 
-const DEFAULTS = { duration: 1.8, endFov: 70, approach: 28, pitchDeg: 35, bobAmp: 0.035 };
+const DEFAULTS = { duration: 1.8, endFov: 70, approach: 30, pitchDeg: 35, bobAmp: 0.035, clearance: 1.4 };
+const HALF_PI = Math.PI / 2;
 
 const smooth = (a, b, x) => { const t = x <= a ? 0 : x >= b ? 1 : (x - a) / (b - a); return t * t * (3 - 2 * t); };
 const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
 /**
  * Generic "enter the map" camera flight. Progress 0 is the overhead topo view exactly matching `topo.webp` (same
- * framing, uTopoMix 1); progress 1 is first person at the trailhead (uTopoMix 0, ambience and shafts on). In between,
- * one continuous move: the camera pitches from top-down to ~35 degrees while it descends toward the trailhead, the
- * paper turns into the real terrain, vegetation grows in and the FOV opens to the gameplay value. Nothing is
- * allocated after construction, so `set(p)` is safe in a render loop.
- *
- * Everything is derived from data: the framing (topo-path.json), the trail start (`world.trailhead()`) and an optional
- * intermediate viewpoint.
+ * framing, uTopoMix 1); progress 1 is first person at the trailhead (uTopoMix 0). The camera is an orbit around a moving
+ * focus point T: T glides from the map centre to the point the first-person camera looks at, the distance falls
+ * exponentially (fast first, gentle landing), the pitch goes 90 -> ~35 degrees by the half-way point (so trunks are never
+ * seen end-on) and then eases to the final eye-level pitch, while the heading turns from north to the trail direction
+ * early on (the camera ends up flying down the trail corridor, clear of trunks). Vegetation grows in layer by layer
+ * (see `createTopoScene`), driven by the topo mix. Nothing is allocated after construction: `set(p)` is render-loop safe.
  *
  * @param {ReturnType<import('../world.js').createWorld>} world
  * @param {object} o
  * @param {import('./framing.js').TopoFraming} o.framing overhead framing of the map image
  * @param {{position: {x:number,y:number,z:number}, target: {x:number,y:number,z:number}}} [o.trailhead] end pose
  *   (default `world.trailhead()`)
- * @param {{position: {x:number,y:number,z:number}, target: {x:number,y:number,z:number}}} [o.viewpoint] mid-flight pose at
- *   ~35 degrees pitch (default: `approach` metres behind the trailhead, looking along the trail)
  * @param {number} [o.duration=1.8] seconds
+ * @param {number} [o.approach=30] camera distance (m) to the focus at the half-way point
+ * @param {number} [o.pitchDeg=35] camera pitch at the half-way point
  * @param {boolean} [o.reduced=false] crossfade only (prefers-reduced-motion / low quality): no flight, the scene is
  *   already at the trailhead and only `stage` fades
- * @param {{setCover: (opacity: number) => void}} [o.stage] DOM cover (the map image); opacity 1 -> 0 as the dive starts
+ * @param {{setCover: (opacity: number) => void, setOverlay?: (opacity: number) => void}} [o.stage] DOM cover (the map image
+ *   and its trail overlay), faded out as the dive starts
  * @param {number} [o.endFov] FOV at the trailhead (default: the camera's FOV at construction, 70)
  * @returns {{
  *   progress: number,
@@ -45,68 +46,46 @@ export function createMapDive(world, o) {
   const f = o.framing;
   const endFov = o.endFov ?? camera.fov;
   const gameFar = camera.far; // the overhead view needs a longer far plane; gameplay gets its own back at the end
+  const groundAt = world.terrain.groundAt ?? world.terrain.heightAt;
+  const phiMid = THREE.MathUtils.degToRad(cfg.pitchDeg);
   const bobFreq = 7.5;
 
-  const A = new THREE.Vector3(f.x, f.y, f.z);              // overhead camera
-  const TA = new THREE.Vector3(f.x, f.groundY, f.z);       // overhead look-at
-  const B = new THREE.Vector3(), TB = new THREE.Vector3(); // mid-flight pose (on the path)
-  const C = new THREE.Vector3(), TC = new THREE.Vector3(); // end pose (first person)
-  const Bc = new THREE.Vector3(), TBc = new THREE.Vector3(); // quadratic control points through B / TB at s = 0.5
-  const pos = new THREE.Vector3(), tgt = new THREE.Vector3(), up = new THREE.Vector3();
-  const dir = new THREE.Vector3();
+  const T = new THREE.Vector3();                           // moving focus point
+  const TA = new THREE.Vector3(f.x, f.groundY, f.z);       // overhead focus: map centre
+  const TC = new THREE.Vector3();                          // end focus (what the first-person camera looks at)
+  const C = new THREE.Vector3();                           // end camera position
+  const tmp = new THREE.Vector3();
   const endHandoff = { position: { x: 0, y: 0, z: 0 }, target: { x: 0, y: 0, z: 0 } };
-  const fov0 = { v: 0 };
-  const groundAt = world.terrain.groundAt ?? world.terrain.heightAt;
-  let h0 = 800, h1 = 1.65, lambda = 4; // altitude decay: y(s) passes through the mid-flight pose height at s = 0.5
+  const dA = f.y - f.groundY;                              // overhead distance
+  let dEnd = 8, phiEnd = 0, dYaw = 0;
+  let fov0 = 30;
   let progress = 0;
   let state = 'topo';
   let raf = 0;
-  let t0 = 0;
 
-  /** Sets the end pose (and derives the mid-flight pose from it unless a custom viewpoint was given). */
-  function setEnd(position, target, custom) {
+  /** Sets the end pose as an orbit: distance, pitch and heading from the focus to the camera. */
+  function setEnd(position, target) {
     C.set(position.x, position.y, position.z);
     TC.set(target.x, target.y, target.z);
-    if (custom) {
-      B.set(custom.position.x, custom.position.y, custom.position.z);
-      TB.set(custom.target.x, custom.target.y, custom.target.z);
-    } else {
-      // Behind the end pose along its (horizontal) view direction, high enough for the chosen pitch.
-      dir.subVectors(TC, C); dir.y = 0;
-      if (dir.lengthSq() < 1e-6) dir.set(0, 0, -1);
-      dir.normalize();
-      const pitch = THREE.MathUtils.degToRad(cfg.pitchDeg);
-      TB.set(C.x + dir.x * cfg.approach * 0.5, C.y - 1.6, C.z + dir.z * cfg.approach * 0.5);
-      B.set(TB.x - dir.x * cfg.approach, TB.y + Math.tan(pitch) * cfg.approach, TB.z - dir.z * cfg.approach);
-    }
-    // Quadratic Bezier A -> Bc -> C that passes through B at s = 0.5.
-    Bc.copy(B).multiplyScalar(2).addScaledVector(A, -0.5).addScaledVector(C, -0.5);
-    // Height above the ground under the camera: from the overhead height down to eye level, through B's height at s = 0.5.
-    h0 = A.y - groundAt(A.x, A.z);
-    h1 = C.y - groundAt(C.x, C.z);
-    const r = Math.min(0.45, Math.max(0.002, (B.y - groundAt(B.x, B.z) - h1) / Math.max(1, h0 - h1)));
-    lambda = -2 * Math.log(r / (1 - r));
-    TBc.copy(TB).multiplyScalar(2).addScaledVector(TA, -0.5).addScaledVector(TC, -0.5);
+    tmp.subVectors(C, TC);
+    dEnd = Math.max(0.5, tmp.length());
+    phiEnd = Math.asin(THREE.MathUtils.clamp(tmp.y / dEnd, -1, 1));
+    // View heading h = (sin yaw, cos yaw); north (-z) is yaw = PI. The turn takes the shortest way.
+    const yawEnd = Math.hypot(tmp.x, tmp.z) < 1e-4 ? Math.PI : Math.atan2(-tmp.x, -tmp.z);
+    dYaw = Math.atan2(Math.sin(yawEnd - Math.PI), Math.cos(yawEnd - Math.PI));
   }
   camera.far = Math.max(gameFar, topoFarFor(f));
   camera.updateProjectionMatrix();
   applyTopoStyle(f);
   const th = o.trailhead ?? world.trailhead();
-  setEnd(th.position, th.target, o.viewpoint);
-
-  const bez = (out, p0, p1, p2, s) => {
-    const a = (1 - s) * (1 - s), b = 2 * s * (1 - s), c = s * s;
-    return out.set(p0.x * a + p1.x * b + p2.x * c, p0.y * a + p1.y * b + p2.y * c, p0.z * a + p1.z * b + p2.z * c);
-  };
+  setEnd(th.position, th.target);
 
   /** Applies progress p (0 overhead topo .. 1 first person) to the camera, the topo mix and the cover. */
   function set(p) {
     progress = p < 0 ? 0 : p > 1 ? 1 : p;
     const s = easeInOut(progress);
-    const mix = 1 - smooth(0.06, 0.86, progress);
-    world.setTopoMix(mix);
+    world.setTopoMix(1 - smooth(0.04, 0.92, progress));
     setTopoLineScale(topoUniforms.uTopoLine, f, world.canvas.width, world.canvas.height);
-    o.stage?.setCover(1 - smooth(0, 0.1, progress));
     if (cfg.reduced) { // crossfade: the scene already stands at the end pose
       camera.position.copy(C);
       camera.up.set(0, 1, 0);
@@ -114,34 +93,46 @@ export function createMapDive(world, o) {
       camera.fov = endFov;
       camera.updateProjectionMatrix();
       world.setTopoMix(0);
-      o.stage?.setCover(1 - smooth(0, 1, progress));
+      o.stage?.setCover(1 - progress);
+      o.stage?.setOverlay?.(1 - progress);
       return;
     }
-    bez(pos, A, Bc, C, s);
-    // Altitude falls exponentially (fast first, gentle landing); x / z follow the Bezier.
-    const eL = Math.exp(-lambda);
-    pos.y = groundAt(pos.x, pos.z) + h1 + (h0 - h1) * (Math.exp(-lambda * s) - eL) / (1 - eL);
-    bez(tgt, TA, TBc, TC, s);
-    // Bob: a tiny walking sway fades in for the last stretch and is zero again at the handoff.
-    const env = smooth(0.55, 0.85, progress) * (1 - smooth(0.9, 1, progress));
-    pos.y += env * cfg.bobAmp * Math.sin(progress * cfg.duration * bobFreq);
-    const k = smooth(0, 0.85, s);                     // screen-up: north (-z) while overhead, world up at the end
-    up.set(0, k, -(1 - k));
-    camera.position.copy(pos);
-    camera.up.copy(up);
-    camera.lookAt(tgt);
-    camera.fov = fov0.v + (endFov - fov0.v) * s;
+    o.stage?.setCover(1 - smooth(0, 0.07, progress)); // the canvas below is identical: the image just steps aside
+    o.stage?.setOverlay?.(1 - smooth(0.0, 0.14, progress)); // trail and dots leave with the paper
+
+    // Pitch: 90 -> phiMid (by half-way) -> final pitch.
+    const phi = s < 0.5
+      ? phiMid + (HALF_PI - phiMid) * (1 - smooth(0, 0.5, s))
+      : phiEnd + (phiMid - phiEnd) * (1 - smooth(0.5, 1, s));
+    // Distance: geometric from the overhead height to the half-way distance to the end distance.
+    const dMid = Math.min(cfg.approach, Math.sqrt(dA * dEnd));
+    const d = s < 0.5 ? dA * Math.pow(dMid / dA, s * 2) : dMid * Math.pow(dEnd / dMid, (s - 0.5) * 2);
+    const e = smooth(0, 0.8, s);
+    T.set(TA.x + (TC.x - TA.x) * e, TA.y + (TC.y - TA.y) * e, TA.z + (TC.z - TA.z) * e);
+    const yaw = Math.PI + dYaw * smooth(0, 0.45, s);
+    const sy = Math.sin(yaw), cy = Math.cos(yaw), cp = Math.cos(phi), sp = Math.sin(phi);
+    let py = T.y + d * sp;
+    const px = T.x - d * cp * sy, pz = T.z - d * cp * cy;
+    if (s > 0.02) { const g = groundAt(px, pz) + cfg.clearance; if (py < g) py = g; }
+    // Walking sway: fades in for the last stretch and is zero again at the handoff.
+    py += smooth(0.55, 0.85, progress) * (1 - smooth(0.9, 1, progress)) * cfg.bobAmp * Math.sin(progress * cfg.duration * bobFreq);
+    camera.position.set(px, py, pz);
+    // Screen-up: the heading (north) while looking straight down, world up once the view is oblique.
+    const w = smooth(1.2, HALF_PI, phi);
+    camera.up.set(sy * w, 1 - w, cy * w);
+    camera.lookAt(T);
+    camera.fov = fov0 + (endFov - fov0) * s;
     camera.updateProjectionMatrix();
     if (progress >= 1) camera.up.set(0, 1, 0);
   }
 
-  function refreshFov0() { fov0.v = topoFovFor(f, camera.aspect); }
+  function refreshFov0() { fov0 = topoFovFor(f, camera.aspect); }
 
   function run(from, to, onEnd) {
     cancelAnimationFrame(raf);
     return new Promise((resolve) => {
       const dur = cfg.reduced ? 0.55 : cfg.duration;
-      t0 = performance.now();
+      const t0 = performance.now();
       const step = (now) => {
         const x = Math.min(1, (now - t0) / (dur * 1000));
         refreshFov0();
@@ -153,14 +144,14 @@ export function createMapDive(world, o) {
     });
   }
 
-  const api = {
+  return {
     get progress() { return progress; },
     get state() { return state; },
     set(p) { refreshFov0(); set(p); },
     enter() {
       world.hold(true);
       state = 'flying';
-      setEnd(th.position, th.target, o.viewpoint);
+      setEnd(th.position, th.target);
       return run(0, 1, () => {
         // Hand the final pose to the first-person controls (they derive yaw / pitch from it).
         endHandoff.position.x = C.x; endHandoff.position.y = C.y; endHandoff.position.z = C.z;
@@ -178,14 +169,13 @@ export function createMapDive(world, o) {
       state = 'flying';
       camera.far = Math.max(gameFar, topoFarFor(f));
       // Start from wherever the visitor stands: look 10 m ahead along the current view.
-      camera.getWorldDirection(dir);
-      tgt.copy(camera.position).addScaledVector(dir, 10);
+      camera.getWorldDirection(tmp);
+      TC.copy(camera.position).addScaledVector(tmp, 10);
       endHandoff.position.x = camera.position.x; endHandoff.position.y = camera.position.y; endHandoff.position.z = camera.position.z;
-      endHandoff.target.x = tgt.x; endHandoff.target.y = tgt.y; endHandoff.target.z = tgt.z;
-      setEnd(endHandoff.position, endHandoff.target, null);
+      endHandoff.target.x = TC.x; endHandoff.target.y = TC.y; endHandoff.target.z = TC.z;
+      setEnd(endHandoff.position, endHandoff.target);
       return run(1, 0, () => { world.setTopoMix(1); state = 'topo'; });
     },
     dispose() { cancelAnimationFrame(raf); },
   };
-  return api;
 }

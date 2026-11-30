@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { topoUniforms } from './shared.js';
+import { buildTopoHeightMap } from './terrain-surface.js';
 
 export { topoUniforms };
 
@@ -37,11 +38,44 @@ uniform vec4 uTopoLine;
 uniform vec3 uTopoPaper;
 uniform vec3 uTopoContour;
 uniform vec3 uTopoInk;
+uniform vec3 uTopoStream;
 #ifdef TOPO_SURFACE
 uniform sampler2D uTopoMap;
 uniform vec4 uTopoBounds;
 uniform vec4 uTopoParams;
 #endif
+#ifdef TOPO_HEIGHT
+uniform sampler2D uTopoH;
+uniform vec3 uTopoHInfo; // texels per side, min height, height range
+float topoHFetch( vec2 i ) {
+  vec2 t = texture2D( uTopoH, ( clamp( i, vec2( 0.0 ), vec2( uTopoHInfo.x - 1.0 ) ) + 0.5 ) / uTopoHInfo.x ).rg * 255.0;
+  return uTopoHInfo.y + ( t.x * 256.0 + t.y ) / 65535.0 * uTopoHInfo.z;
+}
+// smoothed (C1) bilinear height from the blurred height map: contours stay smooth where the mesh is coarse
+float topoHeight( vec2 uv ) {
+  vec2 p = uv * uTopoHInfo.x - 0.5;
+  vec2 i = floor( p ), f = fract( p );
+  f = f * f * ( 3.0 - 2.0 * f );
+  return mix( mix( topoHFetch( i ), topoHFetch( i + vec2( 1.0, 0.0 ) ), f.x ), mix( topoHFetch( i + vec2( 0.0, 1.0 ) ), topoHFetch( i + vec2( 1.0 ) ), f.x ), f.y );
+}
+#endif
+float topoPn( vec2 p ) {
+  vec2 i = floor( p ), f = fract( p );
+  f = f * f * ( 3.0 - 2.0 * f );
+  vec2 a = fract( sin( vec2( dot( i, vec2( 127.1, 311.7 ) ), dot( i, vec2( 269.5, 183.3 ) ) ) ) * 43758.5453 );
+  vec2 b = fract( sin( vec2( dot( i + vec2( 1.0, 0.0 ), vec2( 127.1, 311.7 ) ), dot( i + vec2( 1.0, 0.0 ), vec2( 269.5, 183.3 ) ) ) ) * 43758.5453 );
+  vec2 c = fract( sin( vec2( dot( i + vec2( 0.0, 1.0 ), vec2( 127.1, 311.7 ) ), dot( i + vec2( 0.0, 1.0 ), vec2( 269.5, 183.3 ) ) ) ) * 43758.5453 );
+  vec2 d = fract( sin( vec2( dot( i + vec2( 1.0 ), vec2( 127.1, 311.7 ) ), dot( i + vec2( 1.0 ), vec2( 269.5, 183.3 ) ) ) ) * 43758.5453 );
+  return mix( mix( a.x, b.x, f.x ), mix( c.x, d.x, f.x ), f.y );
+}
+// printed-paper tooth: fine grain, two crossing fibre directions and a slow mottling, in screen pixels (the card is paper)
+float topoPaperTex( vec2 fc ) {
+  float grain = topoPn( fc * 0.8 ) - 0.5;
+  float fibA = topoPn( mat2( 0.94, -0.34, 0.34, 0.94 ) * fc * vec2( 0.035, 0.55 ) ) - 0.5;
+  float fibB = topoPn( mat2( 0.34, 0.94, -0.94, 0.34 ) * fc * vec2( 0.04, 0.5 ) + 9.0 ) - 0.5;
+  float mott = topoPn( fc * 0.006 + 3.0 ) - 0.5;
+  return grain * 0.016 + ( fibA + fibB ) * 0.02 + mott * 0.014;
+}
 
 // anti-aliased line coverage: h is the contour coordinate (lines at integers), widthPx the constant screen width
 float topoLine( float h, float widthPx, float fadeLo, float fadeHi ) {
@@ -66,7 +100,15 @@ const TERRAIN_FRAG = /* glsl */ `
     vec3 wn = normalize( vTopoN );
     vec3 hl = normalize( vec3( -0.6, 0.9, -0.5 ) );
     float hill = clamp( ( dot( wn, hl ) - hl.y ) * 2.2, -1.0, 1.0 ) * min( uTopoLine.z, 0.08 ) * vg;
-    vec3 paper = uTopoPaper * ( 1.0 + hill );
+    
+    // trails and stream banks are carved into the mesh: keep their (meaningless) hillshade out
+    float flatZone = 1.0;
+    #ifdef TOPO_SURFACE
+      vec4 sm0 = texture2D( uTopoMap, ( vTopoP.xz - uTopoBounds.xy ) * uTopoBounds.zw );
+      flatZone = smoothstep( uTopoParams.x, uTopoParams.x + 2.5, sm0.r * 8.0 ) * smoothstep( uTopoParams.y, uTopoParams.y + 3.5, sm0.g * 8.0 );
+    #endif
+    hill *= flatZone;
+    vec3 paper = uTopoPaper * ( 1.0 + hill + topoPaperTex( gl_FragCoord.xy ) * smoothstep( 0.3, 1.0, m ) );
 
     // 1) colour desaturates and the contrast flattens, 2) the colour drifts to paper
     vec3 c = mix( lit, vec3( L ), smoothstep( 0.0, 0.55, m ) );
@@ -83,16 +125,31 @@ const TERRAIN_FRAG = /* glsl */ `
       dashPhase = sm.b;
     #endif
     float trailMask = 1.0 - smoothstep( uTopoParams.x, uTopoParams.x + 0.5, trailD );
+    // the carved stream channel: no contour lines on its walls (they read as a grey halo around the water); the bed itself
+    // is painted stream blue so the ribbon never shows ground specks through it
+    float streamD = 1e3;
+    #ifdef TOPO_SURFACE
+      streamD = sm.g * 8.0;
+    #endif
+    float channel = 1.0 - smoothstep( uTopoParams.y + 0.4, uTopoParams.y + 1.6, streamD );
+    float bed = ( 1.0 - smoothstep( uTopoParams.y * 0.72, uTopoParams.y * 0.8, streamD ) ) * smoothstep( 0.0, 0.6, m );
 
     // contour lines (fade in while the lighting flattens): thin every uContourStep, index every 5th
     float lineAmt = smoothstep( 0.2, 0.75, m );
-    float hh = vTopoP.y / max( uContourStep, 1e-3 );
+    float topoY = vTopoP.y;
+    #ifdef TOPO_HEIGHT
+      vec2 huv = ( vTopoP.xz - uTopoBounds.xy ) * uTopoBounds.zw;
+      if ( huv.x > 0.0 && huv.y > 0.0 && huv.x < 1.0 && huv.y < 1.0 ) topoY = topoHeight( huv );
+    #endif
+    float hh = topoY / max( uContourStep, 1e-3 );
     float thin = topoLine( hh, uTopoLine.x, 0.22, 0.5 );
     float idx = topoLine( hh * 0.2, uTopoLine.y, 0.12, 0.3 );
     vec3 idxCol = mix( uTopoContour, uTopoInk, 0.5 );
-    float vis = lineAmt * ( 1.0 - trailMask ) * vg;
+    float vis = lineAmt * ( 1.0 - trailMask ) * ( 1.0 - channel ) * vg;
     c = mix( c, uTopoContour, thin * vis );
     c = mix( c, idxCol, idx * vis );
+
+    c = mix( c, uTopoStream, bed );
 
     // optional dashed ink trail line (for the pre-rendered topo image)
     #ifdef TOPO_SURFACE
@@ -110,7 +167,7 @@ const TERRAIN_FRAG = /* glsl */ `
 `;
 
 const WATER_FRAG = /* glsl */ `
-  gl_FragColor.rgb = mix( gl_FragColor.rgb, uTopoStream, smoothstep( 0.1, 0.85, uTopoMix ) );
+  gl_FragColor.rgb = mix( gl_FragColor.rgb, uTopoStream, smoothstep( 0.0, 0.6, uTopoMix ) ); // flat: no sun glint or fresnel left
 `;
 
 /**
@@ -149,7 +206,15 @@ export function applyTopo(material, opts = {}) {
     } else {
       shader.uniforms.uTopoParams = { value: new THREE.Vector4(0, 0, 0, 0) };
     }
-    const define = s ? '#define TOPO_SURFACE\n' : '';
+    let define = s ? '#define TOPO_SURFACE\n' : '';
+    const src = material.userData.surfaceSource;
+    if (s && src?.heightAt) {
+      if (!material.userData.topoHeight) material.userData.topoHeight = buildTopoHeightMap(src, opts.heightMapSize ?? 1024);
+      const hm = material.userData.topoHeight;
+      shader.uniforms.uTopoH = { value: hm.tex };
+      shader.uniforms.uTopoHInfo = { value: new THREE.Vector3(hm.size, hm.min, hm.range) };
+      define += '#define TOPO_HEIGHT\n';
+    }
     shader.vertexShader = shader.vertexShader
       .replace('void main() {', `${TERRAIN_VERT_DECL}void main() {`)
       .replace('#include <project_vertex>', `#include <project_vertex>\n${TERRAIN_VERT}`);
@@ -237,7 +302,13 @@ export function applyTopoFoliage(material) {
       .replace('#include <project_vertex>', `${FOLIAGE_VERT}\n#include <project_vertex>`);
     shader.fragmentShader = shader.fragmentShader
       .replace('void main() {', `${FOLIAGE_FRAG_DECL}void main() {`)
-      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n${FOLIAGE_FRAG}`);
+      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n${FOLIAGE_FRAG}`)
+      // highlights vanish as the map takes over (no glints on the leftovers while the mix is high)
+      .replace('#include <opaque_fragment>', shader.fragmentShader.includes('reflectedLight')
+        ? `  reflectedLight.directSpecular *= 1.0 - uTopoMix;
+  reflectedLight.indirectSpecular *= 1.0 - uTopoMix;
+#include <opaque_fragment>`
+        : '#include <opaque_fragment>');
   };
   material.customProgramCacheKey = function customProgramCacheKey() {
     return `${prevKey.call(this)}|topofoliage`;

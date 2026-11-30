@@ -75,9 +75,12 @@ export function createDecor({ page, hero, main, getSections }) {
     const top0 = hero.offsetHeight;
     const H = page.offsetHeight - top0;
     const cs = getComputedStyle(main);
-    const g = Math.floor(main.getBoundingClientRect().left + parseFloat(cs.paddingLeft)) - 6;
+    const inner = Math.floor(main.getBoundingClientRect().left + parseFloat(cs.paddingLeft));
+    // Desktop: branches stay >= CLEAR px away from the content box. Narrow screens: a thin vine inside the page margin.
+    const CLEAR = 24;
+    const mobile = inner - CLEAR < 40;
+    const g = mobile ? inner - 6 : inner - CLEAR;
     if (g < 10 || H <= 0) return;
-    const mobile = g < 40;
     for (const l of [layer, fliers]) { l.style.top = top0 + 'px'; l.style.height = H + 'px'; }
     const scrollTop0 = () => window.scrollY - top0;
 
@@ -109,7 +112,7 @@ export function createDecor({ page, hero, main, getSections }) {
           const tipU = isBird ? (mobile ? 24 : Math.max(bw * 0.5 + 4, Math.min(g - bw * 0.5 - 4, 200))) : Math.min(g - 4, 120 + rnd() * 60);
           const tipY = isBird ? hy + bw * 0.34 : secTop + Math.min(r.height * 0.55, 520) + rnd() * 60;
           const startY = tipY + (mobile ? 40 : 58) + rnd() * 26;
-          const b = growBranch({ rnd, g, startY, tipY, tipU, bw, twigScale: mobile ? 0.5 : 1 });
+          const b = growBranch({ rnd, g, startY, tipY, tipU, bw, twigScale: mobile ? 0.5 : 1, reach: mobile ? 4 : 16, leafScale: mobile ? 0.55 : 1 });
           const outer = svgEl('g', side === 'right' ? { transform: `translate(${g} 0) scale(-1 1)` } : {}, svgs[side]);
           const inner = svgEl('g', { class: 'bough' }, outer);
           const mainPath = svgEl('path', { class: 'br', d: b.main, 'stroke-width': 2 }, inner);
@@ -126,7 +129,7 @@ export function createDecor({ page, hero, main, getSections }) {
         }
         tl.to({}, { duration: 0.001 }, 1);
 
-        const bird = hasBird && bough
+        const bird = hasBird && bough && birdFits(sec.el, bough, bw, W, top0)
           ? makeBird({ species: sec.species, bw, side: bough.side, perchX: bough.side === 'left' ? bough.tipU : W - bough.tipU, perchY: bough.tipY, W, bough, scrollTop0 })
           : null;
 
@@ -144,6 +147,23 @@ export function createDecor({ page, hero, main, getSections }) {
         seekers.push((p) => { tl.progress(Math.min(1, p)); bird?.seek(p); });
       });
     }, layer);
+  }
+
+  /**
+   * Narrow screens: the bird sits partly over the page margin, so require >= 24 px of clear space around it
+   * (text ranges of headings, boxes of paragraphs and images). Desktop birds live entirely in the gutter.
+   */
+  function birdFits(section, bough, bw, W, top0) {
+    if (bough.tipU + bw * 0.5 + 4 <= (Math.floor(main.getBoundingClientRect().left + parseFloat(getComputedStyle(main).paddingLeft)) - 24)) return true;
+    const cx = bough.side === 'left' ? bough.tipU : W - bough.tipU;
+    const box = { l: cx - bw * 0.5 - 24, r: cx + bw * 0.5 + 24, t: bough.tipY - bw * 0.8 - 24 + top0, b: bough.tipY + 28 + top0 };
+    const hit = (rc) => rc.width > 0 && rc.height > 0 && rc.left < box.r && rc.right > box.l && rc.top + window.scrollY < box.b && rc.bottom + window.scrollY > box.t;
+    for (const n of section.querySelectorAll('h2, h3, p, figure, dl, ul, a')) {
+      let rc = n.getBoundingClientRect();
+      if (/^H[23]$/.test(n.tagName)) { const range = document.createRange(); range.selectNodeContents(n); rc = range.getBoundingClientRect(); }
+      if (hit(rc)) return false;
+    }
+    return true;
   }
 
   /** One bird's flight / landing / idle state machine. */

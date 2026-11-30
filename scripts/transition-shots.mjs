@@ -30,13 +30,13 @@ const frame = async (p) => {
 };
 const canvas0 = await frame(0);
 fs.writeFileSync('shots/transition-0.png', canvas0);
-for (const [p, name] of [[0.2, 20], [0.33, 33], [0.5, 50], [0.66, 66], [1, 100]]) {
+for (const [p, name] of [[0.2, 20], [0.33, 33], [0.4, 40], [0.5, 50], [0.66, 66], [0.8, 80], [1, 100]]) {
   fs.writeFileSync(`shots/transition-${name}.png`, await frame(p));
   console.log(`shots/transition-${name}.png`);
 }
 
 // Seamless-swap check: topo.webp shown with object-fit: cover in the viewport vs the canvas at progress 0.
-const webp = path.resolve('public/trails', ID, 'topo.webp');
+const webp = path.resolve('shots', `topo-raw-${ID}.png`); // the render without trail layer / furniture
 const asRgb = (buf) => sharp(buf).removeAlpha().raw().toBuffer();
 const img = await sharp(webp).resize(VW, VH, { fit: 'cover' }).removeAlpha().png().toBuffer();
 const [a, b] = await Promise.all([asRgb(img), asRgb(canvas0)]);

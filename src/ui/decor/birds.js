@@ -2,61 +2,65 @@
  * Ink bird rigs for real Atlantic Forest species, drawn in code on a 100 x 80 grid, facing right, feet at (46, 72).
  * Each rig has: tail, body, legs, a folded wing, three flight wing poses (up / mid / down) and a head (with bill and eye).
  * Pivots (SVG user units): head (60, 32), tail (30, 50), squash (46, 72).
+ * Species differ in proportions on purpose so each reads at ~60 px: plump tanager with a stubby bill, slim upright thrush
+ * with a long tail, tiny hummingbird with a needle bill, big-billed toucan.
  */
 export const FEET = { x: 46, y: 72 };
 export const PIVOT = { head: '60 32', tail: '30 50', rig: '46 72' };
 
-/** Shared defaults; each species overrides the shapes that make its silhouette. */
-const BASE = {
-  body: 'M24 52C22 40 32 30 46 30C58 30 66 38 64 48C62 58 52 66 40 66C32 66 26 60 24 52Z',
-  head: 'M50 28C50 20 57 16 64 17C71 18 74 25 72 31C70 37 62 40 56 38C51 36 50 32 50 28Z',
-  bill: 'M72 27L83 30L72 34Z',
-  eye: [65, 25.5, 1.6],
-  tail: 'M27 50L5 62L8 67L31 58Z',
-  legs: 'M44 66V72M50 66V71',
-  fold: 'M34 46C42 55 53 57 60 52',
-  wings: {
-    up: 'M46 40C40 22 30 10 14 6C20 18 26 30 40 46Z',
-    mid: 'M46 40C36 36 22 34 8 38C22 44 34 48 44 48Z',
-    down: 'M46 42C40 54 32 64 20 72C34 68 46 60 52 50Z',
-  },
-  extras: '',
+const WINGS = {
+  up: 'M46 40C40 22 30 10 14 6C20 18 26 30 40 46Z',
+  mid: 'M46 40C36 36 22 34 8 38C22 44 34 48 44 48Z',
+  down: 'M46 42C40 54 32 64 20 72C34 68 46 60 52 50Z',
 };
 
 export const SPECIES = {
-  // Saíra-sete-cores (Tangara seledon): small, round, short conical bill.
-  saira: { ...BASE, extras: '<path d="M52 26C57 24 62 26 64 30" class="hl"/>' },
-  // Sabiá-laranjeira (Turdus rufiventris): upright thrush, longer legs and tail, slim bill, pale breast patch.
-  sabia: {
-    ...BASE,
-    body: 'M26 56C24 42 33 29 46 27C56 26 63 33 63 44C63 56 55 64 43 64C34 64 28 62 26 56Z',
-    head: 'M51 26C51 19 57 15 63 15C70 16 73 22 72 28C70 33 63 36 57 35C53 33 51 30 51 26Z',
-    bill: 'M72 23L85 25L72 28Z',
-    eye: [64, 23, 1.5],
-    tail: 'M28 54L2 69L6 74L33 61Z',
-    legs: 'M43 63L42 72M49 62L49 71',
-    fold: 'M34 44C41 53 52 55 58 49',
-    extras: '<path d="M52 36C60 36 62 44 58 52C54 58 46 60 42 58C46 52 48 44 52 36Z" class="belly"/>',
+  // Saíra-sete-cores (Tangara seledon): plump, round head, short stout conical bill, medium tail, turquoise head.
+  saira: {
+    body: 'M28 46C28 33 39 26 52 27C64 28 72 37 70 49C68 60 58 67 46 66C35 65 28 57 28 46Z',
+    head: 'M53 29C53 21 59 16 66 17C73 18 77 24 76 31C75 38 69 42 62 41C56 40 53 35 53 29Z',
+    bill: 'M75 25L88 31L75 37Z',
+    eye: [67.5, 26.5, 2],
+    tail: 'M32 52L6 62L9 68L38 62Z',
+    legs: 'M46 65V72M54 64V71',
+    fold: 'M40 40C49 38 58 43 62 53M38 49C45 49 52 53 56 61',
+    wash: true,
+    wings: WINGS,
   },
-  // Beija-flor (hummingbird): tiny body, very long straight bill, forked tail, big wings.
+  // Sabiá-laranjeira (Turdus rufiventris): slim, upright, small head, thin straight bill, long tail, long legs, pale breast.
+  sabia: {
+    body: 'M36 50C34 34 40 20 50 16C60 14 68 24 67 38C66 52 58 60 50 60C42 60 37 56 36 50Z',
+    head: 'M50 17C50 10 55 6 61 6C67 7 70 12 69 18C68 23 63 26 58 25C53 24 50 21 50 17Z',
+    bill: 'M69 12L90 14L69 17.500Z',
+    eye: [62.5, 12.5, 1.8],
+    tail: 'M40 52L12 74L17 79L47 60Z',
+    legs: 'M45 59L44 72M52 59L53 71M40.500 72H48M49 71H57',
+    fold: 'M42 32C52 30 61 37 62 47',
+    extras: '<path d="M50 34C62 32 66 44 62 54C58 59 51 59 47 55C45 48 46 40 50 34Z" class="belly"/>',
+    wings: WINGS,
+  },
+  // Beija-flor: tiny body, needle bill as long as the body, forked tail, big wing arcs.
   beija: {
-    ...BASE,
-    body: 'M36 60C35 52 43 47 51 48C58 49 61 55 58 61C54 67 43 68 39 65Z',
-    head: 'M52 44C52 38 57 34 62 35C67 36 69 41 67 46C65 50 59 51 55 49C53 48 52 46 52 44Z',
-    bill: 'M68 41L97 34L68 45Z',
-    eye: [62, 41, 1.3],
-    tail: 'M38 64L18 75L25 77L33 70L37 78L44 67Z',
-    legs: 'M46 67V72M51 66V71',
-    fold: 'M38 58C44 63 52 64 57 59',
+    body: 'M38 58C36 50 42 44 50 44C58 44 62 50 60 57C58 64 50 68 44 66C40 64 38 62 38 58Z',
+    head: 'M53 42C53 37 57 34 61 34C66 34 69 38 67 43C65 47 60 48 57 47C54 46 53 44 53 42Z',
+    bill: 'M67 39L99 31L99 32.600L67 42Z',
+    eye: [62.5, 38.5, 1.5],
+    tail: 'M40 62L20 78L26 79L36 71L38 80L45 67Z',
+    legs: 'M46 66V72M51 65V71',
+    fold: 'M40 54C46 58 54 59 58 55',
     wings: {
-      up: 'M47 52C42 32 32 16 14 8C20 24 28 40 42 58Z',
-      mid: 'M47 52C38 46 24 42 6 44C22 54 36 60 46 60Z',
-      down: 'M48 55C44 66 38 74 28 80C40 76 50 70 54 62Z',
+      up: 'M48 48C44 28 36 12 18 4C20 18 28 36 42 54Z',
+      mid: 'M48 48C38 42 24 38 6 40C22 52 36 58 46 56Z',
+      down: 'M50 52C46 64 40 72 30 78C42 74 52 68 56 60Z',
+    },
+    arcs: {
+      up: 'M48 48C45 30 38 14 22 2',
+      mid: 'M48 48C38 41 22 36 4 38',
+      down: 'M50 52C47 66 42 74 32 80',
     },
   },
-  // Tucano-de-bico-verde (Ramphastos dicolorus): big round body, huge bill, long tail.
+  // Tucano-de-bico-verde (Ramphastos dicolorus): big round body, huge curved bill, long tail.
   tucano: {
-    ...BASE,
     body: 'M22 52C20 38 31 26 45 26C58 26 66 34 64 47C62 60 52 68 40 68C30 68 24 62 22 52Z',
     head: 'M50 22C50 14 56 10 62 11C68 12 71 18 70 25C68 31 61 34 56 33C52 31 50 27 50 22Z',
     bill: 'M66 15C80 10 96 14 99 25C96 31 82 32 68 30Z',
@@ -65,6 +69,7 @@ export const SPECIES = {
     legs: 'M43 68V72M50 67V71',
     fold: 'M32 44C41 55 53 57 61 50',
     extras: '<path d="M70 24C80 21 90 22 96 25" class="hl"/>',
+    wings: WINGS,
   },
 };
 
@@ -89,13 +94,14 @@ export function createBird(key, width) {
   svg.setAttribute('viewBox', '0 0 100 80');
   svg.setAttribute('aria-hidden', 'true');
   svg.setAttribute('focusable', 'false');
+  const wing = (pose) => `<g class="w-${pose}"><path d="${s.wings[pose]}"/>${s.arcs ? `<path class="arc" d="${s.arcs[pose]}"/>` : ''}</g>`;
   svg.innerHTML = `<g class="rig">
 <g class="tail"><path d="${s.tail}"/></g>
 <path class="legs" d="${s.legs}"/>
-<path class="body" d="${s.body}"/>${s.extras}
+<path class="body" d="${s.body}"/>${s.extras ?? ''}
 <g class="w-fold"><path class="line" d="${s.fold}"/></g>
-<g class="w-up"><path d="${s.wings.up}"/></g><g class="w-mid"><path d="${s.wings.mid}"/></g><g class="w-down"><path d="${s.wings.down}"/></g>
-<g class="head"><path d="${s.head}"/><path d="${s.bill}"/><circle class="eye" cx="${s.eye[0]}" cy="${s.eye[1]}" r="${s.eye[2]}"/></g>
+${wing('up')}${wing('mid')}${wing('down')}
+<g class="head"><path d="${s.head}"/>${s.wash ? `<path class="wash" d="${s.head}"/>` : ''}<path d="${s.bill}"/><circle class="eye" cx="${s.eye[0]}" cy="${s.eye[1]}" r="${s.eye[2]}"/></g>
 </g>`;
   el.appendChild(svg);
   const q = (c) => svg.querySelector(c);

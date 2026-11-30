@@ -44,7 +44,7 @@ export default {
     about: {
       title: 'Sobre mim',
       body: 'Sou Ezequiel, cientista de dados de profissão e fotógrafo de aves por hobby, em Domingos Martins, ES. A fotografia é o meu jeito de desligar: sair cedo, ficar em silêncio e esperar um canto virar foto. Ainda estou começando — este site é o meu caderno de campo, e cada trilha reúne os bichos que encontrei em um bioma.',
-      gear: 'Equipamento: Sony α6700 + FE 200–600 mm f/5.6–6.3 G OSS',
+      gear: 'Equipamento: Sony α6700 + FE 200–⁠600 mm f/5.6–⁠6.3 G OSS',
       imageAlt: 'Retrato de Ezequiel em uma serra, com a teleobjetiva nas mãos.',
     },
     contact: {

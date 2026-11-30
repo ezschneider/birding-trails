@@ -18,7 +18,7 @@ export const topoUniforms = {
   uContourStep: { value: 2 }, // metres between contour lines
   uTopoVignette: { value: new THREE.Vector4(0, 0, 0, 0) }, // x, z, radius x, radius z (m): contour lines fade out toward the ellipse edge; radius 0 = off
   uTopoTrail: { value: 0 }, // 1 = draw the trail as a dashed ink line in the shader
-  uTopoLine: { value: new THREE.Vector4(0.9, 1.8, 0.06, 1.8) },
+  uTopoLine: { value: new THREE.Vector4(0.9, 2.3, 0.06, 1.8) },
   uTopoPaper: { value: displayColor(0xf2eee4) },
   uTopoContour: { value: displayColor(0xb9b29f) },
   uTopoInk: { value: displayColor(0x16201a) },

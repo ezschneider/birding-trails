@@ -33,8 +33,8 @@ function smooth(pts) {
  *  g: gutter width; tipU: inward distance of the tip; bw: bird width (the area above the tip stays free of twigs)
  * @returns {{main: string, twigs: {d: string, width: number}[], leaves: {u: number, y: number, rot: number, s: number}[], tip: {u: number, y: number}}}
  */
-export function growBranch({ rnd, g, startY, tipY, tipU, bw, twigScale = 1 }) {
-  const maxU = g - 3;
+export function growBranch({ rnd, g, startY, tipY, tipU, bw, twigScale = 1, reach = 16, leafScale = 1 }) {
+  const maxU = g - reach;
   const clampU = (u) => Math.min(maxU, Math.max(1, u));
   // Main bough: gentle S-curve with hand wobble, flattening toward the tip.
   const N = 8;
@@ -51,7 +51,7 @@ export function growBranch({ rnd, g, startY, tipY, tipU, bw, twigScale = 1 }) {
   const leafAlong = (p, ang, n, size) => {
     for (let i = 0; i < n; i++) {
       const side = i % 2 ? 1 : -1;
-      leaves.push({ u: clampU(p.x), y: p.y, rot: ang + side * (40 + rnd() * 35), s: size * (0.75 + rnd() * 0.5) });
+      leaves.push({ u: clampU(p.x), y: p.y, rot: ang + side * (40 + rnd() * 35), s: size * leafScale * (0.75 + rnd() * 0.5) });
     }
   };
   let dir = 1;

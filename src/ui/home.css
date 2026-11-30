@@ -34,7 +34,7 @@ body.is-home::after {
 .home [tabindex="-1"]:focus { outline: none; }
 
 .home-main { position: relative; z-index: 2; max-width: 1480px; margin: 0 auto; padding: 0 var(--gutter); }
-@media (min-width: 1100px) { .home-main, .site-footer { padding-inline: max(var(--gutter), 104px); } }
+@media (min-width: 1100px) { :root { --gutter: max(5vw, 128px); } } /* one shared left edge for hero, sections and footer; room for the side branches */
 .home-main > section { padding-top: clamp(72px, 10vw, 152px); }
 
 .section-title { font: 400 clamp(2.1rem, 1.5rem + 2.4vw, 3.3rem)/1.08 var(--font-display); letter-spacing: -.005em; }
@@ -80,7 +80,12 @@ body.is-home::after {
   .hero-scrim { background: linear-gradient(90deg, rgba(13, 19, 15, .94) 0%, rgba(13, 19, 15, .8) 32%, rgba(13, 19, 15, .34) 56%, rgba(13, 19, 15, .08) 74%),
     linear-gradient(0deg, rgba(13, 19, 15, .6) 0%, rgba(13, 19, 15, 0) 42%); }
 }
-@media (min-width: 2200px) { .hero::after { opacity: .13; } }
+/* Very wide screens: the 1920 px photo is capped (~1.15x) and fades into the ink background, with heavier grain. */
+@media (min-width: 2200px) {
+  .hero::after { opacity: .14; }
+  .hero-frame { left: 50%; right: auto; width: 2200px; margin-left: -1100px;
+    -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 7%, #000 93%, transparent 100%); mask-image: linear-gradient(90deg, transparent 0, #000 7%, #000 93%, transparent 100%); }
+}
 
 /* ---- Trails ---- */
 .trail-plates { margin-top: clamp(40px, 6vw, 72px); display: grid; gap: clamp(56px, 8vw, 96px); }
@@ -161,6 +166,7 @@ body.is-home::after {
   .featured-list { grid-template-columns: 1fr; }
   .shot, .shot.is-portrait, .featured-list[data-count] .shot:first-child, .featured-list[data-count] .shot:last-child { grid-column: 1 / -1; margin: 0; }
   .shot.is-portrait { width: min(78%, 420px); }
+  .shot.is-portrait:only-of-type { width: 100%; }
   .shot:nth-child(even) { margin-left: auto; }
   .about { grid-template-columns: 1fr; }
   .about-photo, .about-text { grid-column: 1 / -1; }
@@ -179,6 +185,7 @@ body.is-home::after {
   .scroll-cue { bottom: 0; right: 12px; height: 96px; }
   .scroll-cue svg { height: 84px; }
   .contact-row { grid-template-columns: 1fr; gap: 2px; }
+  .shot.is-portrait { width: 100%; }
 }
 
 @media (min-width: 1800px) {
@@ -204,3 +211,5 @@ body.is-home::after {
 .decor-bird .line, .decor-bird .hl { stroke: var(--paper); stroke-width: 1.4; opacity: .55; fill: none; stroke-linecap: round; }
 .decor-bird .belly { fill: var(--paper); opacity: .3; }
 .decor-bird .eye { fill: var(--paper); }
+.decor-bird .wash { fill: var(--saira); opacity: .55; }
+.decor-bird .arc { fill: none; stroke: var(--ink); stroke-width: 1.2; opacity: .35; stroke-linecap: round; }
