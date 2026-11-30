@@ -1,7 +1,7 @@
 /** Visitor-facing strings (keys in English, values in Brazilian Portuguese). */
 export default {
   site: {
-    title: 'Trilhas de Passarinhada',
+    title: 'Caderno de Trilhas',
     description: 'Diário de campo de Ezequiel Schneider Reinholtz: trilhas em 3D com os animais que fotografou na natureza.',
     intro: 'Caminhe por trilhas em 3D e encontre os animais que fotografei em cada bioma.',
   },

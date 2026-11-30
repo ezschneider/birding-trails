@@ -1,6 +1,6 @@
-# Trilhas de Passarinhada
+# Caderno de Trilhas
 
-Portfólio interativo das minhas fotos de aves: o visitante caminha em primeira pessoa por
+Portfólio interativo das minhas fotos de fauna: o visitante caminha em primeira pessoa por
 trilhas na natureza, uma por bioma brasileiro, e encontra pelo caminho estações com as fotos.
 A primeira trilha é a **Mata Atlântica**.
 
