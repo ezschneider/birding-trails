@@ -8,11 +8,11 @@ export default {
     atlanticForest: { title: 'Mata Atlântica' },
   },
   home: {
-    birdCount: '{count} aves',
-    birdCountOne: '1 ave',
-    progress: '{seen}/{total} aves vistas',
-    progressOne: '{seen}/1 ave vista',
-    totalProgress: 'Total: {seen} de {total} aves vistas',
+    birdCount: '{count} animais',
+    birdCountOne: '1 animal',
+    progress: '{seen}/{total} animais vistos',
+    progressOne: '{seen}/1 animal visto',
+    totalProgress: 'Total: {seen} de {total} animais vistos',
   },
   trail: {
     enter: 'Entrar na trilha',

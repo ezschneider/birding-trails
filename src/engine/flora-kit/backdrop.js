@@ -265,8 +265,16 @@ export function createBackdrop(o) {
     const prevCompile = material.onBeforeCompile;
     material.onBeforeCompile = (shader, renderer) => {
       prevCompile?.(shader, renderer);
-      shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>',
-        '#include <map_fragment>\n  diffuseColor.a *= smoothstep( 22.0, 38.0, vFogDepth );');
+      // Cards far below an elevated camera (rim overview) would read as dark slabs seen from above: fade the
+      // part of the nearer wall that lies well below the eye. Ground-level cameras are never affected.
+      shader.vertexShader = shader.vertexShader
+        .replace('void main() {', 'varying float vBdY;\nvoid main() {')
+        .replace('#include <project_vertex>', '#include <project_vertex>\n  vBdY = ( modelMatrix * vec4( transformed, 1.0 ) ).y;');
+      shader.fragmentShader = shader.fragmentShader
+        .replace('void main() {', 'varying float vBdY;\nvoid main() {')
+        .replace('#include <map_fragment>',
+          '#include <map_fragment>\n  diffuseColor.a *= smoothstep( 22.0, 38.0, vFogDepth );\n'
+          + '  diffuseColor.a *= 1.0 - smoothstep( -2.0, 8.0, cameraPosition.y - vBdY ) * ( 1.0 - smoothstep( 70.0, 110.0, vFogDepth ) );');
     };
     const prevKey = material.customProgramCacheKey?.bind(material);
     material.customProgramCacheKey = () => `${prevKey ? prevKey() : ''}|backdropNear`;

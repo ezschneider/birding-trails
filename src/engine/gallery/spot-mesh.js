@@ -77,6 +77,109 @@ function leafClump(x, y, z, r, rng) {
   return paintVaried(g, LEAF, rng, 0.3);
 }
 
+const MOSS = [0x4f6b32, 0x5d7c38, 0x41602c];
+const _m = new THREE.Color();
+const sstep = (x) => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t); };
+/** Cheap smooth pseudo-noise in about [0,1] from sines (no allocation). */
+const wob = (a, b, s) => 0.5 + 0.25 * Math.sin(a * 3.1 + b * 1.7 + s) + 0.15 * Math.sin(a * 7.3 - b * 2.9 + s * 2.1) + 0.1 * Math.sin(a * 13.7 + b * 5.3 - s);
+
+/**
+ * Tall round tree trunk: slight lean, root flare with buttress lobes, bark streaks, per-vertex bark colour noise and moss
+ * (heavy near the ground, patchy higher up). `axisAt(h, out)` writes the axis x/z at height h above `gy`.
+ */
+function trunkGeometry(axisAt, gy, H, R0, rng, seg = 16, steps = 44) {
+  const pos = [], col = [], idx = [];
+  const ph = rng() * 6.28, lobePh = rng() * 6.28, mossSide = rng() * 6.28, out = { x: 0, z: 0 };
+  for (let i = 0; i <= steps; i++) {
+    const h = -0.4 + (H + 0.4) * Math.pow(i / steps, 1.15);
+    const hp = Math.max(0, h);
+    axisAt(hp, out);
+    const base = R0 * (1 - 0.55 * Math.min(1, hp / H));
+    for (let j = 0; j < seg; j++) {
+      const a = (j / seg) * Math.PI * 2;
+      const lobe = Math.pow(Math.max(0, Math.cos(a * 4 + lobePh)), 2);
+      const flare = 1 + Math.exp(-hp / 0.55) * (0.55 + 1.1 * lobe) + 0.3 * Math.exp(-hp / 2.2);
+      const r = base * flare * (0.93 + 0.12 * wob(a, h, ph) + 0.04 * Math.sin(a * 9 + h * 0.4));
+      pos.push(out.x + Math.cos(a) * r, gy + h, out.z + Math.sin(a) * r);
+      _c.set(TRUNK[Math.floor(rng() * TRUNK.length)]).multiplyScalar(0.62 + 0.5 * wob(a * 2.3, h * 0.35, ph + 3) + 0.1 * rng());
+      const moss = sstep((wob(a * 1.5, h * 0.8, mossSide) - 0.35 + Math.exp(-hp / 2.4) * 0.9 - hp * 0.02) * 2.2) * (0.55 + 0.45 * Math.cos(a - mossSide));
+      if (moss > 0.02) _c.lerp(_m.set(MOSS[(i + j) % 3]), Math.min(0.85, moss));
+      col.push(_c.r, _c.g, _c.b);
+    }
+  }
+  for (let i = 0; i < steps; i++) {
+    for (let j = 0; j < seg; j++) {
+      const a = i * seg + j, b = i * seg + (j + 1) % seg, c = a + seg, d = b + seg;
+      idx.push(a, c, b, c, d, b);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
+
+/**
+ * Fallen log from end e1 to e2: barky, mossy on top, slightly tapered and bent, with jagged broken ends, and every ring
+ * resting on the ground (`surfaceAt`) so it never floats or sinks along its length.
+ */
+function logGeometry(e1, e2, r0, r1, surfaceAt, rng, seg = 12, steps = 16) {
+  const pos = [], col = [], idx = [];
+  const dx = e2.x - e1.x, dz = e2.z - e1.z, L = Math.hypot(dx, dz) || 1;
+  const ax = dx / L, az = dz / L, sx = -az, sz = ax; // horizontal axis and side vector
+  const bend = (rng() - 0.5) * 0.35, ph = rng() * 6.28, mossPh = rng() * 6.28;
+  const jag = []; // axial recess of each end vertex (broken, splintered ends)
+  for (let e = 0; e < 2; e++) for (let j = 0; j < seg; j++) jag.push((rng() < 0.4 ? 0.14 : 0.02) * (0.4 + rng()) * L * 0.4);
+  const ringCenter = [];
+  for (let i = 0; i <= steps; i++) {
+    const u = i / steps, r = r0 + (r1 - r0) * u;
+    const cx = e1.x + dx * u + sx * Math.sin(u * Math.PI) * bend, cz = e1.z + dz * u + sz * Math.sin(u * Math.PI) * bend;
+    const cy = surfaceAt(cx, cz) + r * 0.72;
+    ringCenter.push(cx, cy, cz);
+    // Local frame: axis is the horizontal direction (slope ignored for the ring plane: fine for a gentle log).
+    const endK = i === 0 ? 0 : i === steps ? 1 : -1;
+    for (let j = 0; j < seg; j++) {
+      const a = (j / seg) * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
+      const rr = r * (0.9 + 0.2 * wob(a, u * 6, ph));
+      let along = 0;
+      if (endK >= 0) along = (endK === 0 ? 1 : -1) * jag[endK * seg + j];
+      pos.push(cx + sx * ca * rr + ax * along, cy + sa * rr, cz + sz * ca * rr + az * along);
+      _c.set(BARK[Math.floor(rng() * BARK.length)]).multiplyScalar(0.7 + 0.5 * wob(a * 2.1, u * 9, ph + 2) + 0.1 * rng());
+      const top = sstep((sa - 0.05) * 2.2);
+      const moss = top * sstep((wob(a, u * 5, mossPh) - 0.25) * 2.4);
+      if (moss > 0.02) _c.lerp(_m.set(MOSS[(i + j) % 3]), Math.min(0.9, moss));
+      if (endK >= 0) _c.lerp(_m.set(0x9a7a52), 0.55); // exposed wood at the broken ends
+      col.push(_c.r, _c.g, _c.b);
+    }
+  }
+  for (let i = 0; i < steps; i++) {
+    for (let j = 0; j < seg; j++) {
+      const a = i * seg + j, b = i * seg + (j + 1) % seg, c = a + seg, d = b + seg;
+      idx.push(a, c, b, b, c, d);
+    }
+  }
+  // Jagged end caps: a fan to a recessed centre point.
+  for (let e = 0; e < 2; e++) {
+    const ring = e === 0 ? 0 : steps, k = ring * 3;
+    const ci = pos.length / 3, dir = e === 0 ? 1 : -1;
+    pos.push(ringCenter[k] + ax * dir * L * 0.05, ringCenter[k + 1], ringCenter[k + 2] + az * dir * L * 0.05);
+    _c.set(0x5a432b);
+    col.push(_c.r, _c.g, _c.b);
+    for (let j = 0; j < seg; j++) {
+      const a = ring * seg + j, b = ring * seg + (j + 1) % seg;
+      if (e === 0) idx.push(ci, a, b); else idx.push(ci, b, a);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
+
 let _atlas = null;
 /** One small leaf atlas (engine flora-kit) shared by every station: leaf sprays and ground litter cards. */
 function getAtlas() { return (_atlas ??= createLeafAtlas({ size: 512, seed: 11, anisotropy: 4 })); }
@@ -356,19 +459,28 @@ export function buildAnimalStation(st, animal, groundAt, surfaceAt = groundAt) {
     const gT = groundAt(tx, tz);
     const hX = -dirBack.x, hZ = -dirBack.z; // trunk -> animal
     const sideX = -hZ, sideZ = hX;
-    const trunkTop = gT + 13; // runs on up into the canopy (out of frame)
-    parts.push(taperedTube([
-      new THREE.Vector3(tx, gT - 0.4, tz), new THREE.Vector3(tx + sideX * 0.03, gT + 3, tz + sideZ * 0.03),
-      new THREE.Vector3(tx - sideX * 0.04, gT + 7, tz - sideZ * 0.04), new THREE.Vector3(tx, trunkTop, tz),
-    ], R0, R1, rng, 12, 16, 0.1, TRUNK));
-    // Buttress roots flaring into the ground (away from the animal's side).
-    for (let k = 0; k < 4; k++) {
-      const ang = Math.atan2(hZ, hX) + Math.PI * (0.55 + 0.3 * k) + (rng() - 0.5) * 0.3;
-      const ox = Math.cos(ang), oz = Math.sin(ang), len = 0.5 + rng() * 0.3;
-      const gE = groundAt(tx + ox * len, tz + oz * len);
-      parts.push(taperedTube([new THREE.Vector3(tx + ox * 0.05, gT + 0.6, tz + oz * 0.05), new THREE.Vector3(tx + ox * len * 0.5, gT + 0.22, tz + oz * len * 0.5),
-        new THREE.Vector3(tx + ox * len, gE - 0.04, tz + oz * len)], 0.1, 0.035, rng, 6, 6, 0.1, TRUNK));
+    const H = 13; // runs on up into the canopy (the top is never visible)
+    const leanAmt = 0.9;
+    const axisAt = (hh, out) => { const k = Math.pow(hh / H, 1.6); out.x = tx + sideX * leanAmt * k + hX * 0.25 * k; out.z = tz + sideZ * leanAmt * k + hZ * 0.25 * k; return out; };
+    const _ax = { x: 0, z: 0 };
+    parts.push(trunkGeometry(axisAt, gT, H, R0 * 1.1, rng));
+    // Side branches and leaf sprays higher up (crown), ending in a leafy top.
+    const sprayD = { x: 0, y: 0.6, z: 0 };
+    for (let k = 0; k < 9; k++) {
+      const hh = 5.5 + k * 0.95 + rng() * 0.5, ang = rng() * Math.PI * 2, len = 1.2 + rng() * 1.5 + k * 0.1;
+      axisAt(hh, _ax);
+      const ox = Math.cos(ang), oz = Math.sin(ang);
+      const p0 = new THREE.Vector3(_ax.x, gT + hh, _ax.z);
+      const e = new THREE.Vector3(_ax.x + ox * len, gT + hh + 0.8 + rng() * 0.8, _ax.z + oz * len);
+      const rb = 0.1 - hh * 0.004;
+      parts.push(taperedTube([p0, new THREE.Vector3(_ax.x + ox * len * 0.5, gT + hh + 0.35, _ax.z + oz * len * 0.5), e], rb, 0.025, rng, 6, 6, 0.1, TRUNK));
+      sprayD.x = ox; sprayD.z = oz;
+      leafSpray(cards, e, sprayD, rng, 16, 0.75 + rng() * 0.3);
+      leafSpray(cards, p0.lerp(e, 0.6), sprayD, rng, 9, 0.6);
     }
+    axisAt(H, _ax);
+    sprayD.x = 0; sprayD.z = 0; sprayD.y = 1;
+    for (let k = 0; k < 4; k++) leafSpray(cards, new THREE.Vector3(_ax.x + (rng() - 0.5) * 0.8, gT + H - k * 0.4, _ax.z + (rng() - 0.5) * 0.8), sprayD, rng, 18, 0.9);
     // The branch: 7 cm at the trunk (darker where it emerges) tapering to 2 cm, a gentle upward S-curve under the animal's feet.
     const dAnimal = Math.hypot(px - tx, pz - tz);
     const r0 = 0.07, r1 = 0.02, tipLen = 0.5;
@@ -376,7 +488,8 @@ export function buildAnimalStation(st, animal, groundAt, surfaceAt = groundAt) {
     let rB = 0.034, branchPts, curve;
     for (let it = 0; it < 3; it++) {
       const feetY = topY - rB * 0.97;
-      branchPts = [along(0.03, feetY - 0.32), along(dAnimal * 0.4, feetY - 0.17, 0.06), along(dAnimal * 0.75, feetY - 0.05, -0.04), along(dAnimal, feetY, 0), along(dAnimal + tipLen, feetY + 0.13, 0.05)];
+      axisAt(Math.max(0, feetY - 0.32 - gT), _ax);
+      branchPts = [new THREE.Vector3(_ax.x + hX * 0.03, feetY - 0.32, _ax.z + hZ * 0.03), along(dAnimal * 0.4, feetY - 0.17, 0.06), along(dAnimal * 0.75, feetY - 0.05, -0.04), along(dAnimal, feetY, 0), along(dAnimal + tipLen, feetY + 0.13, 0.05)];
       curve = new THREE.CatmullRomCurve3(branchPts);
       let best = 0, bd = Infinity;
       for (let q = 0; q <= 200; q++) { curve.getPointAt(q / 200, _a); const dd = _a.distanceToSquared(branchPts[3]); if (dd < bd) { bd = dd; best = q / 200; } }
@@ -439,15 +552,8 @@ export function buildAnimalStation(st, animal, groundAt, surfaceAt = groundAt) {
     const lcx = foot.x + wx * off, lcz = foot.z + wz * off;
     const ang = yaw + 0.2, dx = Math.sin(ang), dz = Math.cos(ang), L = 1.6;
     const e1 = { x: lcx + dx * L / 2, z: lcz + dz * L / 2 }, e2 = { x: lcx - dx * L / 2, z: lcz - dz * L / 2 };
-    const g1 = surfaceAt(e1.x, e1.z), g2 = surfaceAt(e2.x, e2.z), gm = surfaceAt(lcx, lcz);
-    const y1 = g1 + rl * 0.7, y2 = g2 + rl * 0.7;
-    const lift = Math.max(0, gm + rl * 0.7 - (y1 + y2) / 2);
-    const v1 = new THREE.Vector3(e1.x, y1 + lift, e1.z), v2 = new THREE.Vector3(e2.x, y2 + lift, e2.z);
-    const axis = v1.clone().sub(v2), len = axis.length();
-    const g = new THREE.CylinderGeometry(rl * 0.95, rl, len, 9);
-    g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), axis.normalize()));
-    g.translate((v1.x + v2.x) / 2, (v1.y + v2.y) / 2, (v1.z + v2.z) / 2);
-    parts.push(paintVaried(g, BARK, rng, 0.25));
+    parts.push(logGeometry(e1, e2, rl * 0.92, rl * 1.08, surfaceAt, rng));
+
   }
 
   if (cards.idx.length) {

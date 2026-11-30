@@ -28,7 +28,7 @@ canvas.scene { display: block; width: 100%; height: 100%; }
   border: 1px solid #2c4a26; cursor: pointer; padding: 0; color: inherit; text-align: left;
   transition: transform .2s, border-color .2s; font: inherit; }
 .trail-card:hover { transform: translateY(-4px); border-color: #8fbf7a; }
-.trail-card img { display: block; width: 100%; aspect-ratio: 3 / 2; object-fit: contain; background: #1d3322; }
+.trail-card img { display: block; width: 100%; aspect-ratio: 3 / 2; object-fit: cover; background: #1d3322; }
 .trail-card .meta { padding: 14px 16px 18px; }
 .trail-card h2 { margin: 0 0 4px; font-size: 1.3rem; }
 .trail-card span { color: #9fb39a; font-size: .95rem; }
@@ -82,9 +82,9 @@ button:focus-visible { outline: 3px solid #ffe08a; outline-offset: 2px; }
 
 /* Framed print: wooden moulding > white mat (thin on three sides, the RIGHT border thick and holding the label) > photo.
    --W is the mat width; the photo keeps its natural aspect (--ar) and is never cropped. Fractions: mat edge .032, right border .25. */
-.po { overflow-y: auto; padding: 16px 0; --ar: 1.5;
-  --W: min(calc(94vw / 1.024), 1180px, calc((100vh - 64px) / (0.718 / var(--ar) + 0.088)));
-  --W: min(calc(94vw / 1.024), 1180px, calc((100dvh - 64px) / (0.718 / var(--ar) + 0.088))); }
+.po { overflow-y: auto; padding: 66px 0 16px; --ar: 1.5;
+  --W: min(calc(94vw / 1.024), 1180px, calc((100vh - 90px) / (0.718 / var(--ar) + 0.088)));
+  --W: min(calc(94vw / 1.024), 1180px, calc((100dvh - 90px) / (0.718 / var(--ar) + 0.088))); }
 .pf { margin: auto; width: calc(var(--W) * 1.024); padding: calc(var(--W) * .012);
   background: linear-gradient(135deg, #6b4a2c, #3d2a18 45%, #5a3d23); border-radius: 3px;
   box-shadow: 0 24px 70px rgba(0, 0, 0, .7), inset 0 0 0 1px rgba(255, 220, 170, .18), inset 0 2px 3px rgba(255, 220, 170, .25); }
@@ -113,7 +113,7 @@ button:focus-visible { outline: 3px solid #ffe08a; outline-offset: 2px; }
   padding: 8px; font: inherit; text-align: left; color: #f2f8ee; cursor: pointer;
   background: #16241a; border: 1px solid #2c4a26; border-radius: 10px; }
 .nb-entry:hover { border-color: #8fbf7a; background: #1d3322; }
-.nb-entry img { width: 96px; height: auto; aspect-ratio: 3 / 2; object-fit: contain; border-radius: 4px; filter: grayscale(.85) brightness(.7); }
+.nb-entry img { width: 96px; height: auto; aspect-ratio: 3 / 2; object-fit: cover; border-radius: 4px; filter: grayscale(.85) brightness(.7); }
 .nb-entry.seen img { filter: none; }
 .nb-text { display: grid; gap: 2px; min-width: 0; }
 .nb-name { font-weight: 600; overflow-wrap: anywhere; }
@@ -127,7 +127,7 @@ button:focus-visible { outline: 3px solid #ffe08a; outline-offset: 2px; }
   .nb-entry img { width: 72px; }
   .nb-status { grid-column: 2; text-align: left; }
   /* Portrait layout: the thick label border moves below the photo. */
-  .po { padding: 56px 0 14px; align-items: flex-start;
+  .po { padding: 66px 0 14px; align-items: flex-start;
     --W: min(calc(100vw - 24px), calc(100vw - 24px), calc(62vh * var(--ar) / 0.936));
     --W: min(calc(100vw - 24px), calc(62dvh * var(--ar) / 0.936)); }
   .pf { width: calc(var(--W) * 1.024); }
@@ -135,11 +135,10 @@ button:focus-visible { outline: 3px solid #ffe08a; outline-offset: 2px; }
   .pf-info { --u: 13.5px; padding: 14px 4px 0; }
   .pf-data { grid-template-columns: 1fr 1fr; gap: .8em 1em; }
   /* Info card becomes a bottom sheet (shortened: the walking joystick sits below it). */
-  .g-card { left: 8px; right: 8px; top: auto; bottom: 8px; width: auto; max-height: 48dvh; padding: 12px 14px 12px; gap: 8px; transform: translateY(30px); }
+  .g-card { left: 8px; right: 8px; top: auto; bottom: 8px; width: auto; max-height: 55dvh; padding: 12px 14px 12px; gap: 8px; transform: translateY(30px); }
   .gc-name { font-size: 1.25rem; }
   .gc-facts { font-size: .86rem; gap: .3rem; }
-  .gc-facts li:nth-child(n+3) { display: none; }
-  .gc-meta { display: none; }
+  .gc-body { overflow-y: auto; pointer-events: auto; overscroll-behavior: contain; }
 }
 @media (prefers-reduced-motion: reduce) { .trail-card { transition: none; } }
 

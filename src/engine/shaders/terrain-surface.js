@@ -46,13 +46,13 @@ const GROUND_FRAG = /* glsl */ `
     vec2 suv = ( gp - uSurfaceBounds.xy ) * uSurfaceBounds.zw;
     vec2 df = texture2D( uSurfaceMap, suv ).rg * ${RANGE.toFixed(1)};
     // domain warp + very large scale variation break up repetition
-    vec2 warp = vec2( atmoNoise( gp * 0.035 + 3.0 ), atmoNoise( gp * 0.035 - 7.0 ) ) - 0.5;
+    vec2 warp = vec2( gNoise( gp * 0.035 + 3.0 ), gNoise( gp * 0.035 - 7.0 ) ) - 0.5;
     vec2 wp2 = gp + warp * 24.0;
-    float n0 = atmoNoise( gp * 0.012 + 40.0 );
+    float n0 = gNoise( gp * 0.012 + 40.0 );
     float n1 = atmoFbm( wp2 * 0.09 );
-    float n2 = atmoNoise( wp2 * 0.8 );
-    float n3 = atmoNoise( wp2 * 3.7 + 11.0 );
-    float n4 = atmoNoise( wp2 * 11.0 );
+    float n2 = gNoise( gp * 0.8 );
+    float n3 = gNoise( gp * 3.7 + 11.0 );
+    float n4 = gNoise( gp * 11.0 );
     // world-space micro detail, faded with distance to avoid shimmer. On slopes it is projected
     // triplanar-style from the screen-space normal derivative so it does not stretch down the hillside.
     float camDist = length( vGPos - cameraPosition );
@@ -63,53 +63,59 @@ const GROUND_FRAG = /* glsl */ `
     float micro = 0.0;
     {
       vec3 q = vGPos * 9.0;
-      float mTop = atmoNoise( q.xz ) * 0.55 + atmoNoise( q.xz * 2.3 + 5.0 ) * 0.3 + atmoNoise( q.xz * 5.1 ) * 0.15;
-      float mX = atmoNoise( q.zy ) * 0.55 + atmoNoise( q.zy * 2.3 + 5.0 ) * 0.3 + atmoNoise( q.zy * 5.1 ) * 0.15;
-      float mZ = atmoNoise( q.xy ) * 0.55 + atmoNoise( q.xy * 2.3 + 5.0 ) * 0.3 + atmoNoise( q.xy * 5.1 ) * 0.15;
+      float mTop = gNoise( q.xz ) * 0.55 + gNoise( q.xz * 2.3 + 5.0 ) * 0.3 + gNoise( q.xz * 5.1 ) * 0.15;
+      float mX = gNoise( q.zy ) * 0.55 + gNoise( q.zy * 2.3 + 5.0 ) * 0.3 + gNoise( q.zy * 5.1 ) * 0.15;
+      float mZ = gNoise( q.xy ) * 0.55 + gNoise( q.xy * 2.3 + 5.0 ) * 0.3 + gNoise( q.xy * 5.1 ) * 0.15;
       micro = mTop * tw.y + mX * tw.x + mZ * tw.z;
     }
     // procedural relief (metres): hummocks, leaf-litter lumps and fine grain; drives the normal perturbation below
     float nearB = 1.0 - smoothstep( 2.0, 9.0, camDist );
-    gBump = ( ( atmoNoise( wp2 * 0.55 + 70.0 ) - 0.5 ) * 0.22 * ( 1.0 - smoothstep( 40.0, 110.0, camDist ) )
-            + ( atmoNoise( wp2 * 2.2 ) * 0.7 + atmoNoise( wp2 * 4.1 + 9.0 ) * 0.3 - 0.5 ) * 0.07 * ( 1.0 - smoothstep( 8.0, 40.0, camDist ) )
-            + ( atmoNoise( wp2 * 14.0 ) - 0.5 ) * 0.025 * nearB );
+    // each bump octave fades by its pixel footprint: sub-pixel relief would turn the dFdx/dFdy normal gradient into streaks
+    float fwB = sqrt( length( dFdx( gp ) ) * length( dFdy( gp ) ) );
+    float bA = 1.0 - smoothstep( 0.2, 0.5, fwB * 4.1 );
+    float bB = 1.0 - smoothstep( 0.2, 0.5, fwB * 14.0 );
+    gBump = ( ( gNoise( gp * 0.55 + 70.0 ) - 0.5 ) * 0.22 * ( 1.0 - smoothstep( 40.0, 110.0, camDist ) )
+            + ( gNoise( gp * 2.2 ) * 0.7 + mix( 0.5, gNoise( gp * 4.1 + 9.0 ), bA ) * 0.3 - 0.5 ) * 0.07 * ( 1.0 - smoothstep( 8.0, 40.0, camDist ) )
+            + ( mix( 0.5, gNoise( gp * 14.0 ), bB ) - 0.5 ) * 0.02 * nearB );
     vec3 base = diffuseColor.rgb;
     base *= 0.85 + 0.3 * n0;
 
     // forest floor: fine mottling, dark humus, mossy patches, a few muted litter flecks
     base *= 0.74 + 0.52 * n3;
     base *= 1.0 + ( micro - 0.5 ) * 0.7 * detailFade;
-    // close-range crisp layer (~0.1-0.3 m): dark gaps, litter speckles and twig-like streaks. Faded in near the
-    // camera; the fade also tracks the view angle so grazing pixels do not alias into streaks.
+    // close-range crisp layer (~2-30 cm): dark gaps, litter speckles, twig streaks and soil grain. Uses a hash that stays
+    // well-conditioned at large coordinates (atmoHash degenerates into streaks at high frequency) and fades each octave
+    // by the pixel footprint (fwidth), so grazing / distant pixels average out instead of aliasing or smearing.
     {
-      float close = 1.0 - smoothstep( 4.0, 22.0, camDist );
-      vec2 cp = wp2;
-      float g1 = atmoNoise( cp * 6.0 + 3.0 );
-      float g2 = atmoNoise( cp * 14.0 + 9.0 );
-      float g3 = atmoNoise( cp * 31.0 + 21.0 );
-      float gaps = smoothstep( 0.55, 0.28, g1 * 0.6 + g2 * 0.4 );   // small dark gaps between blades / leaves
-      float speck = smoothstep( 0.72, 0.9, g2 * 0.5 + g3 * 0.5 );   // bright litter specks
+      float close = 1.0 - smoothstep( 6.0, 30.0, camDist );
+      vec2 cp = gp + warp * 1.5; // gentle shift only: a strong domain warp shears fine detail into long streaks
+      float fw = sqrt( length( dFdx( cp ) ) * length( dFdy( cp ) ) ); // geometric mean footprint: keeps across-view detail on grazing pixels
+      float g1 = gNoise( cp * 6.0 + 3.0 );
+      float g2 = mix( 0.5, gNoise( cp * 14.0 + 9.0 ), 1.0 - smoothstep( 0.25, 0.65, fw * 14.0 ) );
+      float g3 = mix( 0.5, gNoise( cp * 31.0 + 21.0 ), 1.0 - smoothstep( 0.25, 0.65, fw * 31.0 ) );
+      float gaps = smoothstep( 0.55, 0.28, g1 * 0.6 + g2 * 0.4 );
+      float speck = smoothstep( 0.72, 0.9, g2 * 0.5 + g3 * 0.5 );
       vec2 tp = vec2( cp.x * 5.0 + cp.y * 2.0, cp.y * 22.0 - cp.x * 9.0 );
-      float twig = smoothstep( 0.78, 0.9, atmoNoise( tp ) ) * smoothstep( 0.4, 0.6, g1 );
-      base *= 1.0 - 0.45 * gaps * close;
-      base = mix( base, uHumus * 0.6, twig * 0.5 * close );
-      base += uLitter * 0.18 * speck * close;
-      base *= 0.9 + 0.2 * g3 * close + 0.1 * ( 1.0 - close );
-      // very near the camera (< ~8 m): finer grain and pebble flecks, so the ground does not blur when stretched
-      float near = 1.0 - smoothstep( 1.5, 8.0, camDist );
-      float g4 = atmoNoise( cp * 58.0 + 5.0 );
-      float g5 = atmoNoise( cp * 120.0 + 17.0 );
-      float pebble = smoothstep( 0.66, 0.8, atmoNoise( cp * 24.0 + 40.0 ) );
-      base *= 1.0 + ( ( g4 - 0.5 ) * 0.55 + ( g5 - 0.5 ) * 0.4 ) * near;
+      float twig = smoothstep( 0.78, 0.9, mix( 0.5, gNoise( tp ), 1.0 - smoothstep( 0.25, 0.65, fw * 24.0 ) ) ) * smoothstep( 0.4, 0.6, g1 );
+      base *= 1.0 - 0.55 * gaps * close;
+      base = mix( base, uHumus * 0.55, twig * 0.6 * close );
+      base += uLitter * 0.22 * speck * close;
+      base *= 0.88 + 0.24 * g3 * close + 0.12 * ( 1.0 - close );
+      // very near the camera (< ~9 m): finer grain and pebble flecks
+      float near = 1.0 - smoothstep( 1.5, 9.0, camDist );
+      float g4 = mix( 0.5, gNoise( cp * 58.0 + 5.0 ), 1.0 - smoothstep( 0.25, 0.65, fw * 58.0 ) );
+      float g5 = mix( 0.5, gNoise( cp * 120.0 + 17.0 ), 1.0 - smoothstep( 0.25, 0.65, fw * 120.0 ) );
+      float pebble = smoothstep( 0.66, 0.8, gNoise( cp * 24.0 + 40.0 ) );
+      base *= 1.0 + ( ( g4 - 0.5 ) * 0.7 + ( g5 - 0.5 ) * 0.5 ) * near;
       base = mix( base, base * 0.55, smoothstep( 0.62, 0.8, g4 ) * 0.5 * near );
-      base += uLitter * 0.12 * pebble * near;
+      base += uLitter * 0.14 * pebble * near;
     }
     // second detail scale (~0.3-0.6 m): leaf-sized patches that carry texture across the mid-ground where the
     // crisp layer has faded, so the foreground does not smear
     {
       float mid = 1.0 - smoothstep( 10.0, 40.0, camDist );
-      float p1 = atmoNoise( wp2 * 2.1 + 31.0 );
-      float p2 = atmoNoise( wp2 * 4.6 + 57.0 );
+      float p1 = gNoise( gp * 2.1 + 31.0 );
+      float p2 = gNoise( gp * 4.6 + 57.0 );
       float leafPatch = smoothstep( 0.35, 0.7, p1 * 0.6 + p2 * 0.4 );
       base *= mix( 1.0, 0.78 + 0.5 * leafPatch, mid * 0.8 );
       base = mix( base, uLitter * 0.7, smoothstep( 0.68, 0.85, p2 ) * 0.18 * mid );
@@ -141,6 +147,26 @@ const GROUND_FRAG = /* glsl */ `
     float wetRim = smoothstep( bHalf - 0.05, bHalf + 0.05, df.y ) * ( 1.0 - smoothstep( bHalf + 0.1, bHalf + 0.5, df.y ) );
     base = mix( base, uBank * 0.32 * ( 0.85 + 0.3 * n3 ), wetRim * 0.8 ); // thin, dark wet band at the waterline
     gBump *= 1.0 - 0.5 * bk;
+
+    // hard-edged litter flecks and soil crumbs (~3-10 cm), contrasty so the near ground reads as crisp debris, not soft blotches
+    {
+      float nearC = 1.0 - smoothstep( 2.0, 12.0, camDist );
+      float fwc = sqrt( length( dFdx( gp ) ) * length( dFdy( gp ) ) );
+      vec2 fp = gp + warp * 0.8;
+      float c1 = gNoise( fp * 17.0 + 7.0 );
+      float c2 = gNoise( fp * 41.0 + 3.0 );
+      float c3 = gNoise( fp * 26.0 + 61.0 );
+      float aa = 0.5 * clamp( fwc * 20.0, 0.04, 0.5 );   // edge softness follows the pixel footprint
+      float a1 = 1.0 - smoothstep( 0.25, 0.65, fwc * 17.0 );
+      float a2 = 1.0 - smoothstep( 0.25, 0.65, fwc * 41.0 );
+      float dark = smoothstep( 0.42 - aa, 0.42 + aa, 1.0 - c1 ) * a1;               // dark crumbs / gaps
+      float light = smoothstep( 0.72 - aa, 0.72 + aa, c2 ) * a2;                     // pale grit
+      float leaf = smoothstep( 0.7 - aa, 0.7 + aa, c3 ) * a1;                        // dry leaf fragments
+      base *= 1.0 - 0.5 * dark * nearC;
+      base = mix( base, uLitter * 1.1, leaf * 0.4 * nearC * ( 1.0 - 0.5 * tr ) );
+      base *= 1.0 + ( c2 - 0.5 ) * 0.5 * tr * a2 * nearC; // grain on packed earth
+      base += uLitter * 0.22 * light * nearC;
+    }
 
     // canopy-filtered light: drifting dapple, lifted into warm pools at clearings
     float cm = atmoFbm( gp * uCanopy.y + vec2( uTime * uCanopy.z, uTime * uCanopy.z * 0.7 ) );
@@ -201,6 +227,16 @@ uniform vec4 uSpots[ 8 ];
 uniform float uSpotCount;
 float gBump = 0.0;
 ${NOISE_GLSL}
+float gHash( vec2 p ) {
+  vec3 p3 = fract( vec3( p.xyx ) * 0.1031 );
+  p3 += dot( p3, p3.yzx + 33.33 );
+  return fract( ( p3.x + p3.y ) * p3.z );
+}
+float gNoise( vec2 p ) {
+  vec2 i = floor( p ), f = fract( p );
+  f = f * f * ( 3.0 - 2.0 * f );
+  return mix( mix( gHash( i ), gHash( i + vec2( 1.0, 0.0 ) ), f.x ), mix( gHash( i + vec2( 0.0, 1.0 ) ), gHash( i + vec2( 1.0, 1.0 ) ), f.x ), f.y );
+}
 void main() {`)
       .replace('#include <aomap_fragment>', `#include <aomap_fragment>
   {
