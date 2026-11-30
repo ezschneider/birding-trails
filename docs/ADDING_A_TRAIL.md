@@ -172,6 +172,7 @@ stands, `spot` = marker position, `animal` = placement details.
 | `habitat` | `ground`, `understory`, `trunk`, `canopy`, `water`, `clearing`, `open-field` or `sky` (unknown values fall back to `ground`); picks the station recipe and the animal perch |
 | `kind` | optional: `bird` (default), `reptile`, `mammal`, `amphibian`, `fish`, `insect`; icon and label on the card and in the notebook |
 | `model` | optional: id in the trail's `fauna` map |
+| `perchFruit` | optional boolean: hangs dark purple fruit clusters (juçara-like) from the branch perch of a canopy animal |
 | `conservation` | optional, e.g. `"Pouco preocupante (IUCN)"` |
 | `facts` | optional string[]: short curiosities listed on the card |
 | `camera` | optional object (`camera, lens, focalLength, aperture, shutter, iso, dateTaken`) that overrides the EXIF value field by field |
@@ -267,6 +268,10 @@ export default {
 
 - `createPasserine(rng, params)`: body, head (with beak/eyes), tail, two wings, eyelids. Params: `size, posture, body{}, head{}, tail{}, wing{},
   legHeight, sheen, roughness, colors{head, headDark, collar, mantle, rump, breast, belly, flank, vent, wing, wingEdge, tail, tailEdge, beak, leg, eyeRing}`.
+  Optional extras: `bands[{color,t0,t1}]` (ventral colour bands), `mask{color,z0,z1,height,y}` (eye-stripe ribbon), `tailTip{color,from}`, `backShift`,
+  `head.beakStart/segments`.
+- `createToucan(rng, params)`: `createPasserine` plus a large two-coloured bill child of the head (`bill{length,depth,width,drop,upper,lower,culmen,tomium,base}`).
+  Idle presets add `tailAmp/tailHold/wingAmp/wingHold`, `bobInterval` (body bob) and `tossInterval` (bill toss).
 - `createLizard(rng, params)`: trunk + limbs, bendable tail, head, jaw, eyes, forked tongue. Params: `size, bodyWidth/Height/Length, tailLength, headSize,
   limbSplay, colors{base, cream, iris, tongue}`.
 - `createIdleAnimator(animal, preset)` / `animate(base, preset, {displayScale})`: mostly still, randomised and seeded idle behaviour (bird: breathing,

@@ -28,15 +28,21 @@ import { createFaunaMaterial } from './material.js';
  * @property {number} [size=1] uniform scale
  * @property {number} [posture=38] body axis above horizontal, degrees (higher = more upright)
  * @property {{length:number,width:number,depth:number}} [body] metres
- * @property {{radius:number,beakLength:number,beakDepth:number,beakWidth:number}} [head] metres
- * @property {{length:number,width:number,lift:number}} [tail] lift in degrees above the body line
+ * @property {{radius:number,beakLength:number,beakDepth:number,beakWidth:number,beakStart?:number,segments?:number}} [head] metres; beakStart = arc fraction (0..1) of the head where the beak colour begins (default 0.665)
+ * @property {{length:number,width:number,lift:number,thickness?:number,profile?:number[][]}} [tail] thickness = camber/feather depth in metres; profile = [[u, widthFactor, thicknessFactor], ...] along the tail; lift in degrees above the body line
  * @property {{length:number,width:number,thickness:number}} [wing]
  * @property {number} [legHeight=0.04] body centre height above the perch
  * @property {number} [sheen=0] 0..1 soft sheen for iridescent plumage
  * @property {number} [roughness=0.7]
  * @property {number} [featherScale=1] feather texture density
+ * @property {number} [featherContrast=0.22] feather texture contrast (lower = smoother)
  * @property {PasserineColors} [colors]
  * @property {boolean} [collarFront=true] collar colour also on the throat/upper breast
+ * @property {number} [backShift=0] raises (positive) the line where the mantle colour gives way to the underparts, leaving more flank visible
+ * @property {{color:string|number,z0:number,z1:number,height:number,y?:number}} [mask] dark eye-stripe ribbon on both sides of the head
+ *   (z0..z1 along the head from the neck pivot, `height` = half height, `y` = height of the stripe; all in head units of a 0.0155 radius head)
+ * @property {{color:string|number,t0:number,t1:number}[]} [bands] ventral colour bands across the torso (t = 0 rear .. 1 head end)
+ * @property {{color:string|number,from:number}} [tailTip] contrasting tail tip from `from` (0..1 along the tail) to the end
  */
 
 /** Defaults: a generic small brown passerine (about 13 cm). */
@@ -91,6 +97,9 @@ export function createPasserine(rng, params = {}) {
   const at = (s, dd = 0, x = 0) => [B[0] + x, B[1] + f[1] * s + d[1] * dd, B[2] + f[2] * s + d[2] * dd];
   const bl = P.body.length * 0.5; // half length along the body axis
   const bw = P.body.width * 0.5, bd = P.body.depth * 0.5;
+  const bo = P.backShift ?? 0, bs = P.head.beakStart ?? 0.665;
+  const bandCols = P.bands ? P.bands.map((b) => col(b.color)) : null;
+  const tipCol = P.tailTip ? col(P.tailTip.color) : null;
   const noise = (info, a) => 1 + (hash3(info.x * 311, info.y * 517, info.z * 233, a) - 0.5) * 0.12;
 
   // ---------- torso ----------
@@ -98,10 +107,18 @@ export function createPasserine(rng, params = {}) {
   const bodyNodes = prof.map(([u, r]) => ({ p: at(u * bl), rx: Math.max(0.0006, bw * r), ry: Math.max(0.0006, bd * r) }));
   const torsoColor = (out, info) => {
     const t = info.t, sy = info.sy;
-    const black = smooth(-0.5, -0.02, sy + 0.2 * (t - 0.45)) * (1 - smooth(0.9, 0.97, t));
+    const black = smooth(-0.5 + bo, -0.02 + bo, sy + 0.2 * (t - 0.45)) * (1 - smooth(0.9, 0.97, t));
     const flankMix = smooth(-0.95, -0.1, sy);
     out.copy(C.belly).lerp(C.breast, smooth(0.25, 0.7, t)); // underparts
     out.lerp(C.flank, flankMix * 0.75);
+    if (bandCols) {
+      const ventral = 1 - smooth(0.1, 0.55, sy);
+      for (let i = 0; i < bandCols.length; i++) {
+        const b = P.bands[i];
+        const e = b.edge ?? 0.03;
+        out.lerp(bandCols[i], smooth(b.t0 - e, b.t0 + e, t) * (1 - smooth(b.t1 - e, b.t1 + e, t)) * ventral);
+      }
+    }
     out.lerp(C.mantle, black);
     const rump = (1 - smooth(0.2, 0.4, t)) * smooth(-0.05, 0.35, sy);
     out.lerp(C.rump, rump);
@@ -159,7 +176,7 @@ export function createPasserine(rng, params = {}) {
     const mask = smooth(0.5, 0.56, t) * (1 - smooth(0.64, 0.68, t));
     out.lerp(C.headDark, mask * (1 - smooth(0.1, 0.55, Math.abs(sy))) * 0.8);
     out.lerp(C.headDark, smooth(0.56, 0.62, t) * (1 - smooth(-0.95, -0.6, sy)) * 0.5 * (1 - smooth(0.64, 0.68, t)));
-    out.lerp(C.beak, smooth(0.665, 0.7, t));
+    out.lerp(C.beak, smooth(bs, bs + 0.035, t));
     out.multiplyScalar(noise(info, 2));
   };
   const eyeX = 0.0132 * hs, eyeY = 0.0124 * hs, eyeZ = 0.0168 * hs;
@@ -168,9 +185,33 @@ export function createPasserine(rng, params = {}) {
     eyeParts.push(blob([sx * eyeX, eyeY, eyeZ], [0.0020 * hs, 0.0033 * hs, 0.0033 * hs], C.eyeRing, { w: 10, h: 6 }));
     eyeParts.push(blob([sx * (eyeX + 0.0012 * hs), eyeY, eyeZ], [0.0020 * hs, 0.0029 * hs, 0.0029 * hs], 0x050507, { w: 10, h: 6 }));
   }
+  // eye-stripe: a thin vertical ribbon hugging each side of the head, from behind the eye to the lores
+  const maskParts = [];
+  if (P.mask) {
+    const m = P.mask, mc = col(m.color);
+    const surf = (z, key) => { // head ring half extent at z (linear between spine nodes)
+      for (let i = 0; i < hn.length - 1; i++) {
+        const z0 = hn[i].p[2], z1 = hn[i + 1].p[2];
+        if (z >= z0 && z <= z1) { const u = (z - z0) / (z1 - z0 || 1); return key === 'y' ? hn[i].p[1] + (hn[i + 1].p[1] - hn[i].p[1]) * u : hn[i][key] + (hn[i + 1][key] - hn[i][key]) * u; }
+      }
+      return hn[hn.length - 1][key === 'y' ? 'ry' : key];
+    };
+    for (const sgn of [-1, 1]) {
+      const nodes = [];
+      for (let k = 0; k <= 6; k++) {
+        const z = (m.z0 + (m.z1 - m.z0) * (k / 6)) * hs;
+        const rx = surf(z, 'rx'), ry = surf(z, 'ry'), ys = surf(z, 'y');
+        const dy = (m.y ?? 0.0124) * hs - ys, f = Math.sqrt(Math.max(0.04, 1 - (dy / ry) * (dy / ry)));
+        const taper = k === 0 || k === 6 ? 0.55 : 1;
+        nodes.push({ p: [sgn * rx * f * 0.985, ys + dy, z], rx: 0.0009 * hs, ry: m.height * hs * taper });
+      }
+      maskParts.push(loft(nodes, { segments: 6, caps: 0.5, up: [0, 1, 0], color: (out) => out.copy(mc) }));
+    }
+  }
   const headGeo = merge([
-    loft(hn, { segments: 16, color: headColor, vScale: 1 / 0.025, uRepeat: 2, caps: 0.7 }),
+    loft(hn, { segments: P.head.segments ?? 16, color: headColor, vScale: 1 / 0.025, uRepeat: 2, caps: 0.7 }),
     ...eyeParts,
+    ...maskParts,
   ]);
 
   // ---------- tail ----------
@@ -181,7 +222,7 @@ export function createPasserine(rng, params = {}) {
   const fy = -f[1], fz = -f[2];
   tdir[1] = fy * Math.cos(lift) - fz * Math.sin(lift);
   tdir[2] = fy * Math.sin(lift) + fz * Math.cos(lift);
-  const tailNodes = [[0, 0.52, 0.0024], [0.22, 0.66, 0.0024], [0.55, 0.88, 0.0022], [0.82, 1.0, 0.002], [1.0, 0.95, 0.0016]].map(([u, w, h]) => ({
+  const tailNodes = (P.tail.profile ?? [[0, 0.52, 1], [0.22, 0.66, 1], [0.55, 0.88, 0.92], [0.82, 1.0, 0.85], [1.0, 0.95, 0.7]]).map(([u, w, h0]) => [u, w, h0 * (P.tail.thickness ?? 0.0024)]).map(([u, w, h]) => ({
     p: [0, tailP[1] + tdir[1] * tl * u - 0.02 * u * u * tl, tailP[2] + tdir[2] * tl * u], rx: tw * w, ry: h,
   }));
   const tailGeo = loft(tailNodes, {
@@ -189,7 +230,8 @@ export function createPasserine(rng, params = {}) {
     color: (out, info) => {
       out.copy(C.tail);
       out.lerp(C.tailEdge, smooth(0.75, 0.99, Math.abs(info.sx)) * 0.85);
-      out.lerp(C.vent, (1 - smooth(-0.4, 0.2, info.sy)) * 0.35);
+      if (tipCol) out.lerp(tipCol, smooth(P.tailTip.from - 0.02, P.tailTip.from + 0.03, info.t));
+      out.lerp(C.vent, (1 - smooth(-0.4, 0.2, info.sy)) * (P.tail.ventMix ?? 0.35));
       out.multiplyScalar(noise(info, 3));
     },
   });
@@ -229,7 +271,7 @@ export function createPasserine(rng, params = {}) {
   }
 
   // ---------- assemble (geometry is scaled by S; mesh positions likewise) ----------
-  const tex = featherTexture(rng, { rows: 20, cols: 20, contrast: 0.22 });
+  const tex = featherTexture(rng, { rows: 20, cols: 20, contrast: P.featherContrast ?? 0.22 });
   tex.repeat.set(1, 1);
   const mat = createFaunaMaterial({ map: tex, roughness: P.roughness, sheen: P.sheen });
   const object = new THREE.Group();

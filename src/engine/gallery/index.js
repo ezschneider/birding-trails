@@ -98,7 +98,7 @@ export function createGallery({ scene, stations, trailId, groundAt, surfaceAt, s
       if (st.kind === 'animal') {
         // Close enough that the animal fills a readable part of the frame (the visitor can walk closer still).
         const dx = vx - st.x, dz = vz - st.z, l = Math.hypot(dx, dz) || 1;
-        const d = st.animal.perch === 'ground' ? CAM_DIST.ground : CAM_DIST.perched;
+        const d = st.animal.perch === 'ground' ? CAM_DIST.ground : st.animal.perch === 'water' ? CAM_DIST.water : CAM_DIST.perched;
         vx = st.x + (dx / l) * d; vz = st.z + (dz / l) * d;
       }
       pose.position.x = vx; pose.position.z = vz;

@@ -8,7 +8,7 @@ import { resolveSpots } from '../atmosphere/spots.js';
  *  viewDist: how far in front of the station the visitor is placed (m); interact: prompt radius (m).
  */
 /** Distance (m) from the animal to the camera pose of `?station=N` / teleports: perched birds / ground animals. */
-export const CAM_DIST = { perched: 1.8, ground: 2.0 };
+export const CAM_DIST = { perched: 1.8, ground: 2.0, water: 2.5 };
 const EYE_HEIGHT = 1.65;
 
 const HABITATS = {
@@ -222,7 +222,12 @@ export function planStations({ terrain, birds, atmosphere, seed = 7, fauna }) {
       }
       // Perch near eye level: the camera stands CAM_DIST.perched from the animal, 1.65 m above its own ground.
       const cx = ax + fx * CAM_DIST.perched, cz = az + fz * CAM_DIST.perched;
-      h = Math.min(2.2, Math.max(1.6, ground(cx, cz) + EYE_HEIGHT + 0.05 - gy));
+      h = Math.min(2.6, Math.max(1.8, ground(cx, cz) + EYE_HEIGHT + 0.05 - gy));
+    } else if (perch === 'water') {
+      // Top of a low stone: clear of the highest ground under its footprint.
+      let top = gy;
+      for (let q = 0; q < 8; q++) top = Math.max(top, ground(ax + Math.cos(q * 0.785) * 0.45, az + Math.sin(q * 0.785) * 0.45));
+      h = top - gy + 1.05; // a boulder: the bird reads near eye level (pitch about -15 deg from the spot)
     }
     const st = {
       index: i, bird, habitat, kind: 'animal', x: ax, z: az, groundY: gy, centerY: gy + h + (perch === 'ground' ? 0.25 : 0.2),
@@ -268,20 +273,34 @@ export function planStations({ terrain, birds, atmosphere, seed = 7, fauna }) {
     return null;
   }
 
-  /** Spot on the creek bank (as the board); the animal sits on a low perch at the water's edge a few metres along it. */
+  /**
+   * The animal stands on a low stone on the bank (a boulder about 0.6 m from the waterline); the visitor's spot is on the trail
+   * side of it, in line across the bank, so the stream runs behind the animal from the camera.
+   */
   function waterAnimal(t0, lat) {
-    const w = placeWater(t0);
-    if (!w) return null;
-    for (const along of [2.6, 3.4, 2.2]) {
-      for (const sg of [lat, -lat]) {
-        const ax = w.sx + w.dx * (streamHalf + 0.15) + w.tx * sg * along;
-        const az = w.sz + w.dz * (streamHalf + 0.15) + w.tz * sg * along;
+    const bank = streamHalf + 0.6; // animal distance from the stream centreline
+    for (let k = 0; k <= 12; k++) {
+      sample(Math.min(0.95, Math.max(0.05, t0 + (k === 0 ? 0 : (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.006))));
+      const w = nearestWater(P.x, P.z, true);
+      if (w.d === Infinity || w.d > 40) continue;
+      const nx0 = (P.x - w.x) / (w.d || 1), nz0 = (P.z - w.z) / (w.d || 1); // stream -> trail
+      for (const along of [0, 1.2, -1.2, 2.4, -2.4]) {
+        const ax = w.x + nx0 * bank + w.tx * along, az = w.z + nz0 * bank + w.tz * along;
         if (!inBounds(ax, az) || (crossing && Math.hypot(ax - crossing.x, az - crossing.z) < deckR + 0.5)) continue;
-        if (terrain.water.streamDistance(ax, az) < streamHalf - 0.2) continue;
-        // The visitor stands up/down the bank (the board's own facing), looking back past the spot.
-        const vx = w.x + w.fx * 3.2, vz = w.z + w.fz * 3.2;
-        if (terrain.water.streamDistance(vx, vz) < 1.9 || (crossing && Math.hypot(vx - crossing.x, vz - crossing.z) < deckR)) continue;
-        return { spot: { x: w.x, z: w.z }, ax, az, back: { x: ax + w.dx, z: az + w.dz }, off: 0, tx: w.fx, tz: w.fz, vd: 3.2 };
+        const sd = terrain.water.streamDistance(ax, az);
+        if (sd < streamHalf + 0.1 || sd > streamHalf + 1.1) continue;
+        if (placed.some((q) => Math.hypot(ax - q.x, az - q.z) < 7)) continue;
+        // Outward unit vector at the animal (stream -> bank), tilted a little along the bank so the view is slightly oblique.
+        for (const tilt of [0.3 * lat, -0.3 * lat, 0]) {
+          const c = Math.cos(tilt), s = Math.sin(tilt), ox = nx0 * c - nz0 * s, oz = nx0 * s + nz0 * c;
+          for (const D of [2.8, 3.1, 3.4]) {
+            const sx = ax + ox * D, sz = az + oz * D;
+            if (!inBounds(sx, sz) || terrain.water.streamDistance(sx, sz) < streamHalf + 1.8) continue;
+            if (crossing && Math.hypot(sx - crossing.x, sz - crossing.z) < deckR) continue;
+            if (placed.some((q) => Math.hypot(sx - q.x, sz - q.z) < 6)) continue;
+            return { spot: { x: sx, z: sz }, ax, az, back: { x: ax + ox, z: az + oz }, off: 0, tx: ox, tz: oz, vd: 0.9 };
+          }
+        }
       }
     }
     return null;

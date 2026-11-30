@@ -11,6 +11,7 @@
 import { createIdleAnimator } from './idle.js';
 
 export { createPasserine, PASSERINE_DEFAULTS } from './passerine.js';
+export { createToucan } from './toucan.js';
 export { createLizard, LIZARD_DEFAULTS } from './lizard.js';
 export { createIdleAnimator } from './idle.js';
 export { createFaunaMaterial } from './material.js';

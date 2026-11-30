@@ -180,6 +180,49 @@ function logGeometry(e1, e2, r0, r1, surfaceAt, rng, seg = 12, steps = 16) {
   return g;
 }
 
+const BERRY = [0x2a1236, 0x3a1a4a, 0x1f0e2c, 0x4a2260];
+const STALK = [0x8a3f2c, 0x6e3324, 0x9a5535];
+
+/** Hanging fruit cluster (palm-like): a short stalk from `top` with small side branchlets that end in dark purple berries. */
+function fruitCluster(top, rng, len, parts) {
+  const bend = (rng() - 0.5) * 0.08;
+  parts.push(taperedTube([top.clone(), new THREE.Vector3(top.x + bend, top.y - len * 0.5, top.z), new THREE.Vector3(top.x + bend * 2, top.y - len, top.z)], 0.007, 0.004, rng, 5, 3, 0.05, STALK));
+  const berry = (x, y, z, r) => {
+    const g = new THREE.SphereGeometry(r, 6, 4);
+    g.translate(x, y, z);
+    parts.push(paint(g, BERRY[Math.floor(rng() * BERRY.length)]));
+  };
+  const levels = 5;
+  for (let k = 0; k < levels; k++) {
+    const y = top.y - len * (0.22 + 0.78 * (k / (levels - 1)));
+    const reach = 0.075 * (1 - 0.45 * (k / levels));
+    const nb = 3;
+    const ph = rng() * 6.28;
+    for (let b = 0; b < nb; b++) {
+      const a = ph + (b / nb) * Math.PI * 2 + k * 0.7;
+      const ex = top.x + Math.cos(a) * reach, ez = top.z + Math.sin(a) * reach, ey = y - 0.03;
+      parts.push(taperedTube([new THREE.Vector3(top.x, y, top.z), new THREE.Vector3((top.x + ex) / 2, y - 0.008, (top.z + ez) / 2), new THREE.Vector3(ex, ey, ez)], 0.0035, 0.0025, rng, 4, 2, 0.05, STALK));
+      berry(ex, ey - 0.01, ez, 0.013 + rng() * 0.004);
+      berry(top.x + Math.cos(a) * reach * 0.55, y - 0.018, top.z + Math.sin(a) * reach * 0.55, 0.011 + rng() * 0.004);
+    }
+  }
+  berry(top.x + bend * 2, top.y - len - 0.008, top.z, 0.014);
+}
+
+/** Low wet-looking stone: flattened, lumpy sphere whose top sits at `topY` (centre x, z); the underside is flattened and buried. */
+function stoneGeometry(x, z, topY, rx, ry, rz, yaw, rng) {
+  const g = new THREE.SphereGeometry(1, 10, 7);
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const k = 1 + 0.12 * Math.sin(p.getX(i) * 4.1 + p.getZ(i) * 3.3) + 0.06 * (rng() - 0.5);
+    p.setXYZ(i, p.getX(i) * k, p.getY(i) * (p.getY(i) < 0 ? 1.6 : 1), p.getZ(i) * k);
+  }
+  g.scale(rx, ry, rz);
+  g.rotateY(yaw);
+  g.translate(x, topY - ry, z);
+  return paintVaried(g, [0x6b665c, 0x58544c, 0x77715f, 0x4d5048], rng, 0.3);
+}
+
 let _atlas = null;
 /** One small leaf atlas (engine flora-kit) shared by every station: leaf sprays and ground litter cards. */
 function getAtlas() { return (_atlas ??= createLeafAtlas({ size: 512, seed: 11, anisotropy: 4 })); }
@@ -399,7 +442,7 @@ export function buildAnimalStation(st, animal, groundAt, surfaceAt = groundAt) {
 
   // --- The animal (placed first: the perch / ground dressing is built around its measured size).
   const gAnimal = groundAt(a.x, a.z);
-  const perchType = animal.perch ?? a.perch;
+  const perchType = a.perch === 'water' ? 'water' : (animal.perch ?? a.perch); // a bank spot always gets its stone
   const h = perchType === 'ground' ? 0 : a.perchHeight;
   const topY = gAnimal + h; // world height of the contact point
   const dirBack = { x: a.back.x - a.x, z: a.back.z - a.z };
@@ -507,28 +550,24 @@ export function buildAnimalStation(st, animal, groundAt, surfaceAt = groundAt) {
       sprayDir.x = ux; sprayDir.z = uz;
       leafSpray(cards, e, sprayDir, rng, 9, sz);
     }
+    if (st.bird.perchFruit) {
+      // Fruit clusters hanging from the perch around the animal (it eats them in the photo).
+      for (const [u, lat, len] of [[0.5, 0.05, 0.26], [0.78, -0.06, 0.22], [0.9, 0.07, 0.2], [0.34, -0.04, 0.24]]) {
+        const q = curve.getPointAt(u);
+        fruitCluster(new THREE.Vector3(q.x + sideX * lat, q.y - rB * 0.8, q.z + sideZ * lat), rng, len, parts);
+      }
+    }
     const tip = curve.getPointAt(1);
     sprayDir.x = hX; sprayDir.z = hZ;
     leafSpray(cards, tip, sprayDir, rng, 7, 0.16);
   } else if (perchType === 'water') {
-    const gb = groundAt(a.back.x, a.back.z);
-    const topTrunk = Math.max(topY, gb) + 0.9;
-    const lean = 0.25 + rng() * 0.2;
+    // Bank perch: a low wet stone under the animal's feet (top at topY) with a few smaller stones half buried around it.
     const sideX = -dirBack.z, sideZ = dirBack.x;
-    parts.push(taperedTube([
-      new THREE.Vector3(a.back.x, gb - 0.25, a.back.z),
-      new THREE.Vector3(a.back.x + sideX * 0.05, gb + (topTrunk - gb) * 0.35, a.back.z + sideZ * 0.05),
-      new THREE.Vector3(a.back.x + sideX * lean * 0.5 + dirBack.x * 0.1, gb + (topTrunk - gb) * 0.7, a.back.z + sideZ * lean * 0.5 + dirBack.z * 0.1),
-      new THREE.Vector3(a.back.x + sideX * lean, topTrunk, a.back.z + sideZ * lean),
-    ], 0.075, 0.05, rng, 8, 10));
-    // Arm: from the trunk out and slightly up to the animal, then a short tip beyond it.
-    const r = 0.05;
-    const armY = topY - r;
-    const t0 = new THREE.Vector3(a.back.x, armY - 0.6, a.back.z);
-    const t1 = new THREE.Vector3(a.back.x - dirBack.x * 0.45, armY - 0.28, a.back.z - dirBack.z * 0.45);
-    const t2 = new THREE.Vector3(a.x, armY, a.z);
-    const t3 = new THREE.Vector3(a.x - dirBack.x * 0.45 + sideX * 0.08, armY + 0.1, a.z - dirBack.z * 0.45 + sideZ * 0.08);
-    parts.push(taperedTube([t0, t1, t2, t3], 0.085, 0.03, rng, 8, 14));
+    parts.push(stoneGeometry(px, pz, topY, 0.55, 0.5, 0.45, yaw, rng));
+    for (const [lx, lz, r, hgt] of [[0.62, 0.15, 0.14, 0.09], [-0.58, -0.2, 0.12, 0.07], [0.1, -0.55, 0.11, 0.06], [-0.2, 0.55, 0.1, 0.05]]) {
+      const sx = px + sideX * lx + dirBack.x * lz, sz = pz + sideZ * lx + dirBack.z * lz;
+      parts.push(stoneGeometry(sx, sz, groundAt(sx, sz) + hgt, r * 1.2, hgt * 1.1, r, rng() * 3, rng));
+    }
   } else if (perchType === 'trunk') {
     // Animal clings to a thick trunk: axis a little behind it, contact point on the surface, facing outward.
     const R = 0.3;

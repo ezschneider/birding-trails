@@ -16,5 +16,23 @@
     "shutter": "1/2500 s",
     "iso": "ISO 2000",
     "dateTaken": "2026-10-10"
+  },
+  "aracari-de-bico-branco.jpg": {
+    "camera": "Sony α6700",
+    "lens": "FE 200-600mm F5.6-6.3 G OSS",
+    "focalLength": "600 mm",
+    "aperture": "f/6.3",
+    "shutter": "1/2500 s",
+    "iso": "ISO 2500",
+    "dateTaken": "2026-08-22"
+  },
+  "lavadeira-mascarada.jpg": {
+    "camera": "Sony α6700",
+    "lens": "FE 200-600mm F5.6-6.3 G OSS",
+    "focalLength": "600 mm",
+    "aperture": "f/6.3",
+    "shutter": "1/3200 s",
+    "iso": "ISO 800",
+    "dateTaken": "2026-08-28"
   }
 }

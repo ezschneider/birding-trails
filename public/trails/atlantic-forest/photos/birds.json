@@ -40,15 +40,24 @@
     ]
   },
   {
-    "id": "papa-taoca-do-sul",
-    "file": "papa-taoca-do-sul.jpg",
-    "commonName": "Papa-taoca-do-sul",
-    "scientificName": "Pyriglena leucoptera",
-    "location": "Parque Nacional do Itatiaia, RJ",
-    "date": "2025-10-11",
-    "note": "Exemplo — substitua pela sua foto.",
-    "habitat": "understory",
-    "song": "papa-taoca-do-sul.mp3"
+    "id": "aracari-de-bico-branco",
+    "kind": "bird",
+    "model": "black-necked-aracari",
+    "perchFruit": true,
+    "file": "aracari-de-bico-branco.jpg",
+    "commonName": "Araçari-de-bico-branco",
+    "scientificName": "Pteroglossus aracari",
+    "location": "Domingos Martins, ES",
+    "date": "2026-08-22",
+    "note": "",
+    "habitat": "canopy",
+    "song": "",
+    "conservation": "Pouco preocupante (IUCN)",
+    "facts": [
+      "É da família dos tucanos, mas menor e mais leve: vive em grupos pequenos que se movem juntos pela copa.",
+      "Come muitos frutos — como os do palmito-juçara — e espalha as sementes pela mata.",
+      "À noite o grupo costuma dormir junto dentro de um oco de árvore, dobrando a cauda sobre as costas."
+    ]
   },
   {
     "id": "tovaca-campainha",
@@ -73,14 +82,22 @@
     "song": "pica-pau-verde-carijo.mp3"
   },
   {
-    "id": "martim-pescador-pequeno",
-    "file": "martim-pescador-pequeno.jpg",
-    "commonName": "Martim-pescador-pequeno",
-    "scientificName": "Chloroceryle americana",
-    "location": "Rio Itapemirim, Cachoeiro de Itapemirim, ES",
-    "date": "2025-08-30",
-    "note": "Exemplo — substitua pela sua foto.",
+    "id": "lavadeira-mascarada",
+    "kind": "bird",
+    "model": "masked-water-tyrant",
+    "file": "lavadeira-mascarada.jpg",
+    "commonName": "Lavadeira-mascarada",
+    "scientificName": "Fluvicola nengeta",
+    "location": "Domingos Martins, ES",
+    "date": "2026-08-28",
+    "note": "",
     "habitat": "water",
-    "song": "martim-pescador-pequeno.mp3"
+    "song": "",
+    "conservation": "Pouco preocupante (IUCN)",
+    "facts": [
+      "Vive sempre perto da água — beira de rios, lagos e brejos — caçando insetos no chão e na vegetação baixa.",
+      "O nome vem desse hábito de ficar à beira d’água, onde antigamente as roupas eram lavadas.",
+      "Faz um ninho em forma de bola, de capim e fibras, muitas vezes pendurado sobre a água."
+    ]
   }
 ]

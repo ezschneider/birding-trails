@@ -41,6 +41,12 @@ function between(rng, r) { return r[0] + rng() * (r[1] - r[0]); }
  * @property {number[]} [wingInterval=[7, 18]]
  * @property {number[]} [shiftInterval=[5, 13]]
  * @property {number[]} [hopInterval=[22, 55]] rare hop-turn on the perch
+ * @property {number} [tailAmp=1] multiplies tail flick amplitude
+ * @property {number[]} [tailHold=[0.12, 0.22]] seconds the flicked tail stays up
+ * @property {number} [wingAmp=1] multiplies wing flick amplitude
+ * @property {number[]} [wingHold=[0.3, 0.55]] seconds the wings stay flared
+ * @property {number[]} [bobInterval] if set, a quick forward bob of the whole body happens at these intervals
+ * @property {number[]} [tossInterval] if set, the head is thrown up (bill toss) at these intervals
  */
 
 /**
@@ -80,10 +86,15 @@ function birdIdle(animal, preset) {
   const headI = preset.headInterval ?? [0.5, 2.6], blinkI = preset.blinkInterval ?? [1.8, 5.5];
   const tailI = preset.tailInterval ?? [3, 10], wingI = preset.wingInterval ?? [7, 18];
   const shiftI = preset.shiftInterval ?? [5, 13], hopI = preset.hopInterval ?? [22, 55];
+  const tailAmp = preset.tailAmp ?? 1, tailHold = preset.tailHold ?? [0.12, 0.22];
+  const wingAmp = preset.wingAmp ?? 1, wingHold = preset.wingHold ?? [0.3, 0.55];
+  const bobI = preset.bobInterval ?? null, tossI = preset.tossInterval ?? null;
   const headRestY = head.position.y;
   head.rotation.order = 'YXZ';
 
   let clock = rng() * 30;
+  let nextBob = bobI ? clock + between(rng, bobI) : 1e12, bobP = -1;
+  let nextToss = tossI ? clock + between(rng, tossI) : 1e12, tossRelease = -1;
   let breathPh = rng();
   let nextHead = clock + 0.4 + rng() * 1.5;
   let nextBlink = clock + 0.8 + rng() * 2;
@@ -144,6 +155,11 @@ function birdIdle(animal, preset) {
         nextHead = clock + pickHead(cam);
         if (rng() < 0.22) nextHead = Math.min(nextHead, clock + 0.25 + rng() * 0.35); // quick double look
       }
+      if (clock >= nextToss) {
+        pitchT = -0.55 - rng() * 0.3; yawT = clamp(yawT * 0.5, -0.4, 0.4); tossRelease = clock + 0.35 + rng() * 0.3;
+        nextHead = tossRelease + 0.1; nextToss = clock + between(rng, tossI) / act;
+      }
+      if (tossRelease > 0 && clock >= tossRelease) { pitchT = 0.05; tossRelease = -1; }
       stepSpring(hYaw, yawT, 26, 0.85, dt);
       stepSpring(hPitch, pitchT, 26, 0.85, dt);
       stepSpring(hRoll, rollT, 22, 0.9, dt);
@@ -162,7 +178,7 @@ function birdIdle(animal, preset) {
 
       // tail flick
       if (clock >= nextTail) {
-        tailT = 0.18 + rng() * 0.2; tailYawT = (rng() - 0.5) * 0.35; tailRelease = clock + 0.12 + rng() * 0.1;
+        tailT = (0.18 + rng() * 0.2) * tailAmp; tailYawT = (rng() - 0.5) * 0.35; tailRelease = clock + between(rng, tailHold);
         nextTail = clock + between(rng, tailI) / act;
       }
       if (tailRelease > 0 && clock >= tailRelease) { tailT = 0; tailYawT *= 0.3; tailRelease = -1; }
@@ -171,7 +187,7 @@ function birdIdle(animal, preset) {
 
       // wing shuffle
       if (clock >= nextWing) {
-        flareT = 0.12 + rng() * 0.12; wingBias = (rng() - 0.5) * 0.8; wingRelease = clock + 0.3 + rng() * 0.25;
+        flareT = (0.12 + rng() * 0.12) * wingAmp; wingBias = (rng() - 0.5) * 0.8; wingRelease = clock + between(rng, wingHold);
         nextWing = clock + between(rng, wingI) / act;
       }
       if (wingRelease > 0 && clock >= wingRelease) { flareT = 0; wingRelease = -1; }
@@ -181,6 +197,13 @@ function birdIdle(animal, preset) {
       if (clock >= nextShift) {
         rollBodyT = (rng() - 0.5) * 0.07; pitchBodyT = (rng() - 0.5) * 0.04; shiftX = (rng() - 0.5) * 0.0025 * S;
         nextShift = clock + between(rng, shiftI);
+      }
+      let bob = 0;
+      if (bobP < 0 && clock >= nextBob) bobP = 0;
+      if (bobP >= 0) {
+        bobP += dt / 0.4;
+        if (bobP >= 1) { bobP = -1; nextBob = clock + between(rng, bobI) / act; }
+        else bob = Math.sin(bobP * Math.PI);
       }
       stepSpring(bRoll, rollBodyT, 4, 1, dt);
       stepSpring(bPitch, pitchBodyT, 4, 1, dt);
@@ -219,7 +242,7 @@ function birdIdle(animal, preset) {
       const fl = flare.x + hopFlare;
       wingL.rotation.set(-fl * 0.15, -fl * (1 + wingBias), 0);
       wingR.rotation.set(-fl * 0.15, fl * (1 - wingBias), 0);
-      rig.rotation.set(bPitch.x, rigYaw, bRoll.x);
+      rig.rotation.set(bPitch.x + bob * 0.16, rigYaw, bRoll.x);
       rig.position.set(bShift.x, hopH, 0);
     },
   };
