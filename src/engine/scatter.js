@@ -56,6 +56,11 @@ export const QUALITY_CELL_SCALE = Object.freeze({ high: 1, medium: 1.5, low: 2 }
 export const QUALITY_BAKE_MAX = Object.freeze({ high: 0, medium: 12, low: 40 });
 /** Casting flora stops casting shadows beyond this distance (m) per quality level. */
 export const QUALITY_SHADOW_DISTANCE = Object.freeze({ high: 90, medium: 70, low: 60 });
+/**
+ * Largest cell size (m, before QUALITY_CELL_SCALE) of a shadow-casting layer. LOD and shadow decisions are per cell, so a huge cell
+ * would flip near -> far -> impostor (impostors never cast) for every tree in it at once and all shadows would pop off.
+ */
+export const MAX_CAST_CELL = 64;
 let defaultQuality = 'high';
 /**
  * Sets the quality level used by {@link toInstancedMeshes} when `o.quality` is not given. Call before building flora.
@@ -174,9 +179,10 @@ const LOD_HYSTERESIS = 0.06;
 
 /**
  * Builds static InstancedMeshes (matrices written once) grouped into square cells.
- * LOD levels per cell: 0 near, 1 far, 2 impostor, 3 culled. Decided from the cell centre distance
- * (cull: nearest cell edge) with hysteresis, so a cell never flickers between levels; visibility flags
- * are only written when a cell changes level. Shadows: near and far meshes cast, impostors never do.
+ * LOD levels per cell: 0 near, 1 far, 2 impostor, 3 culled. Decided from the cell centre distance (non-casting
+ * layers) or the nearest cell edge (casting layers, whose cells are also capped at MAX_CAST_CELL, so no tree
+ * near the camera ever drops to a non-casting level); cull always uses the nearest edge. Hysteresis keeps a cell
+ * from flickering between levels; visibility flags are only written when a cell changes level. Shadows: near and far meshes cast, impostors never do.
  * If `material.userData.depthMaterial` exists (createFoliageMaterial) it becomes each mesh's
  * `customDepthMaterial` so shadows get alpha holes.
  * @param {THREE.BufferGeometry|THREE.BufferGeometry[]|import('./flora-kit/variants.js').Species} species
@@ -209,7 +215,7 @@ export function toInstancedMeshes(species, transforms, material, o = {}) {
       : species;
   const K = sp.near.length;
   const quality = o.quality && QUALITY_CELL_SCALE[o.quality] ? o.quality : defaultQuality;
-  const baseCell = o.cellSize ?? 64;
+  const baseCell = o.castShadow && (o.cellSize ?? 64) < 1024 ? Math.min(o.cellSize ?? 64, MAX_CAST_CELL) : o.cellSize ?? 64;
   const cellSize = baseCell < 1024 ? baseCell * QUALITY_CELL_SCALE[quality] : baseCell;
   const ox = o.cellOrigin?.x ?? 0, oz = o.cellOrigin?.z ?? 0;
   const bakeMax = o.bakeMax ?? QUALITY_BAKE_MAX[quality];
@@ -326,8 +332,10 @@ export function toInstancedMeshes(species, transforms, material, o = {}) {
         const dEdge = d - c.r;
         let lv = c.level < 0 ? 0 : c.level;
         // move outward when clearly beyond a boundary, inward when clearly inside it (hysteresis)
-        while (lv < 3 && (lv === 2 ? dEdge : d) > thr[lv] * (1 + LOD_HYSTERESIS)) lv++;
-        while (lv > 0 && (lv === 3 ? dEdge : d) < thr[lv - 1] * (1 - LOD_HYSTERESIS)) lv--;
+        // casting cells decide every level from their nearest edge: nothing close to the camera may lose its shadow
+        const dl = c.cast === -1 ? d : dEdge;
+        while (lv < 3 && (lv === 2 ? dEdge : dl) > thr[lv] * (1 + LOD_HYSTERESIS)) lv++;
+        while (lv > 0 && (lv === 3 ? dEdge : dl) < thr[lv - 1] * (1 - LOD_HYSTERESIS)) lv--;
         c.level = lv;
         const shown = lv === 3 ? 3 : lv < c.minLv ? c.minLv : lv; // zone minimum LOD (mid zone: far/impostor only)
         if (shown !== c.shown) {

@@ -126,7 +126,8 @@ export function createWorld(trail, container, opts = {}) {
   gfx.setView(scene, camera);
   window.__sceneReady = false;
   window.__stations = stations; // debug aid for screenshots
-  window.__terrainTriangles = ground.userData.triangles; // debug aid for metrics
+  window.__debug = { scene, camera, controls, curve: terrain.trailCurve, groundAt, sun: atmosphere }; // debug aid for scripts/test-shadows.mjs
+  window.__terrainTriangles =ground.userData.triangles; // debug aid for metrics
   gfx.start();
 
   return {
