@@ -3,6 +3,7 @@ import { topoFovFor, topoFarFor, applyTopoStyle, setTopoLineScale } from './fram
 import { topoUniforms } from '../shaders/topo.js';
 
 const DEFAULTS = { duration: 1.8, endFov: 70, approach: 30, pitchDeg: 35, bobAmp: 0.035, clearance: 1.4 };
+const NEAR_CLEAR = 4; // m of vegetation-free space around the flying camera
 const HALF_PI = Math.PI / 2;
 
 const smooth = (a, b, x) => { const t = x <= a ? 0 : x >= b ? 1 : (x - a) / (b - a); return t * t * (3 - 2 * t); };
@@ -50,6 +51,7 @@ export function createMapDive(world, o) {
   const groundAt = world.terrain.groundAt ?? world.terrain.heightAt;
   const phiMid = THREE.MathUtils.degToRad(cfg.pitchDeg);
   const bobFreq = 7.5;
+  const near = topoUniforms.uTopoNear.value;
 
   const T = new THREE.Vector3();                           // moving focus point
   const TA = new THREE.Vector3(f.x, f.groundY, f.z);       // overhead focus: map centre
@@ -94,6 +96,7 @@ export function createMapDive(world, o) {
       camera.lookAt(TC);
       camera.fov = endFov;
       camera.updateProjectionMatrix();
+      near.w = 0;
       world.setTopoMix(0);
       o.stage?.setCover(1 - progress);
       o.stage?.setOverlay?.(1 - progress);
@@ -128,6 +131,8 @@ export function createMapDive(world, o) {
     // Walking sway: fades in for the last stretch and is zero again at the handoff.
     py += smooth(0.55, 0.85, progress) * (1 - smooth(0.9, 1, progress)) * cfg.bobAmp * Math.sin(progress * cfg.duration * bobFreq);
     camera.position.set(px2, py, pz2);
+    // Clearance: dissolve any vegetation within NEAR_CLEAR m of the lens (all plants, not only trunk colliders).
+    near.set(px2, py, pz2, s > 0.02 ? NEAR_CLEAR * (1 - smooth(0.9, 1, progress)) : 0);
     // Screen-up: the heading (north) while looking straight down, world up once the view is oblique.
     const w = smooth(1.2, HALF_PI, phi);
     camera.up.set(sy * w, 1 - w, cy * w);
@@ -168,6 +173,7 @@ export function createMapDive(world, o) {
         endHandoff.position.x = C.x; endHandoff.position.y = C.y; endHandoff.position.z = C.z;
         endHandoff.target.x = TC.x; endHandoff.target.y = TC.y; endHandoff.target.z = TC.z;
         world.setTopoMix(0);
+        near.w = 0;
         camera.far = gameFar;
         camera.updateProjectionMatrix();
         controls.setPose(endHandoff.position, endHandoff.target);
@@ -185,7 +191,7 @@ export function createMapDive(world, o) {
       endHandoff.position.x = camera.position.x; endHandoff.position.y = camera.position.y; endHandoff.position.z = camera.position.z;
       endHandoff.target.x = TC.x; endHandoff.target.y = TC.y; endHandoff.target.z = TC.z;
       setEnd(endHandoff.position, endHandoff.target);
-      return run(1, 0, () => { world.setTopoMix(1); state = 'topo'; });
+      return run(1, 0, () => { world.setTopoMix(1); near.w = 0; state = 'topo'; });
     },
     dispose() { cancelAnimationFrame(raf); },
   };

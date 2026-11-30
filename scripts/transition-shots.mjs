@@ -50,3 +50,4 @@ await sharp({ create: { width: VW * 3 + 40, height: VH, channels: 3, background:
   .png().toFile('shots/topo-check.png');
 console.log(`shots/topo-check.png  mean abs diff ${mean.toFixed(2)} / 255 (north arrow and scale bar only exist in the image)`);
 await browser.close();
+await import('./contact-sheet.mjs'); // regenerate shots/transition-sheet.png from the fresh frames

@@ -13,7 +13,7 @@ import { createTour } from './controls/tour.js';
 import { createFaunaDebugSpot } from './fauna-kit/debug-spot.js';
 import { createTouchControls, isTouchPrimary } from './controls/touch.js';
 import { createTopoScene } from './topo-scene.js';
-import { topoUniforms } from './shaders/topo.js';
+import { topoUniforms, setTopoStations } from './shaders/topo.js';
 
 /**
  * Builds a playable world from a trail definition (contract in PROMPT.md section 3).
@@ -73,6 +73,7 @@ export function createWorld(trail, container, opts = {}) {
     anisotropy: Math.min(8, gfx.renderer.capabilities.getMaxAnisotropy()),
   });
   // Topo (paper map) mode: every ground / water / flora / station material learns uTopoMix; later additions are wired by event.
+  setTopoStations(stations);
   const topoScene = createTopoScene(scene, { ground, water: terrain.water?.meshes });
   let held = !!opts.hold;
   // Walkable corridor around the trail, wider near the bridge and the stations (teleports and debug cameras are exempt).

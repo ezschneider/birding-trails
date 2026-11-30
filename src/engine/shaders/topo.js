@@ -274,8 +274,10 @@ export function applyTopo(material, opts = {}) {
 
 const FOLIAGE_VERT_DECL = /* glsl */ `
 uniform float uTopoMix;
+uniform vec4 uTopoNear;
 varying float vTopoAppear;
 varying vec3 vTopoW;
+varying float vTopoOD;
 float topoHash21( vec2 p ) {
   vec3 p3 = fract( vec3( p.xyx ) * 0.1031 );
   p3 += dot( p3, p3.yzx + 33.33 );
@@ -293,6 +295,7 @@ const FOLIAGE_VERT = /* glsl */ `
     #endif
     vec3 topoOW = ( modelMatrix * vec4( topoO, 1.0 ) ).xyz;
     // per-instance threshold: the mix value below which this plant starts to grow back
+    vTopoOD = distance( topoOW, uTopoNear.xyz );
     vTopoAppear = 1.0 - 0.9 * topoHash21( floor( topoOW.xz * 3.0 ) + 17.0 );
     float topoG = smoothstep( 0.0, 1.0, clamp( ( vTopoAppear - uTopoMix ) / min( 0.3, vTopoAppear ), 0.0, 1.0 ) );
     #ifdef USE_INSTANCING
@@ -307,8 +310,10 @@ const FOLIAGE_VERT = /* glsl */ `
 `;
 
 const FOLIAGE_FRAG_DECL = /* glsl */ `
+uniform vec4 uTopoNear;
 varying float vTopoAppear;
 varying vec3 vTopoW;
+varying float vTopoOD;
 float topoHash31( vec3 p ) {
   p = fract( p * 0.1031 );
   p += dot( p, p.zyx + 31.32 );
@@ -317,6 +322,12 @@ float topoHash31( vec3 p ) {
 `;
 
 const FOLIAGE_FRAG = /* glsl */ `
+  if ( uTopoNear.w > 0.0 ) {
+    // camera clearance (map dive): anything within uTopoNear.w of the lens dissolves, whole plants by their origin
+    float topoNd = min( distance( vTopoW, uTopoNear.xyz ), vTopoOD );
+    float topoNk = smoothstep( uTopoNear.w * 0.85, uTopoNear.w, topoNd );
+    if ( topoNk < 0.999 && topoHash31( floor( vTopoW * 40.0 ) ) > topoNk ) discard;
+  }
   if ( uTopoMix > 0.0 ) {
     float topoG = smoothstep( 0.0, 1.0, clamp( ( vTopoAppear - uTopoMix ) / min( 0.3, vTopoAppear ), 0.0, 1.0 ) );
     // dissolve: a fine world-space dither carries the plant in while it also grows from its base

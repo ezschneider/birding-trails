@@ -26,6 +26,7 @@ export const topoUniforms = {
   uTopoSaira: { value: displayColor(0x1f8a86) },
   uTopoStations: { value: Array.from({ length: 16 }, () => new THREE.Vector3()) }, // x, z, unused: photo station dots
   uTopoStationCount: { value: 0 },
+  uTopoNear: { value: new THREE.Vector4(0, 0, 0, 0) }, // camera x, y, z, clear radius (m): foliage near the camera dissolves (map dive); radius 0 = off
 };
 
 /**
