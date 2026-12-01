@@ -138,7 +138,7 @@ Ink and paper carry the interface; a single teal marks what you can act on; wate
 ### Named Rules
 **The Latin in Italic Rule.** Scientific names are always italic, in Fell beside display text and in Courier inside labels.
 
-**The Typed Facts Rule.** Any data (date, place, measurement, camera setting) is set in Courier Prime, sentence case. Tracked-out capitals appear once: the hero's DIÁRIO DE CAMPO label.
+**The Typed Facts Rule.** Any data (date, place, measurement, camera setting) is set in Courier Prime, sentence case. No tracked-out capital labels anywhere; headings carry their own weight.
 
 ## Layout
 
@@ -198,4 +198,4 @@ Procedural ink branches with leaves, sketched Atlantic Forest birds that fly in 
 - **Don't** go childish or cartoonish: saturated flat fills, bubbly rounded shapes, caricature illustration.
 - **Don't** round corners beyond 2px or add shadows to lift elements.
 - **Don't** use Saíra Teal for anything that isn't interactive or selected, or Stream Blue outside water.
-- **Don't** add tracked-out uppercase labels above sections; the hero's DIÁRIO DE CAMPO is the only one.
+- **Don't** put a kicker or tracked-out uppercase label above any heading, the hero included.

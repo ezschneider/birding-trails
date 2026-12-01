@@ -95,7 +95,7 @@ function buildHero(trailsSection, aboutSection) {
     anchorLink('btn-paper', t('home.hero.cta'), trailsSection),
     anchorLink('link-quiet', t('home.hero.secondary'), aboutSection),
   );
-  copy.append(el('p', 'hero-label', t('home.hero.label')), h1, el('p', 'hero-sub', t('home.hero.subtitle')), actions);
+  copy.append(h1, el('p', 'hero-sub', t('home.hero.subtitle')), actions);
 
   // Scroll cue: a thin hand-drawn contour line, not an arrow.
   const cue = anchorLink('scroll-cue', '', trailsSection);

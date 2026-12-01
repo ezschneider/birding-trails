@@ -93,7 +93,7 @@
       { "name": "The One Accent Rule", "body": "Saíra Teal is the only interface accent and marks only what is interactive or selected. If something teal can't be clicked or focused, it shouldn't be teal.", "section": "colors" },
       { "name": "The Wash Stays in the Drawing Rule", "body": "Rufous, ochre and crimson exist as watercolour inside illustrations, at partial opacity with irregular edges. They never fill a button, a background or a text block.", "section": "colors" },
       { "name": "The Latin in Italic Rule", "body": "Scientific names are always italic, in Fell beside display text and in Courier inside labels.", "section": "typography" },
-      { "name": "The Typed Facts Rule", "body": "Any data (date, place, measurement, camera setting) is set in Courier Prime, sentence case. Tracked-out capitals appear once: the hero's DIÁRIO DE CAMPO label.", "section": "typography" },
+      { "name": "The Typed Facts Rule", "body": "Any data (date, place, measurement, camera setting) is set in Courier Prime, sentence case. No tracked-out capital labels anywhere; headings carry their own weight.", "section": "typography" },
       { "name": "The No-Shadow Rule", "body": "No drop shadows on cards, buttons or panels. The only \"shadows\" are 1 px hairline outlines (box-shadow 0 0 0 1px) that act as borders.", "section": "elevation" }
     ],
     "dos": [
@@ -108,7 +108,7 @@
       "Don't go childish or cartoonish: saturated flat fills, bubbly rounded shapes, caricature illustration.",
       "Don't round corners beyond 2px or add shadows to lift elements.",
       "Don't use Saíra Teal for anything that isn't interactive or selected, or Stream Blue outside water.",
-      "Don't add tracked-out uppercase labels above sections; the hero's DIÁRIO DE CAMPO is the only one."
+      "Don't put a kicker or tracked-out uppercase label above any heading, the hero included."
     ]
   }
 }
