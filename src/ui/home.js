@@ -310,7 +310,7 @@ export function showHome(root, onSelect) {
   th2.id = 'trails-title';
   trailsSection.append(th2, el('p', 'section-intro', t('home.trails.intro')));
   const plates = el('div', 'trail-plates');
-  trailsSection.appendChild(plates);
+  trailsSection.append(plates, el('p', 'trails-soon', t('home.trails.soon')));
 
   const about = buildAbout();
   const contact = buildContact();

@@ -94,7 +94,12 @@ export function createDecor({ page, hero, main, getSections }) {
    */
   function focusTargets() {
     const list = [hero.querySelector('.hero-title .hero-line') ?? hero.querySelector('.hero-title')];
-    for (const s of getSections()) if (s.el.isConnected) list.push(s.el.querySelector('.map-plate, .shot-btn, .about-img, h2') ?? s.el);
+    for (const s of getSections()) {
+      if (!s.el.isConnected) continue;
+      list.push(s.el.querySelector('.map-plate, .shot-btn, .about-img, h2') ?? s.el);
+      // Long photo spreads get a perch on every print, so a resting bird always has one in view.
+      list.push(...[...s.el.querySelectorAll('.shot-btn')].slice(list.includes(s.el.querySelector('.shot-btn')) ? 1 : 0));
+    }
     return list.filter(Boolean);
   }
 
@@ -170,12 +175,23 @@ export function createDecor({ page, hero, main, getSections }) {
     const lift = Math.min(120, 40 + Math.hypot(b.x - a.x, b.y - a.y) * 0.08);
     // The flight swings out through the right margin, away from the left-aligned text column.
     const lx = a.x + (b.x - a.x) * u, margin = page.clientWidth - guide.bw * 0.75, swing = Math.sin(Math.PI * u);
-    return { x: lx + (Math.max(lx, margin) - lx) * swing * 0.9, y: a.y + (b.y - a.y) * u - swing * lift, fly: true, k: -1 };
+    return { x: lx + (Math.max(lx, margin) - lx) * swing * 0.9, y: a.y + (b.y - a.y) * u - swing * lift, fly: true, k: -1, pair: [i, i + 1] };
   }
 
+  // A tiê does not hover: when the scroll rests mid-flight for a moment, the bird finishes the hop on its own to the
+  // nearest perch, and picks the scroll-driven flight up again as soon as the page moves.
+  const REST_MS = 280;
+  let lastSY = -1, lastMove = 0, parkK = -1;
   function guideTick() {
     if (!guide || !perches.length) return;
-    const tg = guideTarget();
+    const sy = window.scrollY, now = performance.now();
+    if (sy !== lastSY) { lastSY = sy; lastMove = now; parkK = -1; }
+    let tg = guideTarget();
+    if (tg.fly && now - lastMove > REST_MS) {
+      // Of the two perches of this hop, settle on the one closer to the middle of the screen.
+      if (parkK < 0) { const mid = sy + window.innerHeight * 0.45; parkK = tg.pair.reduce((a, b) => (Math.abs(perches[b].y - mid) < Math.abs(perches[a].y - mid) ? b : a)); }
+      tg = { ...perches[parkK], fly: false, k: parkK };
+    }
     if (!animated) { guide.flyTo(tg.x, tg.y, -1); return; }
     if (!cur) cur = { x: -90, y: -60 };
     cur.x += (tg.x - cur.x) * 0.09;

@@ -102,6 +102,7 @@ body.is-home::after {
 .plate-sp-link:hover .plate-sp-img { opacity: .9; }
 .plate-sp-link:hover .plate-sp-name { color: var(--ink); text-decoration: underline; text-decoration-color: var(--saira); text-underline-offset: .25em; }
 .specimen-note { margin: -8px 0 20px; font: 400 .8125rem/1.5 var(--font-data); color: var(--graphite); }
+.trails-soon { margin-top: clamp(28px, 4vw, 48px); font: 400 .875rem/1.5 var(--font-data); color: var(--graphite); }
 
 /* ---- Featured ---- */
 .featured-list { margin-top: clamp(40px, 6vw, 72px); display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: clamp(48px, 6vw, 88px) clamp(16px, 2.4vw, 32px); align-items: start; }

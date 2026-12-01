@@ -24,6 +24,7 @@ export default {
       speciesStrip: 'Animais da trilha {name}',
       meet: 'Encontrar {name} na trilha',
       walkNote: 'Abre uma caminhada em 3D no navegador. Melhor com Wi-Fi.',
+      soon: 'Próximas trilhas: Pantanal e Cerrado, em breve no caderno.',
       mapAlt: 'Mapa topográfico da trilha {name}',
       enter: 'Entrar na trilha {name}',
       card: {
