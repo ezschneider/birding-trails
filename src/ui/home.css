@@ -36,7 +36,7 @@ body.is-home::after {
 .hero-decor .br { fill: none; stroke: var(--ink); stroke-linecap: round; stroke-linejoin: round; }
 .hero-decor .leaf { fill: rgba(22, 32, 26, .12); stroke: var(--ink); stroke-width: .9; stroke-linejoin: round; }
 .hero-fliers { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
-.photographer { display: block; width: 100%; height: 100%; overflow: visible; fill: none; stroke: var(--ink);
+.photographer { display: block; width: 100%; height: 100%; overflow: visible; fill: none; stroke: var(--ink); opacity: .92;
   stroke-linecap: round; stroke-linejoin: round; }
 .photographer.is-pending { visibility: hidden; }
 .photographer .ln { stroke-width: 1.35; }
@@ -45,6 +45,8 @@ body.is-home::after {
 /* Landing guide bird (tiê-sangue): page-wide layer above the content, so it can perch on headings and cards. */
 .decor-guide { position: absolute; left: 0; top: 0; width: 100%; height: 0; overflow: visible; z-index: 4; pointer-events: none; }
 .guide-twigs { position: absolute; left: 0; top: 0; z-index: 3; overflow: visible; pointer-events: none; opacity: .75; }
+.guide-twigs .twig { opacity: 0; transition: opacity .5s var(--ease); }
+.guide-twigs .twig.on { opacity: 1; }
 .guide-twigs .br { fill: none; stroke: var(--ink); stroke-linecap: round; }
 .guide-twigs .leaf { fill: rgba(22, 32, 26, .12); stroke: var(--ink); stroke-width: .9; stroke-linejoin: round; }
 
@@ -76,7 +78,7 @@ body.is-home::after {
 /* Door cue on the map: a typed tag that appears on hover/focus (always shown on touch). */
 .map-enter { position: absolute; right: 16px; bottom: 16px; padding: 8px 12px; font: 400 .875rem/1.2 var(--font-data); color: var(--ink); background: var(--paper); border: 1px solid var(--ink); border-radius: 2px; opacity: 0; transition: opacity .4s var(--ease); }
 .trail-plate:is(:hover, :focus-within) .map-enter { opacity: 1; }
-@media (hover: none) { .map-enter { opacity: 1; } }
+@media (hover: none) { .map-enter { display: none; } } /* on touch the button right below is the one call */
 .map-plate { position: relative; overflow: hidden; background: var(--paper); border: 1px solid var(--contour); border-radius: 2px;
   aspect-ratio: 16 / 10; transition: border-color .5s var(--ease); }
 .map-img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; filter: contrast(1.14) saturate(1.12); }
@@ -146,6 +148,16 @@ body.is-home::after {
 .contact-link:hover { color: var(--saira); }
 .site-footer { position: relative; z-index: 2; max-width: 1480px; margin: 0 auto; padding: 24px var(--gutter) 48px; }
 .site-footer p { padding-top: 20px; border-top: 1px solid var(--contour); font: 400 .8125rem/1.6 var(--font-data); color: var(--graphite); max-width: 70ch; }
+/* Follow links: a closing invitation at the end of the page (Fell, where the tiê lands) and quiet typed lines. */
+.follow-end { display: inline-block; margin-top: clamp(40px, 6vw, 72px); padding: 6px 0; font: 400 clamp(1.75rem, 1.3rem + 1.4vw, 2.6rem)/1.15 var(--font-display); color: var(--ink);
+  text-decoration: underline; text-decoration-color: var(--saira); text-decoration-thickness: 2px; text-underline-offset: .22em; }
+.follow-end:hover { color: var(--saira); }
+.featured-follow, .site-follow, .po-follow { font: 400 .875rem/1.5 var(--font-data); color: var(--graphite); }
+.featured-follow { margin-top: clamp(32px, 4vw, 56px); }
+.site-footer .site-follow { margin-top: 4px; padding-top: 0; border-top: 0; }
+.po-follow { margin: .6em 0 0; }
+:is(.featured-follow, .site-follow, .po-follow) a { display: inline-block; padding: 10px 0; color: var(--ink); text-decoration: underline; text-decoration-color: var(--saira); text-underline-offset: .3em; }
+:is(.featured-follow, .site-follow, .po-follow) a:hover { color: var(--saira); }
 
 /* ---- Framed print opened from the landing page ---- */
 .po-home { position: fixed; background: rgba(13, 19, 15, .94); }

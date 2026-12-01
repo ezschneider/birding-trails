@@ -94,12 +94,9 @@ export function createDecor({ page, hero, main, getSections }) {
    */
   function focusTargets() {
     const list = [hero.querySelector('.hero-title .hero-line') ?? hero.querySelector('.hero-title')];
-    for (const s of getSections()) {
-      if (!s.el.isConnected) continue;
-      list.push(s.el.querySelector('.map-plate, .shot-btn, .about-img, h2') ?? s.el);
-      // Long photo spreads get a perch on every print, so a resting bird always has one in view.
-      list.push(...[...s.el.querySelectorAll('.shot-btn')].slice(list.includes(s.el.querySelector('.shot-btn')) ? 1 : 0));
-    }
+    // Every heading, the trail map, each favourite print, the portrait and, last, the closing "Siga o caderno":
+    // enough perches that a resting bird always has one in view, ending where the visitor can follow the owner.
+    for (const s of getSections()) if (s.el.isConnected) list.push(...s.el.querySelectorAll('h2, .map-plate, .shot-btn, .about-img, .follow-end'));
     return list.filter(Boolean);
   }
 
@@ -111,7 +108,7 @@ export function createDecor({ page, hero, main, getSections }) {
   function perchOn(el, bw) {
     const pr = page.getBoundingClientRect();
     const W = page.clientWidth;
-    if (/^H[12]$/.test(el.tagName) || el.classList.contains('hero-line')) {
+    if (/^H[12]$/.test(el.tagName) || el.classList.contains('hero-line') || el.classList.contains('follow-end')) {
       const range = document.createRange();
       range.selectNodeContents(el);
       const r = range.getClientRects()[0] ?? el.getBoundingClientRect();
@@ -136,7 +133,7 @@ export function createDecor({ page, hero, main, getSections }) {
     for (const p of perches) {
       if (!p.twig) continue;
       const { x0, y0 } = p.twig, x1 = p.x + guide.bw * 0.42, y1 = p.y - 2;
-      const g = svgEl('g', {}, twigLayer);
+      const g = svgEl('g', { class: 'twig', 'data-k': perches.indexOf(p) }, twigLayer);
       svgEl('path', { class: 'br', d: `M${x0.toFixed(1)} ${y0.toFixed(1)}C${(x0 + (x1 - x0) * 0.35).toFixed(1)} ${(y0 - 2).toFixed(1)} ${(x0 + (x1 - x0) * 0.7).toFixed(1)} ${(y1 + 3).toFixed(1)} ${x1.toFixed(1)} ${y1.toFixed(1)}`, 'stroke-width': 1.8 }, g);
       const mx = x0 + (x1 - x0) * 0.45, my = y0 + (y1 - y0) * 0.45;
       svgEl('path', { class: 'br', d: `M${mx.toFixed(1)} ${my.toFixed(1)}q4 -9 12 -12`, 'stroke-width': 1.1 }, g);
@@ -159,6 +156,7 @@ export function createDecor({ page, hero, main, getSections }) {
     anchors = targets.map((el, i) => (i ? Math.max(0, el.getBoundingClientRect().top - pr.top - window.innerHeight * 0.45) : 0));
     for (let i = 1; i < anchors.length; i++) anchors[i] = Math.max(anchors[i], anchors[i - 1] + 1);
     drawTwigs();
+    twigOn = -2;
   }
 
   /** Where the scroll says the bird should be: {x, y, fly, k} (k = perch index when resting). */
@@ -180,6 +178,23 @@ export function createDecor({ page, hero, main, getSections }) {
 
   // A tiê does not hover: when the scroll rests mid-flight for a moment, the bird finishes the hop on its own to the
   // nearest perch, and picks the scroll-driven flight up again as soon as the page moves.
+  /** A resting perch must hold the whole bird on screen; otherwise take the visible perch nearest mid-screen. */
+  function visiblePerch(k, sy) {
+    const top = sy + guide.bw * 0.85 + 4, bottom = sy + window.innerHeight - 8;
+    const inView = (p) => p.y > top && p.y < bottom;
+    if (inView(perches[k])) return k;
+    const mid = sy + window.innerHeight * 0.45;
+    let best = k, bestD = Infinity;
+    perches.forEach((p, i) => { const d = Math.abs(p.y - mid); if (inView(p) && d < bestD) { best = i; bestD = d; } });
+    return best;
+  }
+  /** Only the twig the bird is standing on is drawn, so the device never repeats like a stamp. */
+  let twigOn = -2;
+  function showTwig(k) {
+    if (k === twigOn) return;
+    twigOn = k;
+    for (const g of twigLayer.children) g.classList.toggle('on', Number(g.dataset.k) === k);
+  }
   const REST_MS = 280;
   let lastSY = -1, lastMove = 0, parkK = -1;
   function guideTick() {
@@ -192,11 +207,16 @@ export function createDecor({ page, hero, main, getSections }) {
       if (parkK < 0) { const mid = sy + window.innerHeight * 0.45; parkK = tg.pair.reduce((a, b) => (Math.abs(perches[b].y - mid) < Math.abs(perches[a].y - mid) ? b : a)); }
       tg = { ...perches[parkK], fly: false, k: parkK };
     }
-    if (!animated) { guide.flyTo(tg.x, tg.y, -1); return; }
+    if (!tg.fly) {
+      const k = visiblePerch(tg.k, sy);
+      if (k !== tg.k) tg = { ...perches[k], fly: false, k };
+    }
+    if (!animated) { guide.flyTo(tg.x, tg.y, -1); showTwig(tg.k); return; }
     if (!cur) cur = { x: -90, y: -60 };
     cur.x += (tg.x - cur.x) * 0.09;
     cur.y += (tg.y - cur.y) * 0.09;
     const moving = Math.hypot(tg.x - cur.x, tg.y - cur.y) > 0.8;
+    showTwig(tg.fly ? -1 : tg.k); // the twig grows as soon as the bird heads for it
     if (tg.fly || moving) { settled = false; guide.scrubTo(cur.x, cur.y); }
     else if (!settled) { settled = true; cur.x = tg.x; cur.y = tg.y; guide.settleAt(tg.x, tg.y, -1); }
   }

@@ -240,7 +240,7 @@ function buildFeatured(items, openPhoto) {
     fig.style.setProperty('--i', String(i));
     list.appendChild(fig);
   });
-  section.append(h2, list);
+  section.append(h2, list, followLink('featured-follow', t('home.follow.featured')));
   return section;
 }
 
@@ -264,6 +264,17 @@ function buildAbout() {
   return section;
 }
 
+/** A quiet Instagram link ("Mais fotos: @ezschwildlife") in a typed line. */
+function followLink(className, label) {
+  const p = el('p', className);
+  const a = el('a', '', label);
+  a.href = LINKS.instagram;
+  a.target = '_blank';
+  a.rel = 'noopener noreferrer';
+  p.appendChild(a);
+  return p;
+}
+
 function buildContact() {
   const section = el('section', 'contact');
   section.id = 'contato';
@@ -284,7 +295,12 @@ function buildContact() {
     li.append(el('span', 'contact-key', t('home.contact.' + key)), a);
     list.appendChild(li);
   }
-  section.append(h2, el('p', 'contact-body', t('home.contact.body')), list);
+  // The notebook's last beat: an invitation to follow, where the tiê guide lands at the end of the page.
+  const follow = el('a', 'follow-end', t('home.follow.end'));
+  follow.href = LINKS.instagram;
+  follow.target = '_blank';
+  follow.rel = 'noopener noreferrer';
+  section.append(h2, el('p', 'contact-body', t('home.contact.body')), list, follow);
   return section;
 }
 
@@ -315,6 +331,7 @@ export function showHome(root, onSelect) {
   const contact = buildContact();
   const footer = el('footer', 'site-footer');
   footer.appendChild(el('p', '', t('home.footer.credits')));
+  footer.appendChild(followLink('site-follow', t('home.follow.footer')));
   const hero = buildHero(trailsSection, about);
   main.append(trailsSection, about, contact);
   page.append(hero, main, footer);
@@ -359,7 +376,9 @@ export function showHome(root, onSelect) {
     const link = el('a', 'po-trail-link', t('home.featured.goToTrail'));
     link.href = `#/${item.trail.id}?station=${item.index + 1}`;
     link.addEventListener('click', (e) => { e.preventDefault(); closePhoto(); onSelect(item.trail.id, item.index + 1); });
-    const { node, loadFull } = buildPrintOverlay(item.bird, { onClose: closePhoto, extra: link });
+    const extra = document.createDocumentFragment();
+    extra.append(link, followLink('po-follow', t('home.follow.print')));
+    const { node, loadFull } = buildPrintOverlay(item.bird, { onClose: closePhoto, extra });
     node.classList.add('po-home');
     const onKey = (e) => {
       if (e.code === 'Escape') { e.preventDefault(); closePhoto(); return; }

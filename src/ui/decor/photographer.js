@@ -2,7 +2,7 @@ import { FRAME, RIG, HEAD, BODY, EYE_SHUT } from './photographer-paths.js';
 
 /**
  * Hero illustration: the owner's own line tracing of himself photographing (photographer-paths.js), painted with
- * watercolour washes in the site palette (photographer/wash-*.webp: regions flood-filled between his strokes, one image
+ * soft watercolour washes in the site palette, rendered like the landing birds' (photographer/wash-*.webp: regions flood-filled between his strokes, one image
  * per rig part) and animated: the lines draw in, then the camera is lowered from the eye and raised again in a loop.
  * Rig parts: .cam-rig (both arms, hands, lens, camera; pivot at the shoulder), .head (pivot at the neck), .body.
  */
@@ -32,12 +32,7 @@ export function buildPhotographer({ pending = false } = {}) {
   svg.setAttribute('preserveAspectRatio', 'xMaxYMax meet');
   svg.setAttribute('aria-hidden', 'true');
   svg.innerHTML = `<defs><filter id="hero-wash" x="-4%" y="-4%" width="108%" height="108%">
-<feTurbulence type="fractalNoise" baseFrequency=".045" numOctaves="2" seed="11" result="n"/>
-<feDisplacementMap in="SourceGraphic" in2="n" scale="5" xChannelSelector="R" yChannelSelector="G" result="d"/>
-<feGaussianBlur in="d" stdDeviation=".6" result="b"/>
-<feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="3" result="g"/>
-<feColorMatrix in="g" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -0.45 1.08" result="ga"/>
-<feComposite in="b" in2="ga" operator="in"/>
+<feGaussianBlur stdDeviation=".8"/>
 </filter></defs>`
     + part('body', WASH.body, BODY)
     // Closed eye = the owner's short stroke inside the glasses; the open eye is a pupil just left of its centre.

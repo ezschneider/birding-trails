@@ -31,8 +31,8 @@ export default {
         biome: 'Bioma',
         length: 'Extensão',
         lengthValue: '{km} km',
-        species: 'Estações',
-        stationsValue: '{total}, {n} com foto',
+        species: 'Animais',
+        stationsValue: '{n} fotografados, em {total} paradas',
         speciesValue: '{n} espécies',
         speciesOne: '1 espécie',
         region: 'Região',
@@ -50,6 +50,12 @@ export default {
       body: 'Sou Ezequiel, cientista de dados de profissão e fotógrafo de natureza por hobby, em Domingos Martins, ES. A fotografia é o meu jeito de desligar: sair cedo, ficar em silêncio e esperar um canto virar foto. Ainda estou começando — este site é o meu caderno de campo, e cada trilha reúne os bichos que encontrei em um bioma.',
       gear: 'Equipamento: Sony α6700 + FE 200–⁠600 mm f/5.6–⁠6.3 G OSS',
       imageAlt: 'Retrato de Ezequiel em uma serra, com a teleobjetiva nas mãos.',
+    },
+    follow: {
+      featured: 'Mais fotos no Instagram: @ezschwildlife',
+      print: 'Mais fotos: @ezschwildlife',
+      footer: 'Siga o caderno: @ezschwildlife',
+      end: 'Siga o caderno no Instagram',
     },
     contact: {
       title: 'Vamos conversar',
