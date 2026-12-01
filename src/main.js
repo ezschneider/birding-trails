@@ -95,7 +95,10 @@ export async function enterTrailFromMap(entry, plate, station) {
 }
 
 /** @param {string} id @param {number} [station] 1-based station to start in front of ("ver na trilha") */
+// Landing scroll position when the visitor left for a trail, restored when they come back to the home page.
+let homeScroll = 0;
 function goTrail(id, station) {
+  homeScroll = window.scrollY;
   const entry = trails.find((tr) => tr.id === id);
   const plate = document.querySelector(`a.plate-link[href="#/${id}"] .map-plate`);
   const r = plate?.getBoundingClientRect();
@@ -143,6 +146,13 @@ async function route() {
 
   if (path === '') {
     disposeCurrent = showHome(app, goTrail);
+    if (homeScroll > 0) {
+      // Sections fill in asynchronously (trail plates, featured photos): restore now and once more after they land.
+      const y = homeScroll;
+      homeScroll = 0;
+      requestAnimationFrame(() => window.scrollTo(0, y));
+      setTimeout(() => { if (token === routeToken) window.scrollTo(0, y); }, 600);
+    }
     return;
   }
   const entry = trails.find((tr) => tr.id === path);

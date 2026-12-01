@@ -144,7 +144,7 @@ function buildPlate(trail, birds, onSelect) {
   svg.setAttribute('aria-hidden', 'true');
   svg.setAttribute('preserveAspectRatio', 'xMidYMid slice');
   // The dashed trail and the station dots are baked into topo.webp (same shader look as the dive canvas): no overlay to fill.
-  fig.append(img, svg);
+  fig.append(img, svg, el('span', 'map-enter', t('trail.enter')));
   link.appendChild(fig);
   link.addEventListener('click', go);
 
@@ -168,9 +168,7 @@ function buildPlate(trail, birds, onSelect) {
     li.appendChild(a);
     strip.appendChild(li);
   }
-  const main = el('div', 'plate-main');
-  main.append(link);
-  if (real.length) main.append(strip);
+  if (real.length) strip.classList.add('has-items');
 
   const label = el('div', 'specimen');
   label.append(el('h3', 'specimen-name', name));
@@ -179,19 +177,20 @@ function buildPlate(trail, birds, onSelect) {
   const km = trail.lengthKm.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   for (const [k, v] of [
     ['length', t('home.trails.card.lengthValue', { km })],
-    ['species', n === 1 ? t('home.trails.card.speciesOne') : t('home.trails.card.speciesValue', { n })],
+    ['species', t('home.trails.card.stationsValue', { total: birds.length, n })],
     ['region', t('home.trails.region')],
   ]) {
     const row = el('div', 'specimen-row');
     row.append(el('dt', '', t('home.trails.card.' + k)), el('dd', '', v));
     dl.appendChild(row);
   }
-  const enter = el('a', 'specimen-enter', t('trail.enter'));
+  const enter = el('a', 'btn-paper specimen-enter', t('trail.enter'));
   enter.href = href;
   enter.setAttribute('aria-label', t('home.trails.enter', { name }));
   enter.addEventListener('click', go);
   label.append(dl, enter, el('p', 'specimen-note', t('home.trails.walkNote')));
-  article.append(main, label);
+  article.append(link, label);
+  if (real.length) article.append(strip);
 
   // Prefetch the trail chunk so the click feels instant (hover hooks for the map animation use .is-active).
   let prefetched = false;
