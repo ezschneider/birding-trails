@@ -161,8 +161,9 @@ export function createDecor({ page, hero, main, getSections }) {
       const tipU = Math.max(160, Math.min(lx - 150 * s, tb.r + 20));
       const tipY = Math.max(64, Math.min(ly - 70 * s, tb.t - 120));
       if (tipY > 50) specs.push({ side: 'left', tipY, tipU, species: 'tucano', bw: Math.round(Math.min(92, Math.max(64, 60 * s))) });
-      specs.push({ side: 'right', tipY: dt + 150 * s, tipU: Math.min(W - (dl + 400 * s), 300), species: 'saira', bw: 58 });
-      if (dt > 150) specs.push({ side: 'right', tipY: Math.max(56, dt * 0.45), tipU: Math.min(W - (dl + 300 * s), 200), species: 'beija', bw: 40 });
+      // One big bough from the right edge, rising diagonally over the head toward the top: the saíra perches on its tip,
+      // the hummingbird halfway along.
+      specs.push({ side: 'right', tipY: Math.max(56, H * 0.1), tipU: W * 0.25, startY: Math.min(H * 0.6, dt + 230 * s), species: 'saira', bw: 60, big: true, extra: [{ at: 0.5, species: 'beija', bw: 46 }] });
       if (H - tb.b > 120) specs.push({ side: 'left', tipY: H - 70, tipU: Math.min(190, tb.l + 120), species: 'sabia', bw: 56 });
     }
 
@@ -170,13 +171,13 @@ export function createDecor({ page, hero, main, getSections }) {
       specs.forEach((sp, i) => {
         const rnd = mulberry32(4401 + i * 131);
         const g = sp.tipU + 60;
-        const startY = sp.tipY + 46 + rnd() * 24;
+        const startY = sp.startY ?? sp.tipY + 46 + rnd() * 24;
         // Twigs stay short (<= ~110 px) however long the bough is, so they never reach the type.
-        const twigScale = Math.min(mobile ? 0.35 : 0.55, 110 / (g * 0.7 + 30));
-        const b = growBranch({ rnd, g, startY, tipY: sp.tipY, tipU: sp.tipU, bw: sp.bw ?? 40, twigScale, reach: 8, leafScale: mobile ? 0.6 : 0.9 });
+        const twigScale = sp.big ? 0.42 : Math.min(mobile ? 0.35 : 0.55, 110 / (g * 0.7 + 30));
+        const b = growBranch({ rnd, g, startY, tipY: sp.tipY, tipU: sp.tipU, bw: sp.bw ?? 40, twigScale, reach: 8, leafScale: mobile ? 0.6 : sp.big ? 1.25 : 0.9 });
         const outer = svgEl('g', sp.side === 'right' ? { transform: `translate(${W} 0) scale(-1 1)` } : {}, heroLayer);
         const inner = svgEl('g', { class: 'bough' }, outer);
-        const main = svgEl('path', { class: 'br', d: b.main, 'stroke-width': 2 }, inner);
+        const main = svgEl('path', { class: 'br', d: b.main, 'stroke-width': sp.big ? 3.2 : 2 }, inner);
         const twigs = b.twigs.map((t) => svgEl('path', { class: 'br', d: t.d, 'stroke-width': t.width }, inner));
         const leaves = b.leaves.map((l) => {
           const lg = svgEl('g', { transform: `translate(${l.u.toFixed(1)} ${l.y.toFixed(1)}) rotate(${(l.rot * 57.2958).toFixed(0)}) scale(${(l.s / 15).toFixed(2)})` }, inner);
@@ -195,6 +196,14 @@ export function createDecor({ page, hero, main, getSections }) {
         const bird = makeBird({ species: sp.species, bw: sp.bw, side: sp.side, perchX, perchY: sp.tipY, W, bough, container: heroFliers, from });
         heroBirds.push({ ...bird, arrive: (k) => gsap.delayedCall(0.2 + k * 0.7, bird.flyIn) });
         if (heroDrawn) bird.perchNow();
+        // Extra birds perched part-way along the main bough (side space -> screen space).
+        for (const ex of sp.extra ?? []) {
+          const pt = main.getPointAtLength(main.getTotalLength() * ex.at);
+          const x = sp.side === 'left' ? pt.x : W - pt.x;
+          const extra = makeBird({ species: ex.species, bw: ex.bw, side: sp.side, perchX: x, perchY: pt.y, W, bough, container: heroFliers, from });
+          heroBirds.push({ ...extra, arrive: (k) => gsap.delayedCall(0.2 + k * 0.7, extra.flyIn) });
+          if (heroDrawn) extra.perchNow();
+        }
       });
     }, heroLayer);
   }
