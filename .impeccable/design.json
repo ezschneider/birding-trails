@@ -1,0 +1,114 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-01T12:00:00Z",
+  "title": "Design System: Caderno de Trilhas",
+  "extensions": {
+    "colorMeta": {
+      "field-paper": { "role": "neutral", "displayName": "Field Paper", "canonical": "#F2EEE4", "tonalRamp": ["#3d3a33", "#5e594e", "#827b6c", "#a59d8c", "#c6bfad", "#dcd6c7", "#ebe6da", "#f7f4ee"] },
+      "iron-gall-ink": { "role": "neutral", "displayName": "Iron-Gall Ink", "canonical": "#16201A", "tonalRamp": ["#0c120e", "#16201A", "#2a372e", "#435047", "#5f6b62", "#86908a", "#b3bab5", "#dde1de"] },
+      "pencil-graphite": { "role": "neutral", "displayName": "Pencil Graphite", "canonical": "#5B625C", "tonalRamp": ["#1f2320", "#333935", "#474e49", "#5B625C", "#767d77", "#979d98", "#bcc0bc", "#e0e2e0"] },
+      "contour-khaki": { "role": "neutral", "displayName": "Contour Khaki", "canonical": "#B9B29F", "tonalRamp": ["#3b382f", "#58533f", "#767059", "#958e77", "#B9B29F", "#cfc9b9", "#e2ddd2", "#f2efe9"] },
+      "saira-teal": { "role": "primary", "displayName": "Saíra Teal", "canonical": "#1F8A86", "tonalRamp": ["#0b2e2d", "#114b49", "#176864", "#1F8A86", "#3aa9a4", "#6FD6CF", "#a9e8e3", "#dcf6f4"] },
+      "saira-teal-light": { "role": "primary", "displayName": "Saíra Teal Light (on dark)", "canonical": "#6FD6CF" },
+      "stream-blue": { "role": "secondary", "displayName": "Stream Blue (water only)", "canonical": "#3E7CA8", "tonalRamp": ["#132637", "#1e3c55", "#2c5a7d", "#3E7CA8", "#6198c0", "#8fb6d4", "#bfd5e7", "#e6eff7"] },
+      "wash-rufous": { "role": "tertiary", "displayName": "Wash Rufous (illustration)", "canonical": "#C8642A" },
+      "wash-ochre": { "role": "tertiary", "displayName": "Wash Ochre (illustration)", "canonical": "#D8A02A" },
+      "wash-crimson": { "role": "tertiary", "displayName": "Wash Crimson (tiê-sangue)", "canonical": "#C21A2C" }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Display — IM Fell English", "purpose": "The hero sentence only." },
+      "headline": { "displayName": "Headline — IM Fell English", "purpose": "Section titles." },
+      "title": { "displayName": "Title — IM Fell English", "purpose": "Trail names, notebook and print titles." },
+      "body": { "displayName": "Body — Figtree", "purpose": "Paragraphs and buttons, measure ≤ 68ch." },
+      "label": { "displayName": "Label — Courier Prime", "purpose": "Typed field data: dates, places, EXIF, captions." }
+    },
+    "shadows": [
+      { "name": "hairline", "value": "0 0 0 1px #B9B29F", "purpose": "A border drawn as an outline (photos in the print mat). Never a lift." }
+    ],
+    "motion": [
+      { "name": "ease-notebook", "value": "cubic-bezier(.2, .7, .2, 1)", "purpose": "Default easing for hovers, reveals and fades." },
+      { "name": "draw-in", "value": "DrawSVG 0→100%, ~0.9 s, power1.inOut, staggered", "purpose": "Ink lines of illustrations drawing themselves." },
+      { "name": "land", "value": "squash 0.12 s + elastic.out(1, 0.5) 0.55 s", "purpose": "A bird settling on a perch; the branch bounces with elastic.out(1, 0.35)." }
+    ],
+    "breakpoints": [
+      { "name": "phone", "value": "599px" },
+      { "name": "portrait-tablet", "value": "899px portrait" },
+      { "name": "wide-gutter", "value": "1100px" },
+      { "name": "large", "value": "1800px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The single main action of a view (e.g. Escolher uma trilha).",
+      "html": "<a class=\"ds-btn-primary\" href=\"#\">Escolher uma trilha</a>",
+      "css": ".ds-btn-primary { display: inline-block; padding: 14px 26px; min-height: 48px; box-sizing: border-box; font: 500 1.0625rem/1.2 Figtree, system-ui, sans-serif; color: #F2EEE4; background: #16201A; border: 1px solid #16201A; border-radius: 2px; text-decoration: none; transition: background-color .4s cubic-bezier(.2,.7,.2,1); } .ds-btn-primary:hover { background: #2a372e; } .ds-btn-primary:focus-visible { outline: 3px solid #1F8A86; outline-offset: 3px; }"
+    },
+    {
+      "name": "Quiet Link",
+      "kind": "button",
+      "refersTo": "link-quiet",
+      "description": "Secondary action beside the primary button (e.g. Sobre mim).",
+      "html": "<a class=\"ds-link-quiet\" href=\"#\">Sobre mim</a>",
+      "css": ".ds-link-quiet { color: #16201A; font: 400 1.0625rem/1.4 Figtree, system-ui, sans-serif; text-decoration: underline; text-decoration-color: #B9B29F; text-decoration-thickness: 1px; text-underline-offset: .3em; transition: text-decoration-color .4s cubic-bezier(.2,.7,.2,1); } .ds-link-quiet:hover { text-decoration-color: #16201A; } .ds-link-quiet:focus-visible { outline: 3px solid #1F8A86; outline-offset: 3px; }"
+    },
+    {
+      "name": "Specimen Label",
+      "kind": "card",
+      "refersTo": "specimen-label",
+      "description": "Typed museum label with a trail's data beside its map plate.",
+      "html": "<div class=\"ds-specimen\"><h3 class=\"ds-specimen-name\">Mata Atlântica</h3><dl class=\"ds-specimen-data\"><div class=\"ds-row\"><dt>Extensão</dt><dd>0,4 km</dd></div><div class=\"ds-row\"><dt>Espécies</dt><dd>6 espécies</dd></div><div class=\"ds-row\"><dt>Região</dt><dd>Domingos Martins, ES</dd></div></dl><a class=\"ds-specimen-enter\" href=\"#\">Entrar na trilha</a></div>",
+      "css": ".ds-specimen { max-width: 360px; padding: 24px 0 4px; background: #F2EEE4; color: #16201A; border-top: 3px double #B9B29F; border-bottom: 1px solid #B9B29F; } .ds-specimen-name { margin: 0; font: 400 2rem/1.1 'IM Fell English', Georgia, serif; } .ds-specimen-data { margin: 20px 0 0; font: 400 .875rem/1.5 'Courier Prime', 'Courier New', monospace; } .ds-row { display: grid; grid-template-columns: 7.5em 1fr; gap: 12px; padding: 8px 0; border-top: 1px solid #B9B29F; } .ds-row dt { color: #5B625C; } .ds-row dd { margin: 0; } .ds-specimen-enter { display: inline-block; margin: 12px 0 20px; padding: 10px 0; font: 500 1.0625rem/1.2 Figtree, system-ui, sans-serif; color: #16201A; text-decoration: underline; text-decoration-color: #1F8A86; text-underline-offset: .3em; } .ds-specimen-enter:hover { color: #1F8A86; } .ds-specimen-enter:focus-visible { outline: 3px solid #1F8A86; outline-offset: 3px; }"
+    },
+    {
+      "name": "Notebook Panel",
+      "kind": "card",
+      "refersTo": "notebook-panel",
+      "description": "Trail HUD dialog (field notebook, settings) with a segmented option group.",
+      "html": "<div class=\"ds-panel\"><h2 class=\"ds-panel-title\">Configurações</h2><p class=\"ds-panel-sum\">Qualidade gráfica</p><div class=\"ds-seg\"><button aria-pressed=\"true\">Alta</button><button>Média</button><button>Baixa</button></div></div>",
+      "css": ".ds-panel { width: min(440px, 100%); padding: 26px 24px 22px; color: #16201A; background: #F2EEE4; border: 1px solid #B9B29F; border-top: 3px double #B9B29F; border-radius: 2px; } .ds-panel-title { margin: 0; font: 400 2rem/1.1 'IM Fell English', Georgia, serif; } .ds-panel-sum { margin: 8px 0 12px; font: 400 .875rem/1.5 'Courier Prime', monospace; color: #5B625C; } .ds-seg { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid #16201A; border-radius: 2px; } .ds-seg button { min-height: 44px; font: 500 1rem/1.2 Figtree, system-ui, sans-serif; color: #16201A; background: transparent; border: 0; cursor: pointer; } .ds-seg button + button { box-shadow: -1px 0 0 #16201A; } .ds-seg button:hover { background: rgba(255,255,255,.55); } .ds-seg button[aria-pressed='true'] { background: #16201A; color: #F2EEE4; } .ds-seg button:focus-visible { outline: 3px solid #1F8A86; outline-offset: -5px; }"
+    },
+    {
+      "name": "Framed Print",
+      "kind": "custom",
+      "refersTo": "print-mat",
+      "description": "A photo opened as a print: ink frame, paper mat, camera data in the wider right margin.",
+      "html": "<figure class=\"ds-print\"><div class=\"ds-print-img\"></div><figcaption class=\"ds-print-info\"><p class=\"ds-print-title\">Saíra-sete-cores</p><p class=\"ds-print-sci\">Tangara seledon</p><hr><dl><dt>Câmera</dt><dd>Sony α6700</dd><dt>ISO</dt><dd>ISO 1250</dd></dl></figcaption></figure>",
+      "css": ".ds-print { margin: 0; display: grid; grid-template-columns: 1fr 34%; gap: 14px; width: 440px; padding: 16px 0 16px 16px; background: #F2EEE4; border: 6px solid #16201A; border-radius: 2px; color: #16201A; } .ds-print-img { aspect-ratio: 3 / 2; background: #B9B29F; box-shadow: 0 0 0 1px #B9B29F; } .ds-print-info { padding-right: 12px; font: 400 .75rem/1.35 'Courier Prime', monospace; } .ds-print-title { margin: 0; font: 400 1.35rem/1.1 'IM Fell English', Georgia, serif; } .ds-print-sci { margin: .3em 0 0; font: italic 400 .9rem/1.3 'IM Fell English', Georgia, serif; color: #5B625C; } .ds-print-info hr { margin: .9em 0 .7em; border: 0; border-top: 3px double #B9B29F; } .ds-print-info dl { margin: 0; } .ds-print-info dt { color: #5B625C; font-size: .9em; } .ds-print-info dd { margin: 0 0 .5em; padding-bottom: .4em; border-bottom: 1px solid #B9B29F; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Field Notebook",
+    "overview": "Everything on the site should look like it was set down during a day in the field: a page of warm paper, iron-gall ink lines, a wash of watercolour where colour matters, and typed specimen labels for the facts. The owner's own hand is part of the system — his line tracing of himself photographing opens the site, and procedural ink branches and sketched birds grow in the margins. The notebook is personal and handmade, and it invites curiosity: every page leads to something to find.\n\nDensity is low and the rhythm unhurried: generous vertical space, left-aligned columns, one strong move per section. Colour arrives through the photographs and the watercolour washes; the interface itself stays ink-on-paper with a single teal accent. Motion belongs to the notebook's living things — lines drawing in, birds landing, the tiê-sangue guide flying ahead as you scroll — never to chrome.\n\nRejected outright: anything that reads as a template or SaaS product (identical card grids, soft drop shadows, gradients, pill buttons), and anything childish or cartoonish (saturated flat colour, rounded \"cute\" shapes, caricature).",
+    "keyCharacteristics": [
+      "Ink on warm paper; one teal accent; colour from photos and watercolour washes.",
+      "IM Fell English (old natural-history books) + Figtree body + Courier Prime typed labels.",
+      "Specimen labels with thin and double rules instead of cards; corners at most 2 px.",
+      "Hand-drawn ink illustration (branches, birds, the photographer) with soft, irregular washes.",
+      "Calm, purposeful motion: things draw in, land, and rest."
+    ],
+    "rules": [
+      { "name": "The One Accent Rule", "body": "Saíra Teal is the only interface accent and marks only what is interactive or selected. If something teal can't be clicked or focused, it shouldn't be teal.", "section": "colors" },
+      { "name": "The Wash Stays in the Drawing Rule", "body": "Rufous, ochre and crimson exist as watercolour inside illustrations, at partial opacity with irregular edges. They never fill a button, a background or a text block.", "section": "colors" },
+      { "name": "The Latin in Italic Rule", "body": "Scientific names are always italic, in Fell beside display text and in Courier inside labels.", "section": "typography" },
+      { "name": "The Typed Facts Rule", "body": "Any data (date, place, measurement, camera setting) is set in Courier Prime, sentence case. Tracked-out capitals appear once: the hero's DIÁRIO DE CAMPO label.", "section": "typography" },
+      { "name": "The No-Shadow Rule", "body": "No drop shadows on cards, buttons or panels. The only \"shadows\" are 1 px hairline outlines (box-shadow 0 0 0 1px) that act as borders.", "section": "elevation" }
+    ],
+    "dos": [
+      "Do keep the interface ink-on-paper (#16201A on #F2EEE4) and let photographs and washes bring the colour.",
+      "Do set every fact, date, place and camera setting in Courier Prime, sentence case.",
+      "Do separate data with thin (1px) and double (3px) Contour Khaki rules instead of boxes.",
+      "Do keep illustration hand-made: the owner's tracing, ink branches, sketched birds with watercolour washes.",
+      "Do make motion answer the visitor (scrolling, opening, entering) and respect prefers-reduced-motion with finished, still frames."
+    ],
+    "donts": [
+      "Don't use template/SaaS patterns: identical card grids, soft drop shadows, gradients, pill-shaped buttons, numbered feature rows.",
+      "Don't go childish or cartoonish: saturated flat fills, bubbly rounded shapes, caricature illustration.",
+      "Don't round corners beyond 2px or add shadows to lift elements.",
+      "Don't use Saíra Teal for anything that isn't interactive or selected, or Stream Blue outside water.",
+      "Don't add tracked-out uppercase labels above sections; the hero's DIÁRIO DE CAMPO is the only one."
+    ]
+  }
+}
