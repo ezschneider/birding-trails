@@ -8,7 +8,6 @@ import { growBranch, mulberry32 } from './branches.js';
 import { createBird, PIVOT } from './birds.js';
 import { buildPhotographer, animatePhotographer } from './photographer.js';
 import { buildAboutSketch } from './about-sketch.js';
-import { backdropMarkup } from './hero-backdrop.js';
 
 gsap.registerPlugin(ScrollTrigger, DrawSVGPlugin, MotionPathPlugin);
 
@@ -265,15 +264,12 @@ export function createDecor({ page, hero, main, getSections }) {
     heroLayer.setAttribute('viewBox', `0 0 ${W} ${H}`);
     const hr = hero.getBoundingClientRect();
     const rel = (el) => { const r = el.getBoundingClientRect(); return { l: r.left - hr.left, t: r.top - hr.top, r: r.right - hr.left, b: r.bottom - hr.top }; };
-    // The type as it is set (each hero-actions item, not the full-width flex row), so decor can work around it.
-    const text = [...hero.querySelectorAll('.hero-title .hero-line, .hero-sub, .hero-actions > *')].map(rel);
+    const text = ['.hero-label', '.hero-title', '.hero-sub', '.hero-actions'].map((s) => hero.querySelector(s)).filter(Boolean).map(rel);
     const tb = { l: Math.min(...text.map((r) => r.l)), t: Math.min(...text.map((r) => r.t)), r: Math.max(...text.map((r) => r.r)), b: Math.max(...text.map((r) => r.b)) };
     const ar = rel(art);
     const s = Math.min((ar.r - ar.l) / 537, (ar.b - ar.t) / 429);
     const dl = ar.r - 537 * s, dt = ar.b - 429 * s; // drawn box of the sketch (xMaxYMax meet)
     const mobile = W < 600 || tb.t > dt + 200 * s; // stacked layout: sketch above the type
-    // The place behind everything: faint ranges, forest edge, pond and animals (see hero-backdrop.js).
-    heroLayer.insertAdjacentHTML('afterbegin', backdropMarkup({ W, H, avoid: tb, art: { l: dl, t: dt, r: ar.r, b: ar.b }, mobile }));
     const specs = [];
     if (mobile) {
       specs.push({ side: 'right', tipY: Math.max(34, dt - 6), tipU: Math.min(120, W * 0.3), species: 'saira', bw: 40 });
