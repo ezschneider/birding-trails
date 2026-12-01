@@ -406,7 +406,7 @@ export function showHome(root, onSelect) {
       getSections: () => [
         { el: trailsSection, species: 'tucano', side: 'right' },
         ...(featuredEl ? [{ el: featuredEl, species: 'saira', side: 'left' }] : []),
-        { el: about, species: 'sabia', side: 'right' },
+        { el: about, species: 'picapau', side: 'right' },
         { el: contact, species: 'beija', side: 'left' },
       ],
     });

@@ -32,15 +32,52 @@ body.is-home::after {
 .hero { position: relative; isolation: isolate; min-height: 100vh; min-height: 100svh; background: var(--paper); color: var(--ink);
   display: flex; align-items: center; overflow: hidden; }
 .hero-art { position: absolute; right: 4vw; bottom: 0; z-index: -1; width: min(47vw, 940px); height: min(80%, 37.5vw); }
-.hero-decor { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; overflow: visible; pointer-events: none; opacity: .62; }
-.hero-decor .br { fill: none; stroke: var(--ink); stroke-linecap: round; stroke-linejoin: round; }
-.hero-decor .leaf { fill: rgba(22, 32, 26, .12); stroke: var(--ink); stroke-width: .9; stroke-linejoin: round; }
+.hero-decor { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.hero-decor .br { fill: none; stroke: #6E5D4A; stroke-linecap: round; stroke-linejoin: round; }
+.hero-decor .leaf { fill: #93B86E; stroke: var(--ink); stroke-width: .9; stroke-opacity: .75; stroke-linejoin: round; }
 .hero-fliers { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
-.photographer { display: block; width: 100%; height: 100%; overflow: visible; fill: none; stroke: var(--ink); opacity: .92;
+/* Hero landscape (decor/hero-land.js), after the owner's reference: soft flat colours, thin olive-brown lines, no
+   outline on the far layers. */
+.hero-land { position: absolute; inset: 0; z-index: -3; width: 100%; height: 100%; overflow: hidden; pointer-events: none; }
+.hero-land path { stroke-linecap: round; stroke-linejoin: round; }
+.hero-land .hl-ridge-far { fill: #D7DEC9; stroke: none; }
+.hero-land .hl-ridge { fill: #CBD5B9; stroke: none; }
+.hero-land .hl-tree-far { fill: #C6D1B5; stroke: none; }
+.hero-land .hl-tree-far-trunk { fill: none; stroke: #A9AE95; stroke-width: 1.2; }
+.hero-land .hl-tree { fill: #ADBF95; stroke: #6B6A4E; stroke-width: .8; stroke-opacity: .25; }
+.hero-land .hl-tree-trunk { fill: none; stroke: #8E8C70; stroke-width: 1.4; }
+.hero-land .hl-water { fill: #D3E2DE; stroke: none; }
+.hero-land .hl-ripple { fill: none; stroke: #9BBCBE; stroke-width: 1.3; }
+.hero-land .hl-fall { fill: #F4F7F3; stroke: #9BBCBE; stroke-width: .9; }
+.hero-land .hl-fall-line { fill: none; stroke: #A9C8CC; stroke-width: 1.1; }
+.hero-land .hl-rock { fill: #BBAA90; stroke: none; }
+.hero-land .hl-rock-shade { fill: #9E8C73; stroke: none; }
+.hero-land .hl-rock-line { fill: none; stroke: #5E4E3A; stroke-width: 1.2; stroke-opacity: .7; }
+.hero-land .hl-line { fill: none; stroke: #5E4E3A; stroke-width: .9; opacity: .5; }
+.hero-land .hl-islet { fill: #B8CC8E; stroke: #6B6A4E; stroke-width: 1.1; stroke-opacity: .6; }
+.hero-land .hl-islet-low { fill: #9FB878; stroke: none; }
+.hero-land .hl-mound { fill: #C9D7AE; stroke: #6B6A4E; stroke-width: 1; stroke-opacity: .45; }
+.hero-land .hl-grass { fill: none; stroke: #6E8E55; stroke-width: 1.2; }
+.hero-land .hl-stem { fill: none; stroke: #6E8E55; stroke-width: 2; }
+.hero-land .hl-leaf, .hero-decor .hb-leaf { fill: #A9C489; stroke: #5F7A4A; stroke-width: 1.5; }
+.hero-land .hl-leaf2, .hero-decor .hb-leaf2 { fill: #7FA163; stroke: #5F7A4A; stroke-width: 1.5; }
+.hero-land .hl-vein, .hero-decor .hl-vein { fill: none; stroke: #5F7A4A; stroke-width: .8; opacity: .55; }
+/* Hero boughs: a thick brown bough with a dark edge (left), a slender green-brown stem (right), heliconia spikes. */
+.hero-decor .hb-bark-edge { fill: none; stroke: #5E4A36; stroke-width: 7.5; stroke-linecap: round; }
+.hero-decor .hb-bark { fill: none; stroke: #8F6F4E; stroke-width: 4.5; stroke-linecap: round; }
+.hero-decor .hb-stem-edge { fill: none; stroke: #59633F; stroke-width: 5; stroke-linecap: round; }
+.hero-decor .hb-stem { fill: none; stroke: #7E8A55; stroke-width: 3; stroke-linecap: round; }
+.hero-decor .hb-petiole { fill: none; stroke: #6E8E55; stroke-width: 1.4; stroke-linecap: round; }
+.hero-decor .hb-flower { fill: #E0642E; stroke: #8A3A1C; stroke-width: .9; stroke-linejoin: round; }
+.hero-decor .hb-flower-tip { fill: none; stroke: #F6C04A; stroke-width: 2.2; stroke-linecap: round; }
+.hero-decor .hb-trail { fill: none; stroke: var(--ink); stroke-width: 1.2; stroke-dasharray: 2 6; stroke-linecap: round; opacity: .5; }
+.photographer { display: block; width: 100%; height: 100%; overflow: visible; fill: none; stroke: var(--ink);
   stroke-linecap: round; stroke-linejoin: round; }
 .photographer.is-pending { visibility: hidden; }
 .photographer .ln { stroke-width: 1.35; }
 .photographer .wash { filter: url(#hero-wash); }
+/* Opaque paper under the painted figure, so the landscape behind never shows through him. */
+.photographer .solid { filter: url(#hero-solid); }
 .photographer .eye-open { fill: var(--ink); stroke: none; opacity: 0; }
 /* Landing guide bird (tiê-sangue): page-wide layer above the content, so it can perch on headings and cards. */
 .decor-guide { position: absolute; left: 0; top: 0; width: 100%; height: 0; overflow: visible; z-index: 4; pointer-events: none; }
@@ -48,7 +85,7 @@ body.is-home::after {
 .guide-twigs .twig { opacity: 0; transition: opacity .5s var(--ease); }
 .guide-twigs .twig.on { opacity: 1; }
 .guide-twigs .br { fill: none; stroke: var(--ink); stroke-linecap: round; }
-.guide-twigs .leaf { fill: rgba(22, 32, 26, .12); stroke: var(--ink); stroke-width: .9; stroke-linejoin: round; }
+.guide-twigs .leaf { fill: #93B86E; stroke: var(--ink); stroke-width: .9; stroke-opacity: .75; stroke-linejoin: round; }
 
 
 .hero-copy { position: relative; z-index: 1; width: 100%; max-width: 1480px; margin: 0 auto; padding: clamp(96px, 14vh, 160px) var(--gutter) clamp(96px, 14vh, 160px); }
@@ -241,23 +278,16 @@ body.is-home::after {
 /* ---- Decor: ink branches in the side gutters and landing birds (src/ui/decor) ---- */
 .decor-bird { position: relative; opacity: .92; }
 .decor-bird svg { display: block; width: 100%; height: 100%; overflow: visible; fill: none; stroke: var(--ink); stroke-linecap: round; stroke-linejoin: round; }
-.decor-bird .o { stroke-width: 1.5; }
-.decor-bird .u { stroke-width: 2.8; }
-.decor-bird .h { stroke-width: .9; opacity: .75; }
-.decor-bird .f { stroke-width: 1; opacity: .8; }
-.decor-bird .arc { stroke-width: 1.2; opacity: .35; }
-.decor-bird .pf { stroke: var(--paper); opacity: .55; }
-.decor-bird .solid { fill: var(--ink); fill-opacity: .84; }
+.decor-bird .ln { stroke-width: 1.5px; vector-effect: non-scaling-stroke; }
+.decor-bird .eye { fill: var(--ink); }
 .decor-bird .washes { filter: url(#decor-wash); }
 .decor-bird .wc { stroke: none; }
-.decor-bird .spot { fill: #F6F2E8; stroke: none; opacity: .92; }
-.decor-bird .eye { fill: var(--ink); stroke: none; }
-.decor-bird .eye.light { fill: var(--paper); }
 .decor, .decor-fliers { position: absolute; left: 0; right: 0; overflow: hidden; pointer-events: none; }
 .decor { z-index: 1; }
 .decor-fliers { z-index: 3; }
 .decor-side { position: absolute; top: 0; overflow: visible; opacity: .5; }
 .decor .br { fill: none; stroke: var(--ink); stroke-linecap: round; stroke-linejoin: round; }
-.decor .leaf { fill: rgba(22, 32, 26, .12); stroke: var(--ink); stroke-width: .9; stroke-linejoin: round; }
+.decor .leaf { fill: #93B86E; stroke: var(--ink); stroke-width: .9; stroke-linejoin: round; }
 .decor-mover { position: absolute; left: 0; top: 0; will-change: transform; }
+.decor-animal .br-own { fill: none; stroke: var(--ink); stroke-width: 2.4px; vector-effect: non-scaling-stroke; stroke-linecap: round; opacity: .55; }
 

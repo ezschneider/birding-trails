@@ -15,7 +15,7 @@ const WASH = {
 const SHUTTER = 'M226 97L229 90M232 99L238 93M236 104L244 102';
 
 function part(cls, wash, paths, extra = '') {
-  return `<g class="${cls}"><image class="wash" href="${wash}" width="${FRAME.w}" height="${FRAME.h}" preserveAspectRatio="none"/>`
+  return `<g class="${cls}"><image class="solid" href="${wash}" width="${FRAME.w}" height="${FRAME.h}" preserveAspectRatio="none"/><image class="wash" href="${wash}" width="${FRAME.w}" height="${FRAME.h}" preserveAspectRatio="none"/>`
     + paths.map((d) => `<path class="ln" d="${d}"/>`).join('') + extra + '</g>';
 }
 
@@ -33,6 +33,9 @@ export function buildPhotographer({ pending = false } = {}) {
   svg.setAttribute('aria-hidden', 'true');
   svg.innerHTML = `<defs><filter id="hero-wash" x="-4%" y="-4%" width="108%" height="108%">
 <feGaussianBlur stdDeviation=".8"/>
+</filter><filter id="hero-solid" x="-2%" y="-2%" width="104%" height="104%">
+<feComponentTransfer in="SourceAlpha" result="a"><feFuncA type="discrete" tableValues="0 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1"/></feComponentTransfer>
+<feFlood flood-color="#F2EEE4"/><feComposite in2="a" operator="in"/>
 </filter></defs>`
     + part('body', WASH.body, BODY)
     // Closed eye = the owner's short stroke inside the glasses; the open eye is a pupil just left of its centre.

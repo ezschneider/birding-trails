@@ -5,7 +5,9 @@ import { MotionPathPlugin } from 'gsap/MotionPathPlugin';
 import Lenis from 'lenis';
 import 'lenis/dist/lenis.css';
 import { growBranch, mulberry32 } from './branches.js';
-import { createBird, PIVOT } from './birds.js';
+import { createBird, createButterfly } from './birds.js';
+import { createAnimal, idleAnimal } from './fauna.js';
+import { heroLand as heroLand_, heroBoughs, heroUnit, HUMMER } from './hero-land.js';
 import { buildPhotographer, animatePhotographer } from './photographer.js';
 import { buildAboutSketch } from './about-sketch.js';
 
@@ -65,15 +67,21 @@ export function createDecor({ page, hero, main, getSections }) {
   const heroFliers = document.createElement('div');
   heroFliers.className = 'hero-fliers';
   heroFliers.setAttribute('aria-hidden', 'true');
-  hero.prepend(heroLayer);
+  // The painted landscape sits behind the boughs and the sketch (hero-land.js).
+  const heroLand = svgEl('svg', { class: 'hero-land', 'aria-hidden': 'true' });
+  hero.prepend(heroLand, heroLayer);
   hero.append(heroFliers);
   let heroCtx = null, heroBirds = [], heroDrawn = !animated;
   let sketchAnim = null, heroIo = null;
+  // Idle motion of the hero landscape's animals runs only while the hero is on screen.
+  let heroCritters = [], heroVisible = true;
   if (sketch && animated) {
     sketchAnim = animatePhotographer(sketch, gsap, { onDrawn: () => { heroDrawn = true; heroBirds.forEach((b, i) => b.arrive(i)); } });
     heroIo = new IntersectionObserver(([e]) => {
       if (e.isIntersecting) sketchAnim.resume(); else sketchAnim.pause();
       for (const b of heroBirds) b.setActive(e.isIntersecting);
+      heroVisible = e.isIntersecting;
+      for (const c of heroCritters) (heroVisible ? c.play() : c.pause());
     });
     heroIo.observe(hero);
   }
@@ -128,6 +136,19 @@ export function createDecor({ page, hero, main, getSections }) {
   function perchOn(el, bw) {
     const pr = page.getBoundingClientRect();
     const W = page.clientWidth;
+    // The headline: standing on the first letter of its last word (as in the owner's reference), no twig.
+    const node = el.classList.contains('hero-line') ? el.firstChild : null;
+    if (node?.nodeType === 3) {
+      const txt = node.textContent.trimEnd(), at = txt.lastIndexOf(' ') + 1;
+      if (at > 0) {
+        const range = document.createRange();
+        range.setStart(node, at);
+        range.setEnd(node, at + 1);
+        const r = range.getBoundingClientRect();
+        // x-height top of a lowercase letter, about 42 % down the glyph box.
+        return { x: r.left - pr.left + r.width * 0.45, y: r.top - pr.top + r.height * 0.42 };
+      }
+    }
     if (/^H[12]$/.test(el.tagName) || el.classList.contains('hero-line') || el.classList.contains('follow-end')) {
       const range = document.createRange();
       range.selectNodeContents(el);
@@ -254,14 +275,102 @@ export function createDecor({ page, hero, main, getSections }) {
    * Hero branches and perched birds, laid out around the type and the sketch: one bird where the lens points (the
    * subject being photographed), one above the backpack, one under the buttons, a hummingbird up in the corner.
    */
+  /** Places one animal of the hero landscape (feet at x, y) with its idle motion; it fades in after the sketch. */
+  function heroAnimal(c, k, rotation = 0) {
+    const a = createAnimal(c.k, c.h);
+    const mover = document.createElement('div');
+    mover.className = 'decor-mover';
+    mover.appendChild(a.el);
+    heroFliers.appendChild(mover);
+    gsap.set(mover, { x: c.x, y: c.y, rotation });
+    gsap.set(a.el, { scaleX: c.d * a.faces });
+    if (!animated) return a;
+    if (!heroDrawn) gsap.fromTo(mover, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.9, delay: 2.4 + k * 0.18 });
+    const ctl = idleAnimal(gsap, a, c.kind, { range: c.range });
+    heroCritters.push(ctl);
+    if (heroVisible) ctl.play();
+    return a;
+  }
+
+  /** A butterfly wandering in the open paper above the type, between the toucan and the sketch. */
+  function butterflies(W, H, tb, dl, dt, s, mobile) {
+    const spots = mobile
+      ? [{ x: W * 0.82, y: Math.max(40, dt + 40), c: { upper: '#3C8FC7', lower: '#2E6FA8' } }]
+      : [{ x: W * 0.515, y: H * 0.14, c: { upper: '#3C9BE0', lower: '#2C7FC2' } }];
+    spots.forEach((sp, i) => {
+      const fly = createButterfly(mobile ? 34 : 50, sp.c);
+      const mover = document.createElement('div');
+      mover.className = 'decor-mover';
+      mover.appendChild(fly.el);
+      heroFliers.appendChild(mover);
+      gsap.set(mover, { x: sp.x, y: sp.y, rotation: -12 });
+      if (!animated) return;
+      gsap.fromTo(fly.wings, { scaleX: 1 }, { scaleX: 0.55, svgOrigin: fly.origin, duration: 0.14, ease: 'sine.inOut', yoyo: true, repeat: -1, repeatDelay: 0.02 });
+      // A lazy figure-eight around its spot, with pauses where it flickers in place.
+      const r = mobile ? 26 : 14, path = []; // desktop: it flutters about the end of its dashed trail
+      for (let k = 0; k <= 16; k++) {
+        const a = (k / 16) * Math.PI * 2;
+        path.push({ x: sp.x + Math.sin(a + i) * r * 1.4, y: sp.y + Math.sin(2 * a + i) * r * 0.5 + Math.cos(a * 3) * 6 });
+      }
+      gsap.to(mover, { motionPath: { path, curviness: 1.2 }, duration: 14 + i * 3, ease: 'none', repeat: -1 });
+      gsap.to(mover, { rotation: 10, duration: 1.7 + i * 0.4, ease: 'sine.inOut', yoyo: true, repeat: -1 });
+    });
+  }
+
+  /**
+   * Desktop boughs after the reference: the thick left bough (sloth near the edge, toucan at the tip) and the slender
+   * right stem (saíra at the tip, heliconia spikes with the hummingbird hovering by them), plus the butterfly's trail.
+   */
+  function desktopBoughs(W, H) {
+    const U = (p) => p * 794 * heroUnit(W, H);
+    const pop = (nodes, delay) => {
+      if (!animated || heroDrawn || !nodes.length) return;
+      gsap.fromTo(nodes, { scale: 0, opacity: 0, transformOrigin: '50% 50%' }, { scale: 1, opacity: 1, duration: 0.35, ease: 'back.out(2)', stagger: { amount: 0.6 }, delay });
+    };
+    svgEl('path', { class: 'hb-trail', d: `M${0.512 * W} ${0.16 * H}C${0.5 * W} ${0.2 * H} ${0.47 * W} ${0.19 * H} ${0.478 * W} ${0.225 * H}c4 6 14 2 10 -4` }, heroLayer);
+    heroBoughs({ W, H }).forEach((b, i) => {
+      const g = svgEl('g', { class: 'bough hb' }, heroLayer);
+      g.innerHTML = b.markup;
+      const main = svgEl('path', { d: b.main, fill: 'none', stroke: 'none' }, g);
+      const lines = g.querySelectorAll('.hb-bark-edge, .hb-bark, .hb-stem-edge, .hb-stem');
+      const at = 0.5 + i * 0.25;
+      if (animated && !heroDrawn) gsap.fromTo(lines, { drawSVG: '0%' }, { drawSVG: '100%', duration: 1, ease: 'power1.inOut', delay: at });
+      pop([...g.querySelectorAll('.hb-leaf, .hb-leaf2')], at + 0.6);
+      pop([...g.querySelectorAll('.hb-flower, .hb-flower-tip')], at + 1);
+      if (animated && !heroDrawn) gsap.fromTo(g.querySelectorAll('.hb-petiole, .hl-vein'), { opacity: 0 }, { opacity: 1, duration: 0.6, delay: at + 0.6 });
+      const bough = { el: g, origin: `${b.base[0]} ${b.base[1]}`, side: b.id };
+      const from = () => ({ x: b.id === 'left' ? -120 : W + 120, y: -90 - i * 30 });
+      const perch = (species, bw, x, y) => {
+        const bird = makeBird({ species, bw, side: b.id, perchX: x, perchY: y, W, bough, container: heroFliers, from });
+        heroBirds.push({ ...bird, arrive: (k) => gsap.delayedCall(0.2 + k * 0.7, bird.flyIn) });
+        if (heroDrawn) bird.perchNow();
+      };
+      if (b.id === 'left') {
+        // Sloth hanging near the edge, its hands along the bough's slope; its body kept left of the type.
+        const L = main.getTotalLength(), p0 = main.getPointAtLength(L * 0.045), p1 = main.getPointAtLength(L * 0.065);
+        const ang = Math.atan2(p1.y - p0.y, p1.x - p0.x) * 57.2958;
+        const a = heroAnimal({ k: 'preguica', x: p0.x, y: p0.y + 2, h: Math.min(U(0.15), (hero.querySelector('.hero-title')?.getBoundingClientRect().left ?? 200) * 0.82), kind: 'hang', d: 1 }, 0, ang + 17.7);
+        a.branch?.remove();
+        perch('tucano', Math.round(U(0.12)), b.tip[0] - 0.012 * W, b.tip[1] + 1);
+      } else {
+        perch('saira', Math.round(U(0.07)), b.tip[0] + 0.012 * W, b.tip[1] + 1);
+        perch('beija', Math.round(U(0.085)), HUMMER.x * W, HUMMER.y * H);
+      }
+    });
+  }
+
   function buildHeroScene() {
     heroCtx?.revert();
     heroLayer.textContent = '';
     heroFliers.textContent = '';
     heroBirds = [];
+    for (const c of heroCritters) c.kill();
+    heroCritters = [];
     const W = hero.clientWidth, H = hero.clientHeight;
     if (!W || !H) return;
     heroLayer.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    heroLand.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    heroLand.textContent = '';
     const hr = hero.getBoundingClientRect();
     const rel = (el) => { const r = el.getBoundingClientRect(); return { l: r.left - hr.left, t: r.top - hr.top, r: r.right - hr.left, b: r.bottom - hr.top }; };
     const text = ['.hero-label', '.hero-title', '.hero-sub', '.hero-actions'].map((s) => hero.querySelector(s)).filter(Boolean).map(rel);
@@ -272,22 +381,22 @@ export function createDecor({ page, hero, main, getSections }) {
     const mobile = W < 600 || tb.t > dt + 200 * s; // stacked layout: sketch above the type
     const specs = [];
     if (mobile) {
-      specs.push({ side: 'right', tipY: Math.max(34, dt - 6), tipU: Math.min(120, W * 0.3), species: 'saira', bw: 40 });
+      specs.push({ side: 'right', tipY: Math.max(34, dt - 6), tipU: Math.min(120, W * 0.3), species: 'sanhaco', bw: 40 });
       specs.push({ side: 'left', tipY: Math.max(30, dt + 10), tipU: Math.min(70, W * 0.18), species: null });
-      if (H - tb.b > 90) specs.push({ side: 'left', tipY: H - 64, tipU: Math.min(150, W * 0.4), species: 'sabia', bw: 40 });
-    } else {
-      // Where the lens points: up and to the left of the hood, kept above the type.
-      const lx = dl + 12 * s, ly = dt + 30 * s;
-      const tipU = Math.max(160, Math.min(lx - 150 * s, tb.r + 20));
-      const tipY = Math.max(64, Math.min(ly - 70 * s, tb.t - 120));
-      if (tipY > 50) specs.push({ side: 'left', tipY, tipU, species: 'tucano', bw: Math.round(Math.min(92, Math.max(64, 60 * s))) });
-      // One big bough from the right edge, rising diagonally over the head toward the top: the saíra perches on its tip,
-      // the hummingbird halfway along.
-      specs.push({ side: 'right', tipY: Math.max(56, H * 0.1), tipU: W * 0.25, startY: Math.min(H * 0.6, dt + 230 * s), species: 'saira', bw: 60, big: true, extra: [{ at: 0.5, species: 'beija', bw: 46 }] });
-      if (H - tb.b > 120) specs.push({ side: 'left', tipY: H - 70, tipU: Math.min(190, tb.l + 120), species: 'sabia', bw: 56 });
+      if (H - tb.b > 90) specs.push({ side: 'left', tipY: H - 64, tipU: Math.min(150, W * 0.4), species: 'canario', bw: 40 });
     }
+    // Desktop: the two painted boughs of the reference come from hero-land.js (desktopBoughs below).
+    // The type and the buttons (the actions row itself spans the full column; its buttons do not).
+    const btns = [...hero.querySelectorAll('.hero-actions > *')].map(rel);
+    const textBox = { l: tb.l, t: tb.t, r: Math.max(...['.hero-title', '.hero-sub'].map((q) => hero.querySelector(q)).filter(Boolean).map((e) => rel(e).r), ...btns.map((r) => r.r)), b: Math.max(tb.b, ...btns.map((r) => r.b)), btnR: Math.max(0, ...btns.map((r) => r.r)) };
 
     heroCtx = gsap.context(() => {
+      butterflies(W, H, tb, dl, dt, s, mobile);
+      const land = heroLand_({ W, H, text: textBox, art: { l: dl, t: dt, s }, mobile });
+      heroLand.innerHTML = land.markup;
+      if (animated && !heroDrawn) gsap.fromTo(heroLand, { opacity: 0 }, { opacity: 1, duration: 1.4, delay: 1.6, ease: 'sine.out' });
+      land.cast.forEach((c, k) => heroAnimal(c, k));
+      if (!mobile) desktopBoughs(W, H);
       specs.forEach((sp, i) => {
         const rnd = mulberry32(4401 + i * 131);
         const g = sp.tipU + 60;
@@ -399,12 +508,22 @@ export function createDecor({ page, hero, main, getSections }) {
           tl.fromTo(mainPath, { drawSVG: '0%' }, { drawSVG: '100%', duration: 0.5, ease: 'none' }, d0);
           if (twigs.length) tl.fromTo(twigs, { drawSVG: '0%' }, { drawSVG: '100%', duration: 0.22, ease: 'none', stagger: 0.05 }, d0 + 0.12);
           if (leaves.length) tl.fromTo(leaves, { scale: 0, opacity: 0, transformOrigin: '0px 0px' }, { scale: 1, opacity: 1, duration: 0.14, ease: 'back.out(2.4)', stagger: { amount: 0.3 } }, d0 + 0.3);
-          if (isBird) bough = { el: inner, origin: `0 ${startY.toFixed(1)}`, tipU, tipY, side };
+          // The woodpecker clings to a dead snag rising from the bough tip instead of sitting on it.
+          // It leans inward when the gutter is narrow, so the bird (which hangs outward of it) stays on screen.
+          let perchY = tipY, perchU = tipU;
+          if (isBird && sec.species === 'picapau') {
+            const sh = bw * 1.3, topU = Math.max(tipU, bw * 1.2);
+            const snag = svgEl('path', { class: 'br', d: `M${tipU} ${tipY + 1}C${tipU + 2 + (topU - tipU) * 0.3} ${tipY - sh * 0.4} ${topU - 2} ${tipY - sh * 0.7} ${topU + 1} ${tipY - sh}l-3 -6`, 'stroke-width': 2.6 }, inner);
+            tl.fromTo(snag, { drawSVG: '0%' }, { drawSVG: '100%', duration: 0.2, ease: 'none' }, d0 + 0.3);
+            perchY = tipY - sh * 0.42;
+            perchU = tipU + (topU - tipU) * 0.45;
+          }
+          if (isBird) bough = { el: inner, origin: `0 ${startY.toFixed(1)}`, tipU, tipY, perchU, perchY, side };
         }
         tl.to({}, { duration: 0.001 }, 1);
 
         const bird = hasBird && bough && birdFits(sec.el, bough, bw, W, top0)
-          ? makeBird({ species: sec.species, bw, side: bough.side, perchX: bough.side === 'left' ? bough.tipU : W - bough.tipU, perchY: bough.tipY, W, bough, scrollTop0 })
+          ? makeBird({ species: sec.species, bw, side: bough.side, perchX: bough.side === 'left' ? bough.perchU : W - bough.perchU, perchY: bough.perchY, W, bough, scrollTop0 })
           : null;
 
         if (animated) {
@@ -468,11 +587,26 @@ export function createDecor({ page, hero, main, getSections }) {
     });
     flap.set({}, {}, POSES.length * FLAP_STEP);
 
+    // Hummingbirds never fold: on the "perch" they hover, wings blurring and the body bobbing.
+    let bob = null;
     const fold = () => {
+      bird.setFlying(false);
+      if (bird.hover && state === 'perched' && animated) {
+        flap.timeScale(2.6).play();
+        bob = bob ?? gsap.to(bird.el, { y: -3, duration: 0.7, ease: 'sine.inOut', yoyo: true, repeat: -1 });
+        return;
+      }
       flap.pause();
       gsap.set([bird.wings.up, bird.wings.mid, bird.wings.down], { autoAlpha: 0 });
       gsap.set(bird.wings.fold, { autoAlpha: 1 });
     };
+
+    function startFlap() {
+      bob?.kill(); bob = null;
+      gsap.set(bird.el, { y: 0 });
+      bird.setFlying(true);
+      flap.timeScale(bird.hover ? 2.6 : 1).play(0);
+    }
 
     function steer() {
       const x = gsap.getProperty(mover, 'x'), y = gsap.getProperty(mover, 'y');
@@ -510,10 +644,10 @@ export function createDecor({ page, hero, main, getSections }) {
       state = 'perched';
       fold();
       gsap.to(mover, { rotation: 0, duration: 0.2 });
-      gsap.timeline()
-        .to(bird.rig, { scaleY: 0.86, scaleX: 1.07, svgOrigin: PIVOT.rig, duration: 0.12, ease: 'power2.out' })
-        .to(bird.rig, { scaleY: 1, scaleX: 1, svgOrigin: PIVOT.rig, duration: 0.55, ease: 'elastic.out(1, 0.5)' });
-      if (bough) {
+      if (!bird.hover) gsap.timeline()
+        .to(bird.rig, { scaleY: 0.86, scaleX: 1.07, svgOrigin: bird.pivot.rig, duration: 0.12, ease: 'power2.out' })
+        .to(bird.rig, { scaleY: 1, scaleX: 1, svgOrigin: bird.pivot.rig, duration: 0.55, ease: 'elastic.out(1, 0.5)' });
+      if (bough && !bird.hover) {
         gsap.timeline()
           .to(bough.el, { rotation: 2.4, svgOrigin: bough.origin, duration: 0.14, ease: 'power2.out' })
           .to(bough.el, { rotation: 0, svgOrigin: bough.origin, duration: 1, ease: 'elastic.out(1, 0.35)' });
@@ -530,8 +664,8 @@ export function createDecor({ page, hero, main, getSections }) {
     function idleTick() {
       if (state !== 'perched') return;
       const k = Math.random();
-      if (k < 0.65) gsap.to(bird.head, { rotation: (Math.random() < 0.5 ? -1 : 1) * (10 + Math.random() * 8), svgOrigin: PIVOT.head, duration: 0.26, yoyo: true, repeat: 1, repeatDelay: 0.4 + Math.random() * 0.8, ease: 'sine.inOut' });
-      if (k > 0.35) gsap.to(bird.tail, { rotation: -10, svgOrigin: PIVOT.tail, duration: 0.11, yoyo: true, repeat: 3, ease: 'sine.inOut' });
+      if (k < 0.65) gsap.to(bird.head, { rotation: (Math.random() < 0.5 ? -1 : 1) * (10 + Math.random() * 8) * bird.headTurn, svgOrigin: bird.pivot.head, duration: 0.26, yoyo: true, repeat: 1, repeatDelay: 0.4 + Math.random() * 0.8, ease: 'sine.inOut' });
+      if (k > 0.35) gsap.to(bird.tail, { rotation: -10, svgOrigin: bird.pivot.tail, duration: 0.11, yoyo: true, repeat: 3, ease: 'sine.inOut' });
       idleCall = gsap.delayedCall(2 + Math.random() * 2.6, idleTick);
       idleCall.paused(!active);
     }
@@ -539,7 +673,7 @@ export function createDecor({ page, hero, main, getSections }) {
     function flyIn() {
       if (state !== 'hidden') return;
       state = 'flying';
-      flap.play(0);
+      startFlap();
       flight = makeFlight();
       flight.play();
     }
@@ -550,7 +684,7 @@ export function createDecor({ page, hero, main, getSections }) {
       idleCall?.kill();
       flight?.kill();
       gsap.killTweensOf([mover, bird.el]);
-      flap.play(0);
+      startFlap();
       face = -inward;
       gsap.to(bird.el, { scaleX: face, duration: 0.15 });
       gsap.to(mover, {
@@ -582,7 +716,7 @@ export function createDecor({ page, hero, main, getSections }) {
       const dist = Math.hypot(x - sx, y - sy);
       if (dist < 4) { if (state !== 'perched') land(); return; }
       state = 'flying';
-      flap.play(0);
+      startFlap();
       const lift = Math.min(220, 60 + dist * 0.18);
       const path = [{ x: sx, y: sy }, { x: sx + (x - sx) * 0.3, y: Math.min(sy, y) - lift }, { x: sx + (x - sx) * 0.75, y: Math.min(sy, y) - lift * 0.6 }, { x, y }];
       lx = sx; ly = sy; tiltNow = 0;
@@ -597,7 +731,7 @@ export function createDecor({ page, hero, main, getSections }) {
         flight?.kill();
         gsap.killTweensOf(mover);
         state = 'flying';
-        flap.play(0);
+        startFlap();
         lx = gsap.getProperty(mover, 'x'); ly = gsap.getProperty(mover, 'y'); lsy = window.scrollY;
         gsap.set(mover, { autoAlpha: 1 });
       }
@@ -632,7 +766,11 @@ export function createDecor({ page, hero, main, getSections }) {
         if (state === 'hidden' && p > FLY_IN_AT) flyIn();
         else if ((state === 'perched' || state === 'flying') && p < FLY_AWAY_AT) flyAway();
       },
-      setActive(on) { active = on; idleCall?.paused(!on); },
+      setActive(on) {
+        active = on;
+        idleCall?.paused(!on);
+        if (bird.hover && state === 'perched') { flap.paused(!on); bob?.paused(!on); }
+      },
       /** Debug: freezes the bird at progress p (0..1): hidden, mid-flight, or perched. */
       seek(p) {
         flight?.kill();
