@@ -83,26 +83,62 @@ export function createDecor({ page, hero, main, getSections }) {
   guideLayer.className = 'decor-guide';
   guideLayer.setAttribute('aria-hidden', 'true');
   page.append(guideLayer);
+  const twigLayer = svgEl('svg', { class: 'guide-twigs', 'aria-hidden': 'true' });
+  page.append(twigLayer);
   let guide = null, guideRaf = 0;
 
+  /**
+   * Focal points, in reading order. Headings that are short enough get a little ink twig of their own growing from the
+   * end of their first line (the bird perches on it, clear of the letters); the trail map, the first favourite photo
+   * and the portrait are perched on along their top edge.
+   */
   function focusTargets() {
     const list = [hero.querySelector('.hero-title .hero-line') ?? hero.querySelector('.hero-title')];
-    for (const s of getSections()) if (s.el.isConnected) list.push(s.el.querySelector('.map-plate, .shot, h2') ?? s.el);
+    for (const s of getSections()) if (s.el.isConnected) list.push(s.el.querySelector('.map-plate, .shot-btn, .about-img, h2') ?? s.el);
     return list.filter(Boolean);
   }
 
-  /** Perch point (page coords): on the end of a heading's first line, or on the top edge of a card or photo. */
+  /**
+   * Perch point (page coords) for a focal element. Text: on a twig past the end of the first line when there is room on
+   * the right, otherwise just above the line end; never over a glyph. Boxes: on the top edge near the right corner.
+   * @returns {{x: number, y: number, twig?: {x0: number, y0: number}}}
+   */
   function perchOn(el, bw) {
     const pr = page.getBoundingClientRect();
+    const W = page.clientWidth;
     if (/^H[12]$/.test(el.tagName) || el.classList.contains('hero-line')) {
       const range = document.createRange();
       range.selectNodeContents(el);
       const r = range.getClientRects()[0] ?? el.getBoundingClientRect();
       const fs = parseFloat(getComputedStyle(el).fontSize);
-      return { x: r.right - pr.left - bw * 0.28, y: r.top - pr.top + fs * 0.4 };
+      const right = r.right - pr.left, top = r.top - pr.top;
+      const feetX = right + bw * 0.62 + 10;
+      if (feetX + bw * 0.62 < W - 8) {
+        // Twig from the line end (at x-height) rising gently to the right; the bird stands near its tip.
+        return { x: feetX, y: top + fs * 0.2, twig: { x0: right + 4, y0: top + fs * 0.62 } };
+      }
+      return { x: Math.min(right - bw * 0.3, W - bw * 0.62), y: top - 2 };
     }
     const r = el.getBoundingClientRect();
     return { x: r.right - pr.left - bw * 0.9, y: r.top - pr.top + 1 };
+  }
+
+  /** Draws the perch twigs (ink, two leaves) for the current layout. */
+  function drawTwigs() {
+    twigLayer.textContent = '';
+    twigLayer.setAttribute('width', page.clientWidth);
+    twigLayer.setAttribute('height', page.scrollHeight);
+    for (const p of perches) {
+      if (!p.twig) continue;
+      const { x0, y0 } = p.twig, x1 = p.x + guide.bw * 0.42, y1 = p.y - 2;
+      const g = svgEl('g', {}, twigLayer);
+      svgEl('path', { class: 'br', d: `M${x0.toFixed(1)} ${y0.toFixed(1)}C${(x0 + (x1 - x0) * 0.35).toFixed(1)} ${(y0 - 2).toFixed(1)} ${(x0 + (x1 - x0) * 0.7).toFixed(1)} ${(y1 + 3).toFixed(1)} ${x1.toFixed(1)} ${y1.toFixed(1)}`, 'stroke-width': 1.8 }, g);
+      const mx = x0 + (x1 - x0) * 0.45, my = y0 + (y1 - y0) * 0.45;
+      svgEl('path', { class: 'br', d: `M${mx.toFixed(1)} ${my.toFixed(1)}q4 -9 12 -12`, 'stroke-width': 1.1 }, g);
+      for (const [lx, ly, rot] of [[mx + 12, my - 12, -40], [x1 - 2, y1, -10], [mx - 6, my + 1, 150]]) {
+        svgEl('path', { class: 'leaf', d: LEAF, transform: `translate(${lx.toFixed(1)} ${ly.toFixed(1)}) rotate(${rot}) scale(.75)` }, g);
+      }
+    }
   }
 
   // Scroll-scrubbed flight: perch i is "in focus" at scroll anchor s[i] (its element ~45 % down the viewport). Between
@@ -117,6 +153,7 @@ export function createDecor({ page, hero, main, getSections }) {
     const pr = page.getBoundingClientRect();
     anchors = targets.map((el, i) => (i ? Math.max(0, el.getBoundingClientRect().top - pr.top - window.innerHeight * 0.45) : 0));
     for (let i = 1; i < anchors.length; i++) anchors[i] = Math.max(anchors[i], anchors[i - 1] + 1);
+    drawTwigs();
   }
 
   /** Where the scroll says the bird should be: {x, y, fly, k} (k = perch index when resting). */
@@ -130,8 +167,10 @@ export function createDecor({ page, hero, main, getSections }) {
     if (t >= 1 - DWELL) return { ...perches[i + 1], fly: false, k: i + 1 };
     const u0 = (t - DWELL) / (1 - 2 * DWELL), u = u0 * u0 * (3 - 2 * u0);
     const a = perches[i], b = perches[i + 1];
-    const lift = Math.min(170, 50 + Math.hypot(b.x - a.x, b.y - a.y) * 0.12);
-    return { x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u - Math.sin(Math.PI * u) * lift, fly: true, k: -1 };
+    const lift = Math.min(120, 40 + Math.hypot(b.x - a.x, b.y - a.y) * 0.08);
+    // The flight swings out through the right margin, away from the left-aligned text column.
+    const lx = a.x + (b.x - a.x) * u, margin = page.clientWidth - guide.bw * 0.75, swing = Math.sin(Math.PI * u);
+    return { x: lx + (Math.max(lx, margin) - lx) * swing * 0.9, y: a.y + (b.y - a.y) * u - swing * lift, fly: true, k: -1 };
   }
 
   function guideTick() {
@@ -606,6 +645,7 @@ export function createDecor({ page, hero, main, getSections }) {
       gsap.ticker.remove(guideTick);
       cancelAnimationFrame(guideRaf);
       guideLayer.remove();
+      twigLayer.remove();
       teardown();
       if (lenis) { gsap.ticker.remove(lenisTick); lenis.destroy(); }
       layer.remove();
