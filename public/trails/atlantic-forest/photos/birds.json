@@ -41,6 +41,7 @@
   },
   {
     "id": "aracari-de-bico-branco",
+    "featured": true,
     "kind": "bird",
     "model": "black-necked-aracari",
     "perchFruit": true,
@@ -83,6 +84,7 @@
   },
   {
     "id": "lavadeira-mascarada",
+    "featured": true,
     "kind": "bird",
     "model": "masked-water-tyrant",
     "file": "lavadeira-mascarada.jpg",

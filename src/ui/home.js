@@ -148,13 +148,36 @@ function buildPlate(trail, birds, onSelect) {
   link.appendChild(fig);
   link.addEventListener('click', go);
 
+  // The animals on this trail (only real photographed species: entries with a 3D model; example stations are left
+  // out). Each one opens the trail at its viewing spot, so the visitor sees who they will meet before entering.
+  const real = birds.map((bird, index) => ({ bird, index })).filter(({ bird }) => bird.model);
+  const strip = el('ul', 'plate-species');
+  strip.setAttribute('aria-label', t('home.trails.speciesStrip', { name }));
+  for (const { bird, index } of real) {
+    const li = el('li', 'plate-sp');
+    const a = el('a', 'plate-sp-link');
+    a.href = `#/${trail.id}?station=${index + 1}`;
+    a.setAttribute('aria-label', t('home.trails.meet', { name: bird.commonName }));
+    a.addEventListener('click', (e) => { e.preventDefault(); onSelect(trail.id, index + 1); });
+    const im = el('img', 'plate-sp-img');
+    im.src = bird.thumbUrl;
+    im.alt = '';
+    im.loading = 'lazy';
+    im.decoding = 'async';
+    a.append(im, el('span', 'plate-sp-name', bird.commonName));
+    li.appendChild(a);
+    strip.appendChild(li);
+  }
+  const main = el('div', 'plate-main');
+  main.append(link);
+  if (real.length) main.append(strip);
+
   const label = el('div', 'specimen');
   label.append(el('h3', 'specimen-name', name));
   const dl = el('dl', 'specimen-data');
-  const n = birds.length;
+  const n = real.length;
   const km = trail.lengthKm.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   for (const [k, v] of [
-    ['biome', t(trail.biomeKey)],
     ['length', t('home.trails.card.lengthValue', { km })],
     ['species', n === 1 ? t('home.trails.card.speciesOne') : t('home.trails.card.speciesValue', { n })],
     ['region', t('home.trails.region')],
@@ -167,8 +190,8 @@ function buildPlate(trail, birds, onSelect) {
   enter.href = href;
   enter.setAttribute('aria-label', t('home.trails.enter', { name }));
   enter.addEventListener('click', go);
-  label.append(dl, enter);
-  article.append(link, label);
+  label.append(dl, enter, el('p', 'specimen-note', t('home.trails.walkNote')));
+  article.append(main, label);
 
   // Prefetch the trail chunk so the click feels instant (hover hooks for the map animation use .is-active).
   let prefetched = false;
@@ -208,9 +231,12 @@ function buildFeatured(items, openPhoto) {
     }));
     btn.addEventListener('click', () => openPhoto(item, btn));
     const cap = el('figcaption', 'shot-cap');
-    const meta = [bird.location, bird.date ? formatDate(bird.date).replace(/ /g, ' ') : ''].filter(Boolean).join(' · ');
+    // Place and date on their own lines, so no separator ever dangles at a line end.
+    const date = bird.date ? formatDate(bird.date) : '';
     const first = el('span', 'shot-name', bird.commonName);
-    cap.append(first, ' · ', el('i', 'sci', bird.scientificName), el('br'), meta);
+    cap.append(first, ' · ', el('i', 'sci', bird.scientificName));
+    if (bird.location) cap.append(el('br'), bird.location);
+    if (date) cap.append(el('br'), date);
     fig.append(btn, cap);
     fig.style.setProperty('--i', String(i));
     list.appendChild(fig);

@@ -31,7 +31,7 @@ body.is-home::after {
    (src/ui/decor/photographer.js), ink branches around the screen and birds that land on them (src/ui/decor). */
 .hero { position: relative; isolation: isolate; min-height: 100vh; min-height: 100svh; background: var(--paper); color: var(--ink);
   display: flex; align-items: center; overflow: hidden; }
-.hero-art { position: absolute; right: 3vw; bottom: 0; z-index: -1; width: min(54vw, 1060px); height: min(86%, 43vw); }
+.hero-art { position: absolute; right: 4vw; bottom: 0; z-index: -1; width: min(47vw, 940px); height: min(80%, 37.5vw); }
 .hero-decor { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; overflow: visible; pointer-events: none; opacity: .62; }
 .hero-decor .br { fill: none; stroke: var(--ink); stroke-linecap: round; stroke-linejoin: round; }
 .hero-decor .leaf { fill: rgba(22, 32, 26, .12); stroke: var(--ink); stroke-width: .9; stroke-linejoin: round; }
@@ -76,7 +76,7 @@ body.is-home::after {
 .plate-link { display: block; text-decoration: none; color: inherit; }
 .map-plate { position: relative; overflow: hidden; background: var(--paper); border: 1px solid var(--contour); border-radius: 2px;
   aspect-ratio: 16 / 10; transition: border-color .5s var(--ease); }
-.map-img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; }
+.map-img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; filter: contrast(1.14) saturate(1.12); }
 .map-overlay { position: absolute; inset: 0; width: 100%; height: 100%; }
 .map-trail { fill: none; stroke: var(--ink); stroke-width: 2; stroke-dasharray: 7 6; stroke-linecap: round; vector-effect: non-scaling-stroke; }
 .map-station { fill: var(--saira); stroke: var(--paper); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
@@ -95,6 +95,14 @@ body.is-home::after {
 .specimen-enter { display: inline-block; margin: 12px 0 20px; padding: 10px 0; min-height: 44px; font-size: 1.0625rem; font-weight: 500; color: var(--ink);
   text-decoration: underline; text-decoration-color: var(--saira); text-decoration-thickness: 2px; text-underline-offset: .3em; }
 .specimen-enter:hover { color: var(--saira); }
+/* The animals on the trail: small prints under the map, each opening the trail at its viewing spot. */
+.plate-species { margin-top: 16px; display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 12px 16px; }
+.plate-sp-link { display: block; color: var(--ink); text-decoration: none; }
+.plate-sp-img { display: block; width: 100%; aspect-ratio: 3 / 2; object-fit: cover; border-radius: 2px; background: var(--contour); transition: opacity .4s var(--ease); }
+.plate-sp-name { display: block; margin-top: 6px; font: 400 .8125rem/1.35 var(--font-data); color: var(--graphite); transition: color .4s var(--ease); }
+.plate-sp-link:hover .plate-sp-img { opacity: .9; }
+.plate-sp-link:hover .plate-sp-name { color: var(--ink); text-decoration: underline; text-decoration-color: var(--saira); text-underline-offset: .25em; }
+.specimen-note { margin: -8px 0 20px; font: 400 .8125rem/1.5 var(--font-data); color: var(--graphite); }
 
 /* ---- Featured ---- */
 .featured-list { margin-top: clamp(40px, 6vw, 72px); display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: clamp(48px, 6vw, 88px) clamp(16px, 2.4vw, 32px); align-items: start; }
@@ -105,6 +113,11 @@ body.is-home::after {
 .featured-list[data-count="2"] .shot { align-self: end; margin-top: 0; } /* bottoms (and caption baselines) line up */
 .featured-list[data-count="2"] .shot:first-child { grid-column: 1 / span 7; }
 .featured-list[data-count="2"] .shot:last-child { grid-column: 9 / span 4; align-self: end; margin-top: 0; }
+/* Four photos: a notebook spread — the landscape lead and a tall print, then two prints set off-grid below. */
+.featured-list[data-count="4"] .shot:nth-child(1) { grid-column: 1 / span 7; }
+.featured-list[data-count="4"] .shot:nth-child(2) { grid-column: 9 / span 4; }
+.featured-list[data-count="4"] .shot:nth-child(3) { grid-column: 2 / span 4; margin-top: 0; }
+.featured-list[data-count="4"] .shot:nth-child(4) { grid-column: 7 / span 4; margin-top: clamp(0px, 9vw, 150px); }
 .shot-btn { display: block; width: 100%; padding: 0; border: 0; background: var(--contour); cursor: zoom-in; border-radius: 2px; line-height: 0; }
 .shot-img { display: block; width: 100%; height: auto; border-radius: 2px; transition: opacity .5s var(--ease); }
 .shot-btn:hover .shot-img { opacity: .94; }
@@ -148,7 +161,7 @@ body.is-home::after {
   .map-plate { aspect-ratio: 4 / 3; }
   .specimen-row { grid-template-columns: 6.5em 1fr; }
   .featured-list { grid-template-columns: 1fr; }
-  .shot, .shot.is-portrait, .featured-list[data-count] .shot:first-child, .featured-list[data-count] .shot:last-child { grid-column: 1 / -1; margin: 0; }
+  .shot, .shot.is-portrait, .featured-list[data-count] .shot:first-child, .featured-list[data-count] .shot:last-child, .featured-list[data-count] .shot:nth-child(n) { grid-column: 1 / -1; margin: 0; }
   .shot.is-portrait { width: min(78%, 420px); }
   .shot.is-portrait:only-of-type { width: 100%; }
   .shot:nth-child(even) { margin-left: auto; }

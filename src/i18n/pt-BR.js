@@ -21,7 +21,10 @@ export default {
     nav: { label: 'Seções da página' },
     trails: {
       title: 'Trilhas',
-      intro: 'Cada mapa é um lugar de verdade. Clique para entrar.',
+      intro: 'Cada mapa é um lugar de verdade, para percorrer em 3D. Entre na trilha e encontre cada animal no ambiente onde ele vive.',
+      speciesStrip: 'Animais da trilha {name}',
+      meet: 'Encontrar {name} na trilha',
+      walkNote: 'Abre uma caminhada em 3D no navegador. Melhor com Wi-Fi.',
       mapAlt: 'Mapa topográfico da trilha {name}',
       enter: 'Entrar na trilha {name}',
       card: {
