@@ -64,8 +64,8 @@ body.is-home::after {
   text-decoration-thickness: 1px; text-underline-offset: .3em; transition: text-decoration-color .4s var(--ease); }
 .link-quiet:hover { text-decoration-color: var(--ink); }
 
-.scroll-cue { position: absolute; left: 50%; bottom: 0; display: block; width: 44px; height: 112px; margin-left: -22px; padding: 6px 10px 0; color: var(--ink); opacity: .6; }
-.scroll-cue svg { display: block; width: 24px; height: 100px; fill: none; stroke: currentColor; stroke-width: 1; stroke-linecap: round; }
+.scroll-cue { position: absolute; left: 50%; bottom: 0; display: block; width: 44px; height: 112px; margin-left: -22px; padding: 6px 10px 0; color: var(--ink); opacity: .85; }
+.scroll-cue svg { display: block; width: 24px; height: 100px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
 .scroll-cue circle { fill: currentColor; stroke: none; }
 .scroll-cue:hover { opacity: 1; }
 
@@ -137,9 +137,9 @@ body.is-home::after {
 .home-main > .contact { padding-bottom: clamp(72px, 9vw, 128px); }
 .contact-body { margin-top: 20px; max-width: 52ch; font-size: 1.125rem; line-height: 1.6; }
 .contact-list { margin-top: 36px; max-width: 640px; border-top: 1px solid var(--contour); }
-.contact-row { display: grid; grid-template-columns: 8em 1fr; gap: 12px; align-items: baseline; padding: 14px 0; border-bottom: 1px solid var(--contour); }
+.contact-row { display: grid; grid-template-columns: 8em 1fr; gap: 12px; align-items: baseline; padding: 4px 0; border-bottom: 1px solid var(--contour); }
 .contact-key { font: 400 .875rem/1.5 var(--font-data); color: var(--graphite); }
-.contact-link { font-size: 1.125rem; color: var(--ink); overflow-wrap: anywhere; text-decoration: underline; text-decoration-color: var(--saira);
+.contact-link { display: inline-block; padding: 10px 0; font-size: 1.125rem; color: var(--ink); overflow-wrap: anywhere; text-decoration: underline; text-decoration-color: var(--saira);
   text-decoration-thickness: 2px; text-underline-offset: .3em; }
 .contact-link:hover { color: var(--saira); }
 .site-footer { position: relative; z-index: 2; max-width: 1480px; margin: 0 auto; padding: 24px var(--gutter) 48px; }
@@ -147,6 +147,9 @@ body.is-home::after {
 
 /* ---- Framed print opened from the landing page ---- */
 .po-home { position: fixed; background: rgba(13, 19, 15, .94); }
+@media (max-width: 599px) { .po-home { background: rgba(13, 19, 15, .98); } }
+/* Paragraphs avoid one-word last lines. */
+.home p { text-wrap: pretty; }
 .po .po-title { font-family: var(--font-display); font-weight: 400; }
 .po .po-sci { font-family: var(--font-display); }
 .po-trail-link { display: inline-block; margin-top: 1.4em; padding: .5em 0; min-height: 44px; font: 500 1rem/1.2 var(--font-body); color: #16201A;

@@ -333,7 +333,7 @@ export function createDecor({ page, hero, main, getSections }) {
         for (const side of mobile ? ['right'] : ['left', 'right']) {
           const isBird = side === birdSide;
           const rnd = mulberry32(i * 977 + (side === 'left' ? 11 : 29));
-          const tipU = isBird ? (mobile ? 24 : Math.max(bw * 0.5 + 4, Math.min(g - bw * 0.5 - 4, 200))) : Math.min(g - 4, 120 + rnd() * 60);
+          const tipU = isBird ? (mobile ? 32 : Math.max(bw * 0.5 + 4, Math.min(g - bw * 0.5 - 4, 200))) : Math.min(g - 4, 120 + rnd() * 60);
           const tipY = isBird ? hy + bw * 0.34 : secTop + Math.min(r.height * 0.55, 520) + rnd() * 60;
           const startY = tipY + (mobile ? 40 : 58) + rnd() * 26;
           const b = growBranch({ rnd, g, startY, tipY, tipU, bw, twigScale: mobile ? 0.5 : 1, reach: mobile ? 4 : 16, leafScale: mobile ? 0.55 : 1 });

@@ -42,7 +42,7 @@ export default {
     featured: {
       title: 'Encontros favoritos',
       open: 'Ver a foto: {name}',
-      goToTrail: 'ver na trilha',
+      goToTrail: 'Encontrar na trilha',
     },
     about: {
       title: 'Sobre mim',
