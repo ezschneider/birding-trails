@@ -11,8 +11,8 @@ gsap.registerPlugin(ScrollTrigger, DrawSVGPlugin, MotionPathPlugin);
 
 const NS = 'http://www.w3.org/2000/svg';
 const LEAF = 'M0 0C3 -5 10 -5 15 0C10 5 3 5 0 0Z';
-const FLY_IN_AT = 0.5;    // branch progress at which the section's bird starts its flight
-const FLY_AWAY_AT = 0.38; // progress below which a bird leaves (scrolling back up)
+const FLY_IN_AT = 0.28;   // branch progress at which the section's bird starts its flight
+const FLY_AWAY_AT = 0.18; // progress below which a bird leaves (scrolling back up)
 const POSES = ['mid', 'up', 'mid', 'down'];
 const FLAP_STEP = 0.07;
 
@@ -134,7 +134,7 @@ export function createDecor({ page, hero, main, getSections }) {
           : null;
 
         if (animated) {
-          ScrollTrigger.create({ trigger: sec.el, start: 'top 85%', end: 'top 25%', animation: tl, scrub: 1, onUpdate: (self) => bird?.onProgress(self.progress) });
+          ScrollTrigger.create({ trigger: sec.el, start: 'top 95%', end: 'top 45%', animation: tl, scrub: 0.6, onUpdate: (self) => bird?.onProgress(self.progress) });
           if (bird) {
             const io = new IntersectionObserver(([e]) => bird.setActive(e.isIntersecting), { rootMargin: '80px 0px' });
             io.observe(sec.el);
@@ -222,7 +222,7 @@ export function createDecor({ page, hero, main, getSections }) {
       ];
       lx = sx; ly = sy; tiltNow = 0;
       gsap.set(mover, { x: sx, y: sy, autoAlpha: 1 });
-      return gsap.to(mover, { motionPath: { path, type: 'cubic' }, duration: 2.8, ease: 'power1.inOut', paused: true, onUpdate: steer, onComplete: land });
+      return gsap.to(mover, { motionPath: { path, type: 'cubic' }, duration: 1.8, ease: 'power1.inOut', paused: true, onUpdate: steer, onComplete: land });
     }
 
     function land() {
