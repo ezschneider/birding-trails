@@ -77,6 +77,59 @@ export function createDecor({ page, hero, main, getSections }) {
     heroIo.observe(hero);
   }
 
+  // Landing guide: a tiê-sangue that starts perched on the hero headline and, as the visitor scrolls, flies to perch
+  // wherever the eye should go next (the trail map, the first favourite photo, the about and contact headings).
+  const guideLayer = document.createElement('div');
+  guideLayer.className = 'decor-guide';
+  guideLayer.setAttribute('aria-hidden', 'true');
+  page.append(guideLayer);
+  let guide = null, guideAt = -1, guideRaf = 0;
+
+  function focusTargets() {
+    const list = [hero.querySelector('.hero-title .hero-line') ?? hero.querySelector('.hero-title')];
+    for (const s of getSections()) if (s.el.isConnected) list.push(s.el.querySelector('.map-plate, .shot, h2') ?? s.el);
+    return list.filter(Boolean);
+  }
+
+  /** Perch point (page coords): on the end of a heading's first line, or on the top edge of a card or photo. */
+  function perchOn(el, bw) {
+    const pr = page.getBoundingClientRect();
+    if (/^H[12]$/.test(el.tagName) || el.classList.contains('hero-line')) {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const r = range.getClientRects()[0] ?? el.getBoundingClientRect();
+      const fs = parseFloat(getComputedStyle(el).fontSize);
+      return { x: r.right - pr.left - bw * 0.28, y: r.top - pr.top + fs * 0.4 };
+    }
+    const r = el.getBoundingClientRect();
+    return { x: r.right - pr.left - bw * 0.9, y: r.top - pr.top + 1 };
+  }
+
+  function updateGuide(force = false) {
+    if (!guide) return;
+    const targets = focusTargets();
+    const line = window.innerHeight * 0.68;
+    let k = 0;
+    targets.forEach((el, i) => { if (i && el.getBoundingClientRect().top < line) k = i; });
+    if (k === guideAt && !force) return;
+    guideAt = k;
+    const p = perchOn(targets[k], guide.bw);
+    guide.flyTo(p.x, p.y, -1);
+  }
+  const onGuideScroll = () => {
+    if (guideRaf) return;
+    guideRaf = requestAnimationFrame(() => { guideRaf = 0; updateGuide(); });
+  };
+
+  function startGuide() {
+    if (guide) { updateGuide(true); return; }
+    const bw = page.clientWidth < 600 ? 44 : 60;
+    guide = { ...makeBird({ species: 'tie', bw, side: 'right', perchX: -90, perchY: -60, W: page.clientWidth, bough: null, container: guideLayer }), bw };
+    window.addEventListener('scroll', onGuideScroll, { passive: true });
+    if (animated) gsap.delayedCall(0.5, () => updateGuide(true));
+    else updateGuide(true);
+  }
+
   /**
    * Hero branches and perched birds, laid out around the type and the sketch: one bird where the lens points (the
    * subject being photographed), one above the backpack, one under the buttons, a hummingbird up in the corner.
@@ -265,7 +318,7 @@ export function createDecor({ page, hero, main, getSections }) {
     mover.className = 'decor-mover';
     mover.appendChild(bird.el);
     container.appendChild(mover);
-    const inward = side === 'left' ? 1 : -1;
+    let inward = side === 'left' ? 1 : -1;
     gsap.set(bird.el, { transformOrigin: `${bird.feet.x}px ${bird.feet.y}px`, scaleX: inward });
     gsap.set([bird.wings.up, bird.wings.mid, bird.wings.down], { autoAlpha: 0 });
     gsap.set(bird.wings.fold, { autoAlpha: 1 });
@@ -331,9 +384,11 @@ export function createDecor({ page, hero, main, getSections }) {
       gsap.timeline()
         .to(bird.rig, { scaleY: 0.86, scaleX: 1.07, svgOrigin: PIVOT.rig, duration: 0.12, ease: 'power2.out' })
         .to(bird.rig, { scaleY: 1, scaleX: 1, svgOrigin: PIVOT.rig, duration: 0.55, ease: 'elastic.out(1, 0.5)' });
-      gsap.timeline()
-        .to(bough.el, { rotation: 2.4, svgOrigin: bough.origin, duration: 0.14, ease: 'power2.out' })
-        .to(bough.el, { rotation: 0, svgOrigin: bough.origin, duration: 1, ease: 'elastic.out(1, 0.35)' });
+      if (bough) {
+        gsap.timeline()
+          .to(bough.el, { rotation: 2.4, svgOrigin: bough.origin, duration: 0.14, ease: 'power2.out' })
+          .to(bough.el, { rotation: 0, svgOrigin: bough.origin, duration: 1, ease: 'elastic.out(1, 0.35)' });
+      }
       gsap.timeline()
         .to(mover, { y: perchY + 3, duration: 0.14, ease: 'power2.out' })
         .to(mover, { y: perchY, duration: 1, ease: 'elastic.out(1, 0.35)' });
@@ -384,9 +439,32 @@ export function createDecor({ page, hero, main, getSections }) {
       gsap.set(bird.el, { scaleX: inward });
     }
 
+    /**
+     * Flies from wherever the bird is to a new perch (x, y) along an arc, then lands and faces `face` (1 = right).
+     * Used by the landing guide bird, which hops between focal points as the visitor scrolls.
+     */
+    function flyTo(x, y, faceTo) {
+      idleCall?.kill();
+      flight?.kill();
+      gsap.killTweensOf(mover);
+      perchX = x; perchY = y; inward = faceTo;
+      if (!animated) { perchNow(); return; }
+      const sx = gsap.getProperty(mover, 'x'), sy = gsap.getProperty(mover, 'y');
+      const dist = Math.hypot(x - sx, y - sy);
+      if (dist < 4) { if (state !== 'perched') land(); return; }
+      state = 'flying';
+      flap.play(0);
+      const lift = Math.min(220, 60 + dist * 0.18);
+      const path = [{ x: sx, y: sy }, { x: sx + (x - sx) * 0.3, y: Math.min(sy, y) - lift }, { x: sx + (x - sx) * 0.75, y: Math.min(sy, y) - lift * 0.6 }, { x, y }];
+      lx = sx; ly = sy; tiltNow = 0;
+      gsap.set(mover, { autoAlpha: 1 });
+      flight = gsap.to(mover, { motionPath: { path, type: 'cubic' }, duration: Math.min(2.2, 0.8 + dist / 900), ease: 'power1.inOut', onUpdate: steer, onComplete: land });
+    }
+
     return {
       perchNow,
       flyIn,
+      flyTo,
       onProgress(p) {
         if (state === 'hidden' && p > FLY_IN_AT) flyIn();
         else if ((state === 'perched' || state === 'flying') && p < FLY_AWAY_AT) flyAway();
@@ -419,6 +497,7 @@ export function createDecor({ page, hero, main, getSections }) {
       const hs = `${hero.clientWidth}x${hero.clientHeight}`;
       if (hs !== heroSize) { heroSize = hs; buildHeroScene(); }
       build();
+      startGuide();
       if (frozen) seekAll(parseFloat(dbg[1]));
       ScrollTrigger.refresh();
       window.__decorReady = true;
@@ -449,6 +528,9 @@ export function createDecor({ page, hero, main, getSections }) {
       heroCtx?.revert();
       heroLayer.remove();
       heroFliers.remove();
+      window.removeEventListener('scroll', onGuideScroll);
+      cancelAnimationFrame(guideRaf);
+      guideLayer.remove();
       teardown();
       if (lenis) { gsap.ticker.remove(lenisTick); lenis.destroy(); }
       layer.remove();

@@ -39,6 +39,29 @@ export const SPECIES = {
     legs: 'M46 65V72M54 64V71M43 72H49M51 71H57',
     wings: WING, wingWash: '#16201A',
   },
+  // Tiê-sangue (Ramphocelus bresilius), male: compact tanager, blood-red body and head, black wings and tail, a stout
+  // bill whose lower mandible has the swollen silvery-white base.
+  tie: {
+    tail: { o: 'M33 51L5 61L8 68L39 61', f: 'M31 54L10 62M35 57L13 66M37 59L17 67', wash: [['M33 51L5 61L8 68L39 61Z', '#16201A', 0.78]] },
+    body: {
+      o: 'M28 46C28 33 39 26 52 27C64 28 72 37 70 49C68 60 58 67 46 66C35 65 28 57 28 46Z',
+      u: 'M30 55C34 63 42 67 48 66C57 66 65 61 69 52',
+      h: 'M34 36L38 30M38 38L43 31M42 39L47 32M33 41L38 36M31 45L35 41M46 36L50 30',
+      wash: [['M28 46C28 33 39 26 52 27C64 28 72 37 70 49C68 60 58 67 46 66C35 65 28 57 28 46Z', '#C21A2C', 0.78], ['M30 44C31 35 40 29 51 29C56 30 58 33 57 37C47 36 38 40 30 44Z', '#7E0E1C', 0.55]],
+    },
+    fold: { o: 'M38 42C47 38 58 43 62 53C54 57 44 55 38 47Z', f: 'M42 44L58 52M40 47L55 55M44 42L60 49', wash: [['M38 42C47 38 58 43 62 53C54 57 44 55 38 47Z', '#16201A', 0.8]] },
+    head: {
+      o: 'M53 29C53 21 59 16 66 17C73 18 77 24 76 31C75 38 69 42 62 41C56 40 53 35 53 29Z',
+      wash: [['M53 29C53 21 59 16 66 17C73 18 77 24 76 31C75 38 69 42 62 41C56 40 53 35 53 29Z', '#C21A2C', 0.82]],
+      bill: {
+        o: 'M74 23L90 30.5L74 39Z', line: 'M75 31L89 30.8',
+        wash: [['M74 23L90 30.5L75 31Z', '#16201A', 0.85], ['M75 31L89 31L74 39Z', '#E3E8EA', 0.95]],
+      },
+      eye: [67.5, 26.5, 1.7],
+    },
+    legs: 'M46 65V72M54 64V71M43 72H49M51 71H57',
+    wings: WING, wingWash: '#16201A',
+  },
   // Sabiá-laranjeira (Turdus rufiventris): slim, upright, long tail, thin straight bill; grey-brown back, rufous belly.
   sabia: {
     tail: { o: 'M42 54L13 74L18 79L50 61', f: 'M40 57L16 74M45 58L20 77M48 60L25 78', wash: [['M42 54L13 74L18 79L50 61Z', '#7A6A55', 0.4]] },

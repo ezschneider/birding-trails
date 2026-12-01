@@ -1,4 +1,4 @@
-import { FRAME, RIG, HEAD, BODY } from './photographer-paths.js';
+import { FRAME, RIG, HEAD, BODY, EYE_SHUT } from './photographer-paths.js';
 
 /**
  * Hero illustration: the owner's own line tracing of himself photographing (photographer-paths.js), painted with
@@ -40,7 +40,8 @@ export function buildPhotographer({ pending = false } = {}) {
 <feComposite in="b" in2="ga" operator="in"/>
 </filter></defs>`
     + part('body', WASH.body, BODY)
-    + part('head', WASH.head, HEAD, '<circle class="eye-open" cx="255.5" cy="121" r="1.7"/>')
+    // Closed eye = the owner's short stroke inside the glasses; the open eye is a pupil just left of its centre.
+    + part('head', WASH.head, HEAD, `<path class="ln eye-shut" d="${EYE_SHUT}"/><circle class="eye-open" cx="265.6" cy="121.3" r="2"/>`)
     + part('cam-rig', WASH.rig, RIG, `<path class="ln shutter" d="${SHUTTER}"/>`);
   return svg;
 }
@@ -55,7 +56,7 @@ export function buildPhotographer({ pending = false } = {}) {
  */
 export function animatePhotographer(svg, gsap, { onDrawn } = {}) {
   const q = (s) => svg.querySelector(s);
-  const rig = q('.cam-rig'), head = q('.head'), eye = q('.eye-open'), shutter = q('.shutter');
+  const rig = q('.cam-rig'), head = q('.head'), eye = q('.eye-open'), eyeShut = q('.eye-shut'), shutter = q('.shutter');
   let loop = null, paused = false;
 
   function buildLoop() {
@@ -66,12 +67,14 @@ export function animatePhotographer(svg, gsap, { onDrawn } = {}) {
       // Lower the camera and look with the naked eye.
       .to(rig, { rotation: -13, svgOrigin: PIVOT.rig, duration: 1.0, ease: 'power2.inOut' }, 2.4)
       .to(head, { rotation: -4, svgOrigin: PIVOT.head, duration: 1.0, ease: 'power2.inOut' }, 2.4)
+      .set(eyeShut, { opacity: 0 }, 2.8)
       .to(eye, { opacity: 1, duration: 0.15 }, 2.8)
       .to(head, { rotation: -2, svgOrigin: PIVOT.head, duration: 0.55, ease: 'sine.inOut', yoyo: true, repeat: 1 }, 3.9)
       // Raise it back to the eye.
       .to(rig, { rotation: 0, svgOrigin: PIVOT.rig, duration: 0.9, ease: 'power2.inOut' }, 5.5)
       .to(head, { rotation: 0, svgOrigin: PIVOT.head, duration: 0.9, ease: 'power2.inOut' }, 5.5)
       .to(eye, { opacity: 0, duration: 0.1 }, 6.0)
+      .set(eyeShut, { opacity: 1 }, 6.1)
       .to({}, { duration: 1.4 }, 6.4);
     return tl;
   }
