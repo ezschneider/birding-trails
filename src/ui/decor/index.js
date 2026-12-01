@@ -7,6 +7,7 @@ import 'lenis/dist/lenis.css';
 import { growBranch, mulberry32 } from './branches.js';
 import { createBird, PIVOT } from './birds.js';
 import { buildPhotographer, animatePhotographer } from './photographer.js';
+import { buildAboutSketch } from './about-sketch.js';
 
 gsap.registerPlugin(ScrollTrigger, DrawSVGPlugin, MotionPathPlugin);
 
@@ -77,6 +78,24 @@ export function createDecor({ page, hero, main, getSections }) {
     heroIo.observe(hero);
   }
 
+  // About portrait: the photo's sky and far ranges dissolve into the paper as its traced ridgelines draw in and run
+  // on past the photo, scrubbed by the scroll (finished and still with reduced motion).
+  const aboutFig = main.querySelector('.about-photo');
+  let aboutST = null;
+  if (aboutFig) {
+    const ridges = buildAboutSketch();
+    aboutFig.classList.add('is-sketch');
+    aboutFig.appendChild(ridges);
+    const paths = ridges.querySelectorAll('.ridge');
+    if (animated) {
+      gsap.set(paths, { drawSVG: '0%' });
+      const tl = gsap.timeline({ paused: true })
+        .fromTo(aboutFig, { '--d': 0 }, { '--d': 1, duration: 1, ease: 'none' }, 0)
+        .to(paths, { drawSVG: '100%', duration: 0.6, ease: 'power1.inOut', stagger: { amount: 0.4 } }, 0.05);
+      aboutST = ScrollTrigger.create({ trigger: aboutFig, start: 'top 85%', end: 'top 20%', animation: tl, scrub: 0.8 });
+    } else aboutFig.style.setProperty('--d', '1');
+  }
+
   // Landing guide: a tiê-sangue that starts perched on the hero headline and, as the visitor scrolls, flies to perch
   // wherever the eye should go next (the trail map, the first favourite photo, the about and contact headings).
   const guideLayer = document.createElement('div');
@@ -94,9 +113,10 @@ export function createDecor({ page, hero, main, getSections }) {
    */
   function focusTargets() {
     const list = [hero.querySelector('.hero-title .hero-line') ?? hero.querySelector('.hero-title')];
-    // Every heading, the trail map, each favourite print, the portrait and, last, the closing "Siga o caderno":
+    // Every heading, the trail map, each favourite print and, last, the closing "Siga o caderno" (the portrait's top
+    // edge dissolves into the paper, so it is no perch):
     // enough perches that a resting bird always has one in view, ending where the visitor can follow the owner.
-    for (const s of getSections()) if (s.el.isConnected) list.push(...s.el.querySelectorAll('h2, .map-plate, .shot-btn, .about-img, .follow-end'));
+    for (const s of getSections()) if (s.el.isConnected) list.push(...s.el.querySelectorAll('h2, .map-plate, .shot-btn, .follow-end'));
     return list.filter(Boolean);
   }
 
@@ -670,6 +690,7 @@ export function createDecor({ page, hero, main, getSections }) {
       sketchAnim?.dispose();
       heroCtx?.revert();
       heroLayer.remove();
+      aboutST?.kill();
       heroFliers.remove();
       window.removeEventListener('scroll', onGuideScroll);
       gsap.ticker.remove(guideTick);

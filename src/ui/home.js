@@ -16,13 +16,13 @@ const FOCUSABLE = 'button:not([disabled]), [href], [tabindex]:not([tabindex="-1"
 const LINKS = {
   instagram: 'https://www.instagram.com/ezschwildlife/',
   wikiaves: 'https://www.wikiaves.com.br/perfil_fddc7401fa88fbc',
-  email: 'mailto:ezequielschneiderr@gmail.com',
+  email: 'mailto:ezschwildlife@gmail.com',
 };
 // Output sizes of scripts/thumbs.mjs for public/brand/* (never upscaled beyond the source width).
 const BRAND = {
   about: { width: 960, height: 1200, widths: [640, 960] },
 };
-const EMAIL = 'ezequielschneiderr@gmail.com';
+const EMAIL = 'ezschwildlife@gmail.com';
 
 /** @param {string} path path relative to public/ */
 export function assetUrl(path) {

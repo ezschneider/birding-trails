@@ -50,7 +50,7 @@ A photo portfolio you walk through: every animal is shown where it actually live
 - Name: **Caderno de Trilhas**. Owner credited as Ezequiel Schneider Reinholtz.
 - Field-notebook voice in Portuguese: calm, first person, unhurried ("O que a natureza mostra a quem espera").
 - The hero illustration is the owner's own line tracing of himself photographing (`src/ui/decor/photographer-paths.js`); keep it his drawing.
-- Contact channels: Instagram @ezschwildlife, WikiAves profile, e-mail ezequielschneiderr@gmail.com (approved for publication).
+- Contact channels: Instagram @ezschwildlife, WikiAves profile, e-mail ezschwildlife@gmail.com (approved for publication).
 
 ## Evidence on Hand
 
