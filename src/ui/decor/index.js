@@ -83,7 +83,7 @@ export function createDecor({ page, hero, main, getSections }) {
   guideLayer.className = 'decor-guide';
   guideLayer.setAttribute('aria-hidden', 'true');
   page.append(guideLayer);
-  let guide = null, guideAt = -1, guideRaf = 0;
+  let guide = null, guideRaf = 0;
 
   function focusTargets() {
     const list = [hero.querySelector('.hero-title .hero-line') ?? hero.querySelector('.hero-title')];
@@ -105,30 +105,61 @@ export function createDecor({ page, hero, main, getSections }) {
     return { x: r.right - pr.left - bw * 0.9, y: r.top - pr.top + 1 };
   }
 
-  function updateGuide(force = false) {
-    if (!guide) return;
+  // Scroll-scrubbed flight: perch i is "in focus" at scroll anchor s[i] (its element ~45 % down the viewport). Between
+  // two anchors the bird flies an arc from perch i to perch i+1 in step with the scroll (so it crosses the screen while
+  // the page moves under it), resting on each perch for the first and last DWELL of the stretch.
+  const DWELL = 0.14;
+  let perches = [], anchors = [], cur = null, settled = false;
+
+  function measureGuide() {
     const targets = focusTargets();
-    const line = window.innerHeight * 0.68;
-    let k = 0;
-    targets.forEach((el, i) => { if (i && el.getBoundingClientRect().top < line) k = i; });
-    if (k === guideAt && !force) return;
-    guideAt = k;
-    const p = perchOn(targets[k], guide.bw);
-    guide.flyTo(p.x, p.y, -1);
+    perches = targets.map((el) => perchOn(el, guide.bw));
+    const pr = page.getBoundingClientRect();
+    anchors = targets.map((el, i) => (i ? Math.max(0, el.getBoundingClientRect().top - pr.top - window.innerHeight * 0.45) : 0));
+    for (let i = 1; i < anchors.length; i++) anchors[i] = Math.max(anchors[i], anchors[i - 1] + 1);
+  }
+
+  /** Where the scroll says the bird should be: {x, y, fly, k} (k = perch index when resting). */
+  function guideTarget() {
+    const y = window.scrollY;
+    let i = 0;
+    while (i < anchors.length - 1 && y >= anchors[i + 1]) i++;
+    if (i >= anchors.length - 1) return { ...perches[i], fly: false, k: i };
+    const t = (y - anchors[i]) / (anchors[i + 1] - anchors[i]);
+    if (t <= DWELL) return { ...perches[i], fly: false, k: i };
+    if (t >= 1 - DWELL) return { ...perches[i + 1], fly: false, k: i + 1 };
+    const u0 = (t - DWELL) / (1 - 2 * DWELL), u = u0 * u0 * (3 - 2 * u0);
+    const a = perches[i], b = perches[i + 1];
+    const lift = Math.min(170, 50 + Math.hypot(b.x - a.x, b.y - a.y) * 0.12);
+    return { x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u - Math.sin(Math.PI * u) * lift, fly: true, k: -1 };
+  }
+
+  function guideTick() {
+    if (!guide || !perches.length) return;
+    const tg = guideTarget();
+    if (!animated) { guide.flyTo(tg.x, tg.y, -1); return; }
+    if (!cur) cur = { x: -90, y: -60 };
+    cur.x += (tg.x - cur.x) * 0.09;
+    cur.y += (tg.y - cur.y) * 0.09;
+    const moving = Math.hypot(tg.x - cur.x, tg.y - cur.y) > 0.8;
+    if (tg.fly || moving) { settled = false; guide.scrubTo(cur.x, cur.y); }
+    else if (!settled) { settled = true; cur.x = tg.x; cur.y = tg.y; guide.settleAt(tg.x, tg.y, -1); }
+  }
+
+  function startGuide() {
+    if (!guide) {
+      const bw = page.clientWidth < 600 ? 44 : 60;
+      guide = { ...makeBird({ species: 'tie', bw, side: 'right', perchX: -90, perchY: -60, W: page.clientWidth, bough: null, container: guideLayer }), bw };
+      if (animated) gsap.ticker.add(guideTick);
+      else window.addEventListener('scroll', onGuideScroll, { passive: true });
+    }
+    measureGuide();
+    if (!animated) guideTick();
   }
   const onGuideScroll = () => {
     if (guideRaf) return;
-    guideRaf = requestAnimationFrame(() => { guideRaf = 0; updateGuide(); });
+    guideRaf = requestAnimationFrame(() => { guideRaf = 0; guideTick(); });
   };
-
-  function startGuide() {
-    if (guide) { updateGuide(true); return; }
-    const bw = page.clientWidth < 600 ? 44 : 60;
-    guide = { ...makeBird({ species: 'tie', bw, side: 'right', perchX: -90, perchY: -60, W: page.clientWidth, bough: null, container: guideLayer }), bw };
-    window.addEventListener('scroll', onGuideScroll, { passive: true });
-    if (animated) gsap.delayedCall(0.5, () => updateGuide(true));
-    else updateGuide(true);
-  }
 
   /**
    * Hero branches and perched birds, laid out around the type and the sketch: one bird where the lens points (the
@@ -337,7 +368,7 @@ export function createDecor({ page, hero, main, getSections }) {
     let idleCall = null;
     let active = true;
     let flight = null;
-    let lx = 0, ly = 0, face = inward, tiltNow = 0;
+    let lx = 0, ly = 0, lsy = 0, face = inward, tiltNow = 0;
     const setRot = gsap.quickSetter(mover, 'rotation');
     const setFace = gsap.quickSetter(bird.el, 'scaleX');
 
@@ -470,10 +501,44 @@ export function createDecor({ page, hero, main, getSections }) {
       flight = gsap.to(mover, { motionPath: { path, type: 'cubic' }, duration: Math.min(2.2, 0.8 + dist / 900), ease: 'power1.inOut', onUpdate: steer, onComplete: land });
     }
 
+    /** Scroll-driven flight: puts the bird at (x, y) this frame, flapping and steering. */
+    function scrubTo(x, y) {
+      if (state !== 'flying') {
+        idleCall?.kill();
+        flight?.kill();
+        gsap.killTweensOf(mover);
+        state = 'flying';
+        flap.play(0);
+        lx = gsap.getProperty(mover, 'x'); ly = gsap.getProperty(mover, 'y'); lsy = window.scrollY;
+        gsap.set(mover, { autoAlpha: 1 });
+      }
+      // Position is written straight to the style as well: GSAP keeps the cached x/y but does not re-render this
+      // element's transform when it is set every frame from a ticker callback.
+      gsap.set(mover, { x, y });
+      // Steer by the motion seen on screen (the page scrolls under the bird), not by its page coordinates.
+      const sy = window.scrollY, dx = x - lx, dy = (y - sy) - (ly - lsy);
+      lx = x; ly = y; lsy = sy;
+      if (Math.abs(dx) > 0.3) face = dx > 0 ? 1 : -1;
+      const tilt = Math.max(-30, Math.min(30, Math.atan2(dy, Math.abs(dx) + 0.01) * 57.2958));
+      tiltNow += (tilt * face - tiltNow) * 0.15;
+      setFace(face);
+      mover.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) rotate(${tiltNow.toFixed(1)}deg)`;
+    }
+
+    /** Ends a scroll-driven flight on a perch: lands (squash, bounce) and starts idling, facing `faceTo`. */
+    function settleAt(x, y, faceTo) {
+      perchX = x; perchY = y; inward = faceTo;
+      gsap.set(mover, { x, y, autoAlpha: 1 });
+      mover.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+      if (state !== 'perched') land();
+    }
+
     return {
       perchNow,
       flyIn,
       flyTo,
+      scrubTo,
+      settleAt,
       onProgress(p) {
         if (state === 'hidden' && p > FLY_IN_AT) flyIn();
         else if ((state === 'perched' || state === 'flying') && p < FLY_AWAY_AT) flyAway();
@@ -538,6 +603,7 @@ export function createDecor({ page, hero, main, getSections }) {
       heroLayer.remove();
       heroFliers.remove();
       window.removeEventListener('scroll', onGuideScroll);
+      gsap.ticker.remove(guideTick);
       cancelAnimationFrame(guideRaf);
       guideLayer.remove();
       teardown();
