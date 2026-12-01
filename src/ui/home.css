@@ -61,11 +61,11 @@ body.is-home::after {
   background: var(--ink); border: 1px solid var(--ink); border-radius: 2px; text-decoration: none; cursor: pointer;
   transition: background-color .4s var(--ease), border-color .4s var(--ease); }
 .btn-paper:hover { background: #2a372e; }
-.link-quiet { color: var(--ink); font-size: 1.0625rem; text-decoration: underline; text-decoration-color: var(--contour);
+.link-quiet { display: inline-flex; align-items: center; min-height: 44px; color: var(--ink); font-size: 1.0625rem; text-decoration: underline; text-decoration-color: var(--contour);
   text-decoration-thickness: 1px; text-underline-offset: .3em; transition: text-decoration-color .4s var(--ease); }
 .link-quiet:hover { text-decoration-color: var(--ink); }
 
-.scroll-cue { position: absolute; left: 50%; bottom: 0; display: block; width: 44px; height: 112px; margin-left: -22px; padding: 6px 10px 0; color: var(--ink); opacity: .85; }
+.scroll-cue { position: absolute; left: calc(var(--gutter) - 10px); bottom: 0; display: block; width: 44px; height: 112px; padding: 6px 10px 0; color: var(--ink); opacity: .85; }
 .scroll-cue svg { display: block; width: 24px; height: 100px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
 .scroll-cue circle { fill: currentColor; stroke: none; }
 .scroll-cue:hover { opacity: 1; }
@@ -73,7 +73,7 @@ body.is-home::after {
 
 /* ---- Trails ---- */
 .trail-plates { margin-top: clamp(40px, 6vw, 72px); display: grid; gap: clamp(56px, 8vw, 96px); }
-.trail-plate { display: grid; grid-template-columns: minmax(0, 8fr) minmax(0, 4fr); grid-template-areas: "map label" "strip label"; gap: 16px clamp(20px, 3vw, 40px); align-items: start; }
+.trail-plate { display: grid; grid-template-columns: minmax(0, 8fr) minmax(0, 4fr); grid-template-areas: "map label" "map strip"; grid-template-rows: auto 1fr; gap: 16px clamp(20px, 3vw, 40px); align-items: start; }
 .plate-link { grid-area: map; display: block; text-decoration: none; color: inherit; }
 /* Door cue on the map: a typed tag that appears on hover/focus (always shown on touch). */
 .map-enter { position: absolute; right: 16px; bottom: 16px; padding: 8px 12px; font: 400 .875rem/1.2 var(--font-data); color: var(--ink); background: var(--paper); border: 1px solid var(--ink); border-radius: 2px; opacity: 0; transition: opacity .4s var(--ease); }
@@ -99,14 +99,15 @@ body.is-home::after {
 .specimen-row dd { color: var(--ink); }
 .specimen-enter { margin: 16px 0 14px; }
 /* The animals on the trail: small prints under the map, each opening the trail at its viewing spot. */
-.plate-species { grid-area: strip; display: flex; flex-wrap: wrap; gap: 4px 28px; }
+.plate-species { grid-area: strip; display: flex; flex-direction: column; gap: 4px; }
 .plate-sp-link { display: flex; align-items: center; gap: 12px; min-height: 52px; color: var(--ink); text-decoration: none; }
-.plate-sp-img { flex: none; width: 60px; height: 44px; object-fit: cover; border-radius: 2px; background: var(--contour); transition: opacity .4s var(--ease); }
+.plate-sp-img { flex: none; width: 72px; height: 52px; object-fit: cover; border-radius: 2px; background: var(--contour); transition: opacity .4s var(--ease); }
 .plate-sp-name { font: 400 .8125rem/1.35 var(--font-data); color: var(--graphite); transition: color .4s var(--ease); }
 .plate-sp-num { flex: none; width: 1.2em; font: 400 .8125rem/1 var(--font-data); color: var(--ink); text-align: right; }
 /* Station numbers on the map, matching the species list; a teal ring marks the hovered or focused species. */
-.map-num text { font: 400 44px var(--font-data); fill: var(--ink); stroke: #FFFDF5; stroke-width: 12px; paint-order: stroke; stroke-linejoin: round; }
-.map-ring { fill: none; stroke: var(--saira); stroke-width: 6; opacity: 0; transition: opacity .3s var(--ease); }
+.map-num text { font-family: var(--font-data); font-size: calc(var(--u, 3) * 16px); fill: var(--ink); stroke: #FFFDF5; stroke-width: calc(var(--u, 3) * 3.5px); paint-order: stroke; stroke-linejoin: round; }
+.map-todo circle { fill: #FFFDF5; stroke: var(--graphite); stroke-width: calc(var(--u, 3) * 1.2px); stroke-dasharray: calc(var(--u, 3) * 2.5px) calc(var(--u, 3) * 2px); r: calc(var(--u, 3) * 4.5px); }
+.map-ring { fill: none; stroke: var(--saira); stroke-width: calc(var(--u, 3) * 2px); r: calc(var(--u, 3) * 10px); opacity: 0; transition: opacity .3s var(--ease); }
 .map-num.is-on .map-ring { opacity: 1; }
 .plate-sp-link:hover .plate-sp-img { opacity: .9; }
 .plate-sp-link:hover .plate-sp-name { color: var(--ink); text-decoration: underline; text-decoration-color: var(--saira); text-underline-offset: .25em; }
@@ -125,8 +126,8 @@ body.is-home::after {
 /* Four photos: a notebook spread — the landscape lead and a tall print, then two prints set off-grid below. */
 .featured-list[data-count="4"] .shot:nth-child(1) { grid-column: 1 / span 7; }
 .featured-list[data-count="4"] .shot:nth-child(2) { grid-column: 9 / span 4; }
-.featured-list[data-count="4"] .shot:nth-child(3) { grid-column: 2 / span 4; margin-top: 0; }
-.featured-list[data-count="4"] .shot:nth-child(4) { grid-column: 7 / span 4; margin-top: clamp(0px, 9vw, 150px); }
+.featured-list[data-count="4"] .shot:nth-child(3) { grid-column: 1 / span 5; margin-top: 0; }
+.featured-list[data-count="4"] .shot:nth-child(4) { grid-column: 7 / span 4; margin-top: clamp(0px, 5vw, 80px); }
 .shot-btn { display: block; width: 100%; padding: 0; border: 0; background: var(--contour); cursor: zoom-in; border-radius: 2px; line-height: 0; }
 .shot-img { display: block; width: 100%; height: auto; border-radius: 2px; transition: opacity .5s var(--ease); }
 .shot-btn:hover .shot-img { opacity: .94; }
@@ -154,7 +155,7 @@ body.is-home::after {
 .site-footer { position: relative; z-index: 2; max-width: 1480px; margin: 0 auto; padding: 24px var(--gutter) 48px; }
 .site-footer p { padding-top: 20px; border-top: 1px solid var(--contour); font: 400 .8125rem/1.6 var(--font-data); color: var(--graphite); max-width: 70ch; }
 /* Follow links: a closing invitation at the end of the page (Fell, where the tiê lands) and quiet typed lines. */
-.follow-end { display: inline-block; margin-top: clamp(40px, 6vw, 72px); padding: 6px 0; font: 400 clamp(1.75rem, 1.3rem + 1.4vw, 2.6rem)/1.15 var(--font-display); color: var(--ink);
+.follow-end { display: inline-block; margin-top: clamp(36px, 5vw, 56px); padding: 6px 0; font: 400 clamp(1.5rem, 1.2rem + 1vw, 2.1rem)/1.15 var(--font-display); color: var(--ink);
   text-decoration: underline; text-decoration-color: var(--saira); text-decoration-thickness: 2px; text-underline-offset: .22em; }
 .follow-end:hover { color: var(--saira); }
 .featured-follow, .site-follow, .po-follow { font: 400 .875rem/1.5 var(--font-data); color: var(--graphite); }
@@ -179,7 +180,7 @@ body.is-home::after {
 
 /* ---- Tablet ---- */
 @media (max-width: 899px) {
-  .trail-plate { grid-template-columns: 1fr; grid-template-areas: "map" "label" "strip"; align-items: stretch; }
+  .trail-plate { grid-template-columns: 1fr; grid-template-areas: "map" "label" "strip"; grid-template-rows: auto; align-items: stretch; }
   .map-plate { aspect-ratio: 4 / 3; }
   .specimen-row { grid-template-columns: 6.5em 1fr; }
   .featured-list { grid-template-columns: 1fr; }

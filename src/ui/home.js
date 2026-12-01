@@ -178,21 +178,46 @@ function buildPlate(trail, birds, onSelect) {
     fetchJson(trail.topoPath).then((data) => {
       if (!data?.stations) return;
       svg.setAttribute('viewBox', data.viewBox);
-      real.forEach(({ index }, n) => {
-        const st = data.stations[index];
-        if (!st) return;
+      const vbW = Number(data.viewBox.split(/\s+/)[2]) || 2400;
+      const realIdx = new Map(real.map(({ index }, n) => [index, n]));
+      data.stations.forEach((st, index) => {
         const g = document.createElementNS(SVG_NS, 'g');
-        g.setAttribute('class', 'map-num');
         g.dataset.station = String(index);
+        if (!realIdx.has(index)) {
+          // Example stations without a real photo yet: their dot is drawn hollow ("a fotografar").
+          g.setAttribute('class', 'map-todo');
+          const c = document.createElementNS(SVG_NS, 'circle');
+          c.setAttribute('cx', st.x); c.setAttribute('cy', st.y); c.setAttribute('r', '13');
+          g.appendChild(c);
+          svg.appendChild(g);
+          return;
+        }
+        g.setAttribute('class', 'map-num');
         const ring = document.createElementNS(SVG_NS, 'circle');
         ring.setAttribute('class', 'map-ring');
         ring.setAttribute('cx', st.x); ring.setAttribute('cy', st.y); ring.setAttribute('r', '26');
         const tx = document.createElementNS(SVG_NS, 'text');
-        tx.setAttribute('x', st.x + 30); tx.setAttribute('y', st.y - 22);
-        tx.textContent = String(n + 1);
+        // Label on the side away from the stream that runs down the middle of the map.
+        const left = st.x > vbW / 2;
+        tx.dataset.x = st.x; tx.dataset.y = st.y; tx.dataset.side = left ? '-1' : '1';
+        tx.setAttribute('text-anchor', left ? 'end' : 'start');
+        tx.textContent = String(realIdx.get(index) + 1);
         g.append(ring, tx);
         svg.appendChild(g);
       });
+      // Numbers stay ~13 px on screen at any plate size (the SVG scales with the map).
+      const fit = () => {
+        const w = fig.clientWidth;
+        if (!w) return;
+        const u = vbW / w;
+        svg.style.setProperty('--u', String(u));
+        for (const tx of svg.querySelectorAll('.map-num text')) {
+          tx.setAttribute('x', Number(tx.dataset.x) + Number(tx.dataset.side) * u * 10);
+          tx.setAttribute('y', Number(tx.dataset.y) - u * 6);
+        }
+      };
+      fit();
+      new ResizeObserver(fit).observe(fig);
     });
     const ringOn = (e) => { const s = e.target.closest?.('.plate-sp-link')?.dataset.station; for (const g of svg.querySelectorAll('.map-num')) g.classList.toggle('is-on', g.dataset.station === s); };
     strip.addEventListener('pointerover', ringOn);
@@ -208,7 +233,8 @@ function buildPlate(trail, birds, onSelect) {
   const km = trail.lengthKm.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   for (const [k, v] of [
     ['length', t('home.trails.card.lengthValue', { km })],
-    ['species', t('home.trails.card.stationsValue', { total: birds.length, n })],
+    ['species', t('home.trails.card.speciesPhotographed', { n })],
+    ...(birds.length > n ? [['stops', t('home.trails.card.stopsValue', { total: birds.length, todo: birds.length - n })]] : []),
     ['region', t('home.trails.region')],
   ]) {
     const row = el('div', 'specimen-row');
@@ -315,7 +341,6 @@ function buildContact() {
   h2.id = 'contact-title';
   const list = el('ul', 'contact-list');
   for (const [key, href, text] of [
-    ['instagram', LINKS.instagram, t('home.contact.instagramHandle')],
     ['wikiaves', LINKS.wikiaves, t('home.contact.wikiavesNote')],
     ['email', LINKS.email, EMAIL],
   ]) {
