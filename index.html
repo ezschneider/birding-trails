@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Caderno de Trilhas · Ezequiel Schneider Reinholtz</title>
     <meta name="description" content="Diário de campo de Ezequiel Schneider Reinholtz: trilhas em 3D com os animais que fotografou na natureza." />
-    <meta name="theme-color" content="#16201A" />
+    <meta name="theme-color" content="#F2EEE4" />
     <link rel="icon" type="image/svg+xml" href="%BASE_URL%favicon.svg" />
     <meta property="og:type" content="website" />
     <meta property="og:locale" content="pt_BR" />
@@ -16,28 +16,6 @@
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="preload" as="font" type="font/woff2" crossorigin href="/node_modules/@fontsource/im-fell-english/files/im-fell-english-latin-400-normal.woff2" />
-    <script>
-      // Preload the hero image only on the landing route (the first paint of the page).
-      (function () {
-        var h = location.hash;
-        if (h && h !== '#' && h !== '#/') return;
-        var b = '%BASE_URL%brand/out/';
-        var portrait = matchMedia('(orientation: portrait)').matches;
-        var l = document.createElement('link');
-        l.rel = 'preload';
-        l.as = 'image';
-        l.type = 'image/avif';
-        if (portrait) {
-          l.imageSrcset = b + 'hero-bw-mobile-640.avif 640w, ' + b + 'hero-bw-mobile-876.avif 876w';
-          l.imageSizes = '100vw';
-        } else {
-          l.imageSrcset = b + 'hero-bw-1920-640.avif 640w, ' + b + 'hero-bw-1920-1280.avif 1280w, ' + b + 'hero-bw-1920-1920.avif 1920w';
-          l.imageSizes = '100vw';
-        }
-        l.fetchPriority = 'high';
-        document.head.appendChild(l);
-      })();
-    </script>
   </head>
   <body>
     <div id="app"></div>

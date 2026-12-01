@@ -15,7 +15,7 @@ export default {
       subtitle: 'Fotos de fauna feitas sem pressa, na mata e na beira dos rios. Escolha uma trilha e encontre cada animal no ambiente onde ele vive.',
       cta: 'Escolher uma trilha',
       secondary: 'Sobre mim',
-      imageAlt: 'Ezequiel fotografando com uma teleobjetiva em frente a uma cachoeira, em preto e branco.',
+      imageAlt: 'Desenho a traço e aquarela de Ezequiel fotografando aves com uma teleobjetiva, cercado de galhos e pássaros.',
       scrollCue: 'Rolar para as trilhas',
     },
     nav: { label: 'Seções da página' },

@@ -20,8 +20,6 @@ const LINKS = {
 };
 // Output sizes of scripts/thumbs.mjs for public/brand/* (never upscaled beyond the source width).
 const BRAND = {
-  hero: { width: 1920, height: 1096, widths: [640, 1280, 1920] },
-  heroMobile: { width: 876, height: 1096, widths: [640, 876] },
   about: { width: 960, height: 1200, widths: [640, 960] },
 };
 const EMAIL = 'ezequielschneiderr@gmail.com';
@@ -83,24 +81,11 @@ function anchorLink(className, text, target) {
 // --- Hero ------------------------------------------------------------------------------------------------------------
 function buildHero(trailsSection, aboutSection) {
   const hero = el('header', 'hero');
-  const hs = BRAND.hero;
-  const ms = BRAND.heroMobile;
-  const frame = el('div', 'hero-frame');
-  const pic = picture({
-    dir: 'brand/out/', name: 'hero-bw-1920', widths: hs.widths, sizes: '100vw', width: hs.width, height: hs.height,
-    alt: t('home.hero.imageAlt'), className: 'hero-img', priority: true,
-  });
-  // Portrait screens get the 4:5 crop (same markup the preload in index.html mirrors).
-  const portrait = (ext, type) => {
-    const s = el('source');
-    s.type = type;
-    s.media = '(orientation: portrait)';
-    s.srcset = ms.widths.map((w) => `${assetUrl(`brand/out/hero-bw-mobile-${w}.${ext}`)} ${w}w`).join(', ');
-    s.sizes = '100vw';
-    return s;
-  };
-  pic.prepend(portrait('avif', 'image/avif'), portrait('webp', 'image/webp'), portrait('jpg', 'image/jpeg'));
-  frame.appendChild(pic);
+  // Slot for the owner's ink sketch of himself photographing; the decor chunk (src/ui/decor) draws it in, together with
+  // the hero branches and birds, so the heavy path data stays out of the entry chunk.
+  const frame = el('div', 'hero-art');
+  frame.setAttribute('role', 'img');
+  frame.setAttribute('aria-label', t('home.hero.imageAlt'));
   const copy = el('div', 'hero-copy');
   const h1 = el('h1', 'hero-title');
   const [l1, l2] = t('home.hero.title').split('\n'); // i18n marks the preferred break with \n
@@ -124,7 +109,7 @@ function buildHero(trailsSection, aboutSection) {
   dot.setAttribute('cx', '12'); dot.setAttribute('cy', '112'); dot.setAttribute('r', '3');
   svg.append(path, dot);
   cue.appendChild(svg);
-  hero.append(frame, el('div', 'hero-scrim'), copy, cue);
+  hero.append(frame, copy, cue);
   return hero;
 }
 
@@ -331,7 +316,7 @@ export function showHome(root, onSelect) {
     smoothScroll = (el) => decor?.scrollTo(el) ?? false;
     decor.refresh();
     document.fonts?.ready.then(() => decor?.refresh());
-  }), { timeout: 2000 });
+  }), { timeout: 700 });
 
   function closePhoto() {
     if (!modal) return;

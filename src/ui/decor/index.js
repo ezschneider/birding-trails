@@ -6,6 +6,7 @@ import Lenis from 'lenis';
 import 'lenis/dist/lenis.css';
 import { growBranch, mulberry32 } from './branches.js';
 import { createBird, PIVOT } from './birds.js';
+import { buildPhotographer, animatePhotographer } from './photographer.js';
 
 gsap.registerPlugin(ScrollTrigger, DrawSVGPlugin, MotionPathPlugin);
 
@@ -52,6 +53,97 @@ export function createDecor({ page, hero, main, getSections }) {
     lenis.on('scroll', ScrollTrigger.update);
     gsap.ticker.add(lenisTick);
     gsap.ticker.lagSmoothing(0);
+  }
+
+  // Hero: the owner's sketch (drawn in once, then the camera loop runs only while the hero is on screen) and ink
+  // branches around the screen where birds land once the drawing is done.
+  const art = hero.querySelector('.hero-art');
+  const sketch = art ? buildPhotographer({ pending: animated }) : null;
+  if (sketch) art.appendChild(sketch);
+  const heroLayer = svgEl('svg', { class: 'hero-decor', 'aria-hidden': 'true' });
+  const heroFliers = document.createElement('div');
+  heroFliers.className = 'hero-fliers';
+  heroFliers.setAttribute('aria-hidden', 'true');
+  hero.prepend(heroLayer);
+  hero.append(heroFliers);
+  let heroCtx = null, heroBirds = [], heroDrawn = !animated;
+  let sketchAnim = null, heroIo = null;
+  if (sketch && animated) {
+    sketchAnim = animatePhotographer(sketch, gsap, { onDrawn: () => { heroDrawn = true; heroBirds.forEach((b, i) => b.arrive(i)); } });
+    heroIo = new IntersectionObserver(([e]) => {
+      if (e.isIntersecting) sketchAnim.resume(); else sketchAnim.pause();
+      for (const b of heroBirds) b.setActive(e.isIntersecting);
+    });
+    heroIo.observe(hero);
+  }
+
+  /**
+   * Hero branches and perched birds, laid out around the type and the sketch: one bird where the lens points (the
+   * subject being photographed), one above the backpack, one under the buttons, a hummingbird up in the corner.
+   */
+  function buildHeroScene() {
+    heroCtx?.revert();
+    heroLayer.textContent = '';
+    heroFliers.textContent = '';
+    heroBirds = [];
+    const W = hero.clientWidth, H = hero.clientHeight;
+    if (!W || !H) return;
+    heroLayer.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    const hr = hero.getBoundingClientRect();
+    const rel = (el) => { const r = el.getBoundingClientRect(); return { l: r.left - hr.left, t: r.top - hr.top, r: r.right - hr.left, b: r.bottom - hr.top }; };
+    const text = ['.hero-label', '.hero-title', '.hero-sub', '.hero-actions'].map((s) => hero.querySelector(s)).filter(Boolean).map(rel);
+    const tb = { l: Math.min(...text.map((r) => r.l)), t: Math.min(...text.map((r) => r.t)), r: Math.max(...text.map((r) => r.r)), b: Math.max(...text.map((r) => r.b)) };
+    const ar = rel(art);
+    const s = Math.min((ar.r - ar.l) / 537, (ar.b - ar.t) / 429);
+    const dl = ar.r - 537 * s, dt = ar.b - 429 * s; // drawn box of the sketch (xMaxYMax meet)
+    const mobile = W < 600 || tb.t > dt + 200 * s; // stacked layout: sketch above the type
+    const specs = [];
+    if (mobile) {
+      specs.push({ side: 'right', tipY: Math.max(34, dt - 6), tipU: Math.min(120, W * 0.3), species: 'saira', bw: 40 });
+      specs.push({ side: 'left', tipY: Math.max(30, dt + 10), tipU: Math.min(70, W * 0.18), species: null });
+      if (H - tb.b > 90) specs.push({ side: 'left', tipY: H - 64, tipU: Math.min(150, W * 0.4), species: 'sabia', bw: 40 });
+    } else {
+      // Where the lens points: up and to the left of the hood, kept above the type.
+      const lx = dl + 12 * s, ly = dt + 30 * s;
+      const tipU = Math.max(160, Math.min(lx - 150 * s, tb.r + 20));
+      const tipY = Math.max(64, Math.min(ly - 70 * s, tb.t - 120));
+      if (tipY > 50) specs.push({ side: 'left', tipY, tipU, species: 'tucano', bw: Math.round(Math.min(92, Math.max(64, 60 * s))) });
+      specs.push({ side: 'right', tipY: dt + 150 * s, tipU: Math.min(W - (dl + 400 * s), 300), species: 'saira', bw: 58 });
+      if (dt > 150) specs.push({ side: 'right', tipY: Math.max(56, dt * 0.45), tipU: Math.min(W - (dl + 300 * s), 200), species: 'beija', bw: 40 });
+      if (H - tb.b > 120) specs.push({ side: 'left', tipY: H - 70, tipU: Math.min(190, tb.l + 120), species: 'sabia', bw: 56 });
+    }
+
+    heroCtx = gsap.context(() => {
+      specs.forEach((sp, i) => {
+        const rnd = mulberry32(4401 + i * 131);
+        const g = sp.tipU + 60;
+        const startY = sp.tipY + 46 + rnd() * 24;
+        // Twigs stay short (<= ~110 px) however long the bough is, so they never reach the type.
+        const twigScale = Math.min(mobile ? 0.35 : 0.55, 110 / (g * 0.7 + 30));
+        const b = growBranch({ rnd, g, startY, tipY: sp.tipY, tipU: sp.tipU, bw: sp.bw ?? 40, twigScale, reach: 8, leafScale: mobile ? 0.6 : 0.9 });
+        const outer = svgEl('g', sp.side === 'right' ? { transform: `translate(${W} 0) scale(-1 1)` } : {}, heroLayer);
+        const inner = svgEl('g', { class: 'bough' }, outer);
+        const main = svgEl('path', { class: 'br', d: b.main, 'stroke-width': 2 }, inner);
+        const twigs = b.twigs.map((t) => svgEl('path', { class: 'br', d: t.d, 'stroke-width': t.width }, inner));
+        const leaves = b.leaves.map((l) => {
+          const lg = svgEl('g', { transform: `translate(${l.u.toFixed(1)} ${l.y.toFixed(1)}) rotate(${(l.rot * 57.2958).toFixed(0)}) scale(${(l.s / 15).toFixed(2)})` }, inner);
+          return svgEl('path', { class: 'leaf', d: LEAF }, lg);
+        });
+        if (animated && !heroDrawn) {
+          const at = 0.5 + i * 0.18;
+          gsap.fromTo(main, { drawSVG: '0%' }, { drawSVG: '100%', duration: 0.9, ease: 'power1.inOut', delay: at });
+          if (twigs.length) gsap.fromTo(twigs, { drawSVG: '0%' }, { drawSVG: '100%', duration: 0.4, stagger: 0.06, delay: at + 0.35 });
+          if (leaves.length) gsap.fromTo(leaves, { scale: 0, opacity: 0, transformOrigin: '0px 0px' }, { scale: 1, opacity: 1, duration: 0.3, ease: 'back.out(2.4)', stagger: { amount: 0.5 }, delay: at + 0.6 });
+        }
+        if (!sp.species) return;
+        const perchX = sp.side === 'left' ? sp.tipU : W - sp.tipU;
+        const bough = { el: inner, origin: `0 ${startY.toFixed(1)}`, side: sp.side };
+        const from = () => ({ x: sp.side === 'left' ? -120 : W + 120, y: -90 - i * 30 });
+        const bird = makeBird({ species: sp.species, bw: sp.bw, side: sp.side, perchX, perchY: sp.tipY, W, bough, container: heroFliers, from });
+        heroBirds.push({ ...bird, arrive: (k) => gsap.delayedCall(0.2 + k * 0.7, bird.flyIn) });
+        if (heroDrawn) bird.perchNow();
+      });
+    }, heroLayer);
   }
 
   let ctx = null;
@@ -167,12 +259,12 @@ export function createDecor({ page, hero, main, getSections }) {
   }
 
   /** One bird's flight / landing / idle state machine. */
-  function makeBird({ species, bw, side, perchX, perchY, W, bough, scrollTop0 }) {
+  function makeBird({ species, bw, side, perchX, perchY, W, bough, scrollTop0, container = fliers, from = null }) {
     const bird = createBird(species, bw);
     const mover = document.createElement('div');
     mover.className = 'decor-mover';
     mover.appendChild(bird.el);
-    fliers.appendChild(mover);
+    container.appendChild(mover);
     const inward = side === 'left' ? 1 : -1;
     gsap.set(bird.el, { transformOrigin: `${bird.feet.x}px ${bird.feet.y}px`, scaleX: inward });
     gsap.set([bird.wings.up, bird.wings.mid, bird.wings.down], { autoAlpha: 0 });
@@ -212,9 +304,16 @@ export function createDecor({ page, hero, main, getSections }) {
     }
 
     function makeFlight() {
-      const sy = scrollTop0() - 160;
-      const sx = side === 'left' ? W * 0.36 : W * 0.64;
-      const path = [
+      const start = from?.();
+      const sy = start ? start.y : scrollTop0() - 160;
+      const sx = start ? start.x : side === 'left' ? W * 0.36 : W * 0.64;
+      // Section birds dive in from above the viewport; hero birds come in from off-screen at the side.
+      const path = start ? [
+        { x: sx, y: sy },
+        { x: (sx + perchX) / 2, y: Math.min(sy, perchY) + 40 },
+        { x: perchX + inward * 160, y: perchY + 60 },
+        { x: perchX, y: perchY },
+      ] : [
         { x: sx, y: sy },
         { x: sx - inward * 40, y: perchY + 260 },
         { x: perchX + inward * 220, y: perchY + 90 },
@@ -287,6 +386,7 @@ export function createDecor({ page, hero, main, getSections }) {
 
     return {
       perchNow,
+      flyIn,
       onProgress(p) {
         if (state === 'hidden' && p > FLY_IN_AT) flyIn();
         else if ((state === 'perched' || state === 'flying') && p < FLY_AWAY_AT) flyAway();
@@ -311,9 +411,13 @@ export function createDecor({ page, hero, main, getSections }) {
 
   const seekAll = (p) => { for (const s of seekers) s(p); };
   // Rebuild when the page height changes (featured photos and images arrive late) or the viewport resizes.
+  let heroSize = '';
   function schedule() {
     clearTimeout(timer);
     timer = setTimeout(() => {
+      // The hero scene is rebuilt only when the hero itself changes size (not when the page below it grows).
+      const hs = `${hero.clientWidth}x${hero.clientHeight}`;
+      if (hs !== heroSize) { heroSize = hs; buildHeroScene(); }
       build();
       if (frozen) seekAll(parseFloat(dbg[1]));
       ScrollTrigger.refresh();
@@ -332,14 +436,19 @@ export function createDecor({ page, hero, main, getSections }) {
       lenis.scrollTo(el, { duration: 1.3, onComplete: () => el.focus({ preventScroll: true }) });
       return true;
     },
-    pause() { lenis?.stop(); },
-    resume() { lenis?.start(); },
+    pause() { lenis?.stop(); sketchAnim?.pause(); },
+    resume() { lenis?.start(); sketchAnim?.resume(); },
     dispose() {
       clearTimeout(timer);
       ro.disconnect();
       window.removeEventListener('resize', schedule);
       delete window.__decorSeek;
       window.__decorReady = false;
+      heroIo?.disconnect();
+      sketchAnim?.dispose();
+      heroCtx?.revert();
+      heroLayer.remove();
+      heroFliers.remove();
       teardown();
       if (lenis) { gsap.ticker.remove(lenisTick); lenis.destroy(); }
       layer.remove();
