@@ -12,7 +12,7 @@ export default {
     hero: {
       title: 'O que a natureza mostra\na quem espera', // \n marks the preferred line break
       subtitle: 'Fotos de fauna feitas sem pressa, na mata e na beira dos rios. Escolha uma trilha e encontre cada animal no ambiente onde ele vive.',
-      cta: 'Escolher uma trilha',
+      cta: 'Ver as trilhas',
       secondary: 'Sobre mim',
       imageAlt: 'Desenho a traço e aquarela de Ezequiel fotografando aves com uma teleobjetiva, cercado de galhos e pássaros.',
       scrollCue: 'Rolar para as trilhas',
@@ -48,13 +48,11 @@ export default {
     about: {
       title: 'Sobre mim',
       body: 'Sou Ezequiel, cientista de dados de profissão e fotógrafo de natureza por hobby, em Domingos Martins, ES. A fotografia é o meu jeito de desligar: sair cedo, ficar em silêncio e esperar um canto virar foto. Ainda estou começando — este site é o meu caderno de campo, e cada trilha reúne os bichos que encontrei em um bioma.',
-      gear: 'Equipamento: Sony α6700 + FE 200–⁠600 mm f/5.6–⁠6.3 G OSS',
+      gear: 'Equipamento: Sony α6700 + FE 200–⁠600 mm f/5.6–⁠6.3 G OSS', // no-break: the lens spec never splits
       imageAlt: 'Retrato de Ezequiel em uma serra, com a teleobjetiva nas mãos.',
     },
     follow: {
-      featured: 'Mais fotos no Instagram: @ezschwildlife',
       print: 'Mais fotos: @ezschwildlife',
-      footer: 'Siga o caderno: @ezschwildlife',
       end: 'Siga o caderno no Instagram',
     },
     contact: {

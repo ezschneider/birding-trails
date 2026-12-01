@@ -99,10 +99,15 @@ body.is-home::after {
 .specimen-row dd { color: var(--ink); }
 .specimen-enter { margin: 16px 0 14px; }
 /* The animals on the trail: small prints under the map, each opening the trail at its viewing spot. */
-.plate-species { grid-area: strip; display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 4px 20px; }
+.plate-species { grid-area: strip; display: flex; flex-wrap: wrap; gap: 4px 28px; }
 .plate-sp-link { display: flex; align-items: center; gap: 12px; min-height: 52px; color: var(--ink); text-decoration: none; }
 .plate-sp-img { flex: none; width: 60px; height: 44px; object-fit: cover; border-radius: 2px; background: var(--contour); transition: opacity .4s var(--ease); }
 .plate-sp-name { font: 400 .8125rem/1.35 var(--font-data); color: var(--graphite); transition: color .4s var(--ease); }
+.plate-sp-num { flex: none; width: 1.2em; font: 400 .8125rem/1 var(--font-data); color: var(--ink); text-align: right; }
+/* Station numbers on the map, matching the species list; a teal ring marks the hovered or focused species. */
+.map-num text { font: 400 44px var(--font-data); fill: var(--ink); stroke: #FFFDF5; stroke-width: 12px; paint-order: stroke; stroke-linejoin: round; }
+.map-ring { fill: none; stroke: var(--saira); stroke-width: 6; opacity: 0; transition: opacity .3s var(--ease); }
+.map-num.is-on .map-ring { opacity: 1; }
 .plate-sp-link:hover .plate-sp-img { opacity: .9; }
 .plate-sp-link:hover .plate-sp-name { color: var(--ink); text-decoration: underline; text-decoration-color: var(--saira); text-underline-offset: .25em; }
 .specimen-note { margin: -8px 0 20px; font: 400 .8125rem/1.5 var(--font-data); color: var(--graphite); }

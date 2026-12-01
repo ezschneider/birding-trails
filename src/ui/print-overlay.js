@@ -16,12 +16,18 @@ export function el(tag, className, text) {
   return n;
 }
 
+/** Typesets a raw EXIF lens name: "FE 200-600mm F5.6-6.3 G OSS" → "FE 200–600 mm f/5.6–6.3 G OSS". */
+function prettyLens(s) {
+  if (!s) return s;
+  return s.replace(/(\d+)-(\d+)\s*mm/i, '$1–$2 mm').replace(/\bF(\d+(?:\.\d+)?)-(\d+(?:\.\d+)?)/, 'f/$1–$2');
+}
+
 /** Gallery-label rows: camera data, then date and place. Empty values are skipped. */
 function printRows(b) {
   const c = b.camera ?? {};
   const date = b.date ? formatDate(b.date) : c.dateTaken ? formatDate(c.dateTaken) : '';
   return [
-    ['camera', c.camera], ['lens', c.lens], ['focalLength', c.focalLength], ['aperture', c.aperture],
+    ['camera', c.camera], ['lens', prettyLens(c.lens)], ['focalLength', c.focalLength], ['aperture', c.aperture],
     ['shutter', c.shutter], ['iso', c.iso?.replace(/^ISO\s*/i, '')], ['date', date], ['place', b.location],
   ].filter(([, v]) => v);
 }

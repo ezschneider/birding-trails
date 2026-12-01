@@ -155,6 +155,10 @@ export function createDecor({ page, hero, main, getSections }) {
     const pr = page.getBoundingClientRect();
     anchors = targets.map((el, i) => (i ? Math.max(0, el.getBoundingClientRect().top - pr.top - window.innerHeight * 0.45) : 0));
     for (let i = 1; i < anchors.length; i++) anchors[i] = Math.max(anchors[i], anchors[i - 1] + 1);
+    // The last perches must be reachable: squeeze anchors past the end of the page into the final stretch of scroll.
+    const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+    for (let i = anchors.length - 1, lim = maxScroll; i > 0; i--, lim -= 24) anchors[i] = Math.min(anchors[i], lim);
+    for (let i = 1; i < anchors.length; i++) anchors[i] = Math.max(anchors[i], anchors[i - 1] + 1);
     drawTwigs();
     twigOn = -2;
   }
@@ -178,16 +182,6 @@ export function createDecor({ page, hero, main, getSections }) {
 
   // A tiê does not hover: when the scroll rests mid-flight for a moment, the bird finishes the hop on its own to the
   // nearest perch, and picks the scroll-driven flight up again as soon as the page moves.
-  /** A resting perch must hold the whole bird on screen; otherwise take the visible perch nearest mid-screen. */
-  function visiblePerch(k, sy) {
-    const top = sy + guide.bw * 0.85 + 4, bottom = sy + window.innerHeight - 8;
-    const inView = (p) => p.y > top && p.y < bottom;
-    if (inView(perches[k])) return k;
-    const mid = sy + window.innerHeight * 0.45;
-    let best = k, bestD = Infinity;
-    perches.forEach((p, i) => { const d = Math.abs(p.y - mid); if (inView(p) && d < bestD) { best = i; bestD = d; } });
-    return best;
-  }
   /** Only the twig the bird is standing on is drawn, so the device never repeats like a stamp. */
   let twigOn = -2;
   function showTwig(k) {
@@ -207,14 +201,14 @@ export function createDecor({ page, hero, main, getSections }) {
       if (parkK < 0) { const mid = sy + window.innerHeight * 0.45; parkK = tg.pair.reduce((a, b) => (Math.abs(perches[b].y - mid) < Math.abs(perches[a].y - mid) ? b : a)); }
       tg = { ...perches[parkK], fly: false, k: parkK };
     }
-    if (!tg.fly) {
-      const k = visiblePerch(tg.k, sy);
-      if (k !== tg.k) tg = { ...perches[k], fly: false, k };
-    }
     if (!animated) { guide.flyTo(tg.x, tg.y, -1); showTwig(tg.k); return; }
     if (!cur) cur = { x: -90, y: -60 };
-    cur.x += (tg.x - cur.x) * 0.09;
-    cur.y += (tg.y - cur.y) * 0.09;
+    // Glide, never dart: ease toward the target with a capped speed (~420 px/s). The bird may fall behind a fast
+    // scroll and leave the screen for a moment; it always comes back and lands on the right perch.
+    const dx = (tg.x - cur.x) * 0.07, dy = (tg.y - cur.y) * 0.07, cap = 7 * gsap.ticker.deltaRatio(60);
+    const len = Math.hypot(dx, dy), k = len > cap ? cap / len : 1;
+    cur.x += dx * k;
+    cur.y += dy * k;
     const moving = Math.hypot(tg.x - cur.x, tg.y - cur.y) > 0.8;
     showTwig(tg.fly ? -1 : tg.k); // the twig grows as soon as the bird heads for it
     if (tg.fly || moving) { settled = false; guide.scrubTo(cur.x, cur.y); }

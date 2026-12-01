@@ -99,6 +99,7 @@ function buildHero(trailsSection, aboutSection) {
 
   // Scroll cue: a thin hand-drawn contour line, not an arrow.
   const cue = anchorLink('scroll-cue', '', trailsSection);
+  cue.tabIndex = -1; // the hero button already goes there; one tab stop is enough
   cue.setAttribute('aria-label', t('home.hero.scrollCue'));
   const svg = document.createElementNS(SVG_NS, 'svg');
   svg.setAttribute('viewBox', '0 0 24 120');
@@ -153,10 +154,11 @@ function buildPlate(trail, birds, onSelect) {
   const real = birds.map((bird, index) => ({ bird, index })).filter(({ bird }) => bird.model);
   const strip = el('ul', 'plate-species');
   strip.setAttribute('aria-label', t('home.trails.speciesStrip', { name }));
-  for (const { bird, index } of real) {
+  real.forEach(({ bird, index }, n) => {
     const li = el('li', 'plate-sp');
     const a = el('a', 'plate-sp-link');
     a.href = `#/${trail.id}?station=${index + 1}`;
+    a.dataset.station = String(index);
     a.setAttribute('aria-label', t('home.trails.meet', { name: bird.commonName }));
     a.addEventListener('click', (e) => { e.preventDefault(); onSelect(trail.id, index + 1); });
     const im = el('img', 'plate-sp-img');
@@ -164,11 +166,40 @@ function buildPlate(trail, birds, onSelect) {
     im.alt = '';
     im.loading = 'lazy';
     im.decoding = 'async';
-    a.append(im, el('span', 'plate-sp-name', bird.commonName));
+    // Numbered like its station dot on the map; hyphens in compound names never break (Saíra-sete-cores).
+    a.append(im, el('span', 'plate-sp-num', String(n + 1)), el('span', 'plate-sp-name', bird.commonName.replace(/-/g, '‑')));
     li.appendChild(a);
     strip.appendChild(li);
-  }
+  });
   if (real.length) strip.classList.add('has-items');
+  // Station numbers on the map (positions from topo-path.json, same space as topo.webp); hovering or focusing a
+  // species rings its station.
+  if (trail.topoPath && real.length) {
+    fetchJson(trail.topoPath).then((data) => {
+      if (!data?.stations) return;
+      svg.setAttribute('viewBox', data.viewBox);
+      real.forEach(({ index }, n) => {
+        const st = data.stations[index];
+        if (!st) return;
+        const g = document.createElementNS(SVG_NS, 'g');
+        g.setAttribute('class', 'map-num');
+        g.dataset.station = String(index);
+        const ring = document.createElementNS(SVG_NS, 'circle');
+        ring.setAttribute('class', 'map-ring');
+        ring.setAttribute('cx', st.x); ring.setAttribute('cy', st.y); ring.setAttribute('r', '26');
+        const tx = document.createElementNS(SVG_NS, 'text');
+        tx.setAttribute('x', st.x + 30); tx.setAttribute('y', st.y - 22);
+        tx.textContent = String(n + 1);
+        g.append(ring, tx);
+        svg.appendChild(g);
+      });
+    });
+    const ringOn = (e) => { const s = e.target.closest?.('.plate-sp-link')?.dataset.station; for (const g of svg.querySelectorAll('.map-num')) g.classList.toggle('is-on', g.dataset.station === s); };
+    strip.addEventListener('pointerover', ringOn);
+    strip.addEventListener('focusin', ringOn);
+    strip.addEventListener('pointerleave', () => svg.querySelectorAll('.map-num').forEach((g) => g.classList.remove('is-on')));
+    strip.addEventListener('focusout', () => svg.querySelectorAll('.map-num').forEach((g) => g.classList.remove('is-on')));
+  }
 
   const label = el('div', 'specimen');
   label.append(el('h3', 'specimen-name', name));
@@ -240,7 +271,7 @@ function buildFeatured(items, openPhoto) {
     fig.style.setProperty('--i', String(i));
     list.appendChild(fig);
   });
-  section.append(h2, list, followLink('featured-follow', t('home.follow.featured')));
+  section.append(h2, list);
   return section;
 }
 
@@ -331,7 +362,6 @@ export function showHome(root, onSelect) {
   const contact = buildContact();
   const footer = el('footer', 'site-footer');
   footer.appendChild(el('p', '', t('home.footer.credits')));
-  footer.appendChild(followLink('site-follow', t('home.follow.footer')));
   const hero = buildHero(trailsSection, about);
   main.append(trailsSection, about, contact);
   page.append(hero, main, footer);
