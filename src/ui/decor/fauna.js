@@ -20,8 +20,8 @@ export const FAUNA = {
   quati: { model: 'quati', faces: -1, a: 0.86, c: { tail: '#C49A6C', ring: '#5A4030', head: '#7A5F47', body: '#9A6B43' } },
   // Tatu-galinha (Dasypus novemcinctus).
   tatu: { model: 'tatu', faces: -1, a: 0.86, c: { shell: '#C4A894', head: '#D6BBA8', body: '#D1B5A2' } },
-  // Teiú (Salvator merianae): grey-olive with gold spots along the back and gold tail bands (invisible regions).
-  teiu: { model: 'teiu', faces: -1, a: 0.82, c: { head: '#8C8C7A', body: '#7A7A68', tail: '#727262', spots: '#D9A23A', band: '#D9A23A' } },
+  // Teiú (Salvator merianae): dark with gold spots along the back and gold tail bands (invisible regions).
+  teiu: { model: 'teiu', faces: -1, a: 0.82, c: { head: '#4C4840', body: '#403C36', tail: '#3D3A35', spots: '#D9A23A', band: '#D9A23A' } },
   // Veado-catingueiro (Mazama gouazoubira): warm brown, pale belly.
   veado: { model: 'veado', faces: 1, a: 0.86, c: { antler: '#C9B08A', head: '#D19A5E', body: '#D19A5E', belly: '#F0E2CB' } },
 };

@@ -7,7 +7,7 @@ import 'lenis/dist/lenis.css';
 import { growBranch, mulberry32 } from './branches.js';
 import { createBird, createButterfly } from './birds.js';
 import { createAnimal, idleAnimal } from './fauna.js';
-import { heroLand as heroLand_, heroBoughs, heroUnit, HUMMER } from './hero-land.js';
+import { heroLand as heroLand_, heroBoughs, heroUnit, heroStage, HUMMER } from './hero-land.js';
 import { buildPhotographer, animatePhotographer } from './photographer.js';
 import { buildAboutSketch } from './about-sketch.js';
 
@@ -295,8 +295,8 @@ export function createDecor({ page, hero, main, getSections }) {
   /** A butterfly wandering in the open paper above the type, between the toucan and the sketch. */
   function butterflies(W, H, tb, dl, dt, s, mobile) {
     const spots = mobile
-      ? [{ x: W * 0.82, y: Math.max(40, dt + 40), c: { upper: '#3C8FC7', lower: '#2E6FA8' } }]
-      : [{ x: W * 0.515, y: H * 0.14, c: { upper: '#3C9BE0', lower: '#2C7FC2' } }];
+      ? [{ x: W * 0.46, y: Math.max(36, dt - 14), c: { upper: '#3C8FC7', lower: '#2E6FA8' } }]
+      : [{ x: heroStage(W, tb.l, dl).X(0.515), y: H * 0.14, c: { upper: '#3C9BE0', lower: '#2C7FC2' } }];
     spots.forEach((sp, i) => {
       const fly = createButterfly(mobile ? 34 : 50, sp.c);
       const mover = document.createElement('div');
@@ -321,23 +321,28 @@ export function createDecor({ page, hero, main, getSections }) {
    * Desktop boughs after the reference: the thick left bough (sloth near the edge, toucan at the tip) and the slender
    * right stem (saíra at the tip, heliconia spikes with the hummingbird hovering by them), plus the butterfly's trail.
    */
-  function desktopBoughs(W, H) {
-    const U = (p) => p * 794 * heroUnit(W, H);
-    const pop = (nodes, delay) => {
-      if (!animated || heroDrawn || !nodes.length) return;
-      gsap.fromTo(nodes, { scale: 0, opacity: 0, transformOrigin: '50% 50%' }, { scale: 1, opacity: 1, duration: 0.35, ease: 'back.out(2)', stagger: { amount: 0.6 }, delay });
-    };
-    svgEl('path', { class: 'hb-trail', d: `M${0.512 * W} ${0.16 * H}C${0.5 * W} ${0.2 * H} ${0.47 * W} ${0.19 * H} ${0.478 * W} ${0.225 * H}c4 6 14 2 10 -4` }, heroLayer);
-    heroBoughs({ W, H }).forEach((b, i) => {
+  function desktopBoughs(W, H, text, art) {
+    const U = (p) => p * 794 * heroUnit(W, H, art.s);
+    const { X } = heroStage(W, text.l, art.l);
+    svgEl('path', { class: 'hb-trail', d: `M${X(0.512)} ${0.16 * H}C${X(0.5)} ${0.2 * H} ${X(0.47)} ${0.19 * H} ${X(0.478)} ${0.225 * H}c4 6 14 2 10 -4` }, heroLayer);
+    heroBoughs({ W, H, text, art }).forEach((b, i) => {
       const g = svgEl('g', { class: 'bough hb' }, heroLayer);
       g.innerHTML = b.markup;
       const main = svgEl('path', { d: b.main, fill: 'none', stroke: 'none' }, g);
-      const lines = g.querySelectorAll('.hb-bark-edge, .hb-bark, .hb-stem-edge, .hb-stem');
       const at = 0.5 + i * 0.25;
-      if (animated && !heroDrawn) gsap.fromTo(lines, { drawSVG: '0%' }, { drawSVG: '100%', duration: 1, ease: 'power1.inOut', delay: at });
-      pop([...g.querySelectorAll('.hb-leaf, .hb-leaf2')], at + 0.6);
-      pop([...g.querySelectorAll('.hb-flower, .hb-flower-tip')], at + 1);
-      if (animated && !heroDrawn) gsap.fromTo(g.querySelectorAll('.hb-petiole, .hl-vein'), { opacity: 0 }, { opacity: 1, duration: 0.6, delay: at + 0.6 });
+      if (animated && !heroDrawn) {
+        // The tapered wood grows from its base (left edge / right edge) by a clip; twigs and tendrils draw on after.
+        const wood = g.querySelector('.hb-wood');
+        gsap.fromTo(wood, { clipPath: b.id === 'left' ? 'inset(0 100% 0 0)' : 'inset(0 0 0 100%)' }, { clipPath: 'inset(0 0% 0 0%)', duration: 1.1, ease: 'power1.inOut', delay: at, clearProps: 'clipPath' });
+        gsap.fromTo(g.querySelectorAll('.hb-twig'), { drawSVG: '0%' }, { drawSVG: '100%', duration: 0.6, stagger: 0.12, delay: at + 0.7 });
+        // Leaves (with their stalks and veins) unfold along the bough, base to tip.
+        const leafs = [...g.querySelectorAll('.hb-leaf, .hb-leaf2')];
+        if (b.id === 'right') leafs.reverse();
+        gsap.fromTo(leafs, { scale: 0, opacity: 0, transformOrigin: '0% 50%' }, { scale: 1, opacity: 1, duration: 0.35, ease: 'back.out(1.8)', stagger: { amount: 1 }, delay: at + 0.5 });
+        gsap.fromTo(g.querySelectorAll('.hb-petiole, .hl-vein'), { opacity: 0 }, { opacity: 1, duration: 0.6, delay: at + 1.2 });
+        // The heliconia opens last, just before the birds arrive.
+        gsap.fromTo(g.querySelectorAll('.hb-flower, .hb-flower-tip'), { scale: 0, opacity: 0, transformOrigin: '0% 50%' }, { scale: 1, opacity: 1, duration: 0.4, ease: 'back.out(2)', stagger: 0.08, delay: at + 1.5 });
+      }
       const bough = { el: g, origin: `${b.base[0]} ${b.base[1]}`, side: b.id };
       const from = () => ({ x: b.id === 'left' ? -120 : W + 120, y: -90 - i * 30 });
       const perch = (species, bw, x, y) => {
@@ -346,15 +351,27 @@ export function createDecor({ page, hero, main, getSections }) {
         if (heroDrawn) bird.perchNow();
       };
       if (b.id === 'left') {
-        // Sloth hanging near the edge, its hands along the bough's slope; its body kept left of the type.
-        const L = main.getTotalLength(), p0 = main.getPointAtLength(L * 0.045), p1 = main.getPointAtLength(L * 0.065);
+        // Sloth hanging near the edge, whole body on screen, its hands along the bough's slope; it ends above the
+        // headline (or left of it).
+        const tr = hero.querySelector('.hero-title')?.getBoundingClientRect(), hr0 = hero.getBoundingClientRect();
+        const titleTop = tr ? tr.top - hr0.top : H, titleL = tr ? tr.left - hr0.left : W;
+        const L = main.getTotalLength();
+        let h = U(0.17), p0 = null, p1 = null;
+        for (let pass = 0; pass < 2; pass++) {
+          const hx = 8 + 0.36 * h * 1.17; // hands sit 36 % into the drawing's width
+          let s = 0;
+          while (s < L && main.getPointAtLength(s).x < hx) s += 2;
+          p0 = main.getPointAtLength(s); p1 = main.getPointAtLength(Math.min(L, s + 12));
+          const room = titleTop - 14 - p0.y;
+          if (hx + 0.64 * h * 1.17 > titleL - 10 && room < 0.9 * h) h = Math.max(U(0.09), room / 0.9);
+        }
         const ang = Math.atan2(p1.y - p0.y, p1.x - p0.x) * 57.2958;
-        const a = heroAnimal({ k: 'preguica', x: p0.x, y: p0.y + 2, h: Math.min(U(0.15), (hero.querySelector('.hero-title')?.getBoundingClientRect().left ?? 200) * 0.82), kind: 'hang', d: 1 }, 0, ang + 17.7);
+        const a = heroAnimal({ k: 'preguica', x: p0.x, y: p0.y + 1, h, kind: 'hang', d: 1 }, 0, ang + 17.7);
         a.branch?.remove();
         perch('tucano', Math.round(U(0.12)), b.tip[0] - 0.012 * W, b.tip[1] + 1);
       } else {
         perch('saira', Math.round(U(0.07)), b.tip[0] + 0.012 * W, b.tip[1] + 1);
-        perch('beija', Math.round(U(0.085)), HUMMER.x * W, HUMMER.y * H);
+        perch('beija', Math.round(U(0.085)), X(HUMMER.x), HUMMER.y * H);
       }
     });
   }
@@ -382,7 +399,7 @@ export function createDecor({ page, hero, main, getSections }) {
     const specs = [];
     if (mobile) {
       specs.push({ side: 'right', tipY: Math.max(34, dt - 6), tipU: Math.min(120, W * 0.3), species: 'sanhaco', bw: 40 });
-      specs.push({ side: 'left', tipY: Math.max(30, dt + 10), tipU: Math.min(70, W * 0.18), species: null });
+      specs.push({ side: 'left', tipY: Math.max(24, dt - 26), tipU: Math.min(70, W * 0.18), species: null }); // above the lens
       if (H - tb.b > 90) specs.push({ side: 'left', tipY: H - 64, tipU: Math.min(150, W * 0.4), species: 'canario', bw: 40 });
     }
     // Desktop: the two painted boughs of the reference come from hero-land.js (desktopBoughs below).
@@ -394,9 +411,12 @@ export function createDecor({ page, hero, main, getSections }) {
       butterflies(W, H, tb, dl, dt, s, mobile);
       const land = heroLand_({ W, H, text: textBox, art: { l: dl, t: dt, s }, mobile });
       heroLand.innerHTML = land.markup;
-      if (animated && !heroDrawn) gsap.fromTo(heroLand, { opacity: 0 }, { opacity: 1, duration: 1.4, delay: 1.6, ease: 'sine.out' });
+      // The ground fades in early, so the figure is drawn onto a landscape rather than pasted over it.
+      if (animated && !heroDrawn) gsap.fromTo(heroLand, { opacity: 0 }, { opacity: 1, duration: 1.2, delay: 0.2, ease: 'sine.out' });
+      if (land.markup) hero.classList.add('has-land'); // the landscape replaces the scroll cue
+      else hero.classList.remove('has-land');
       land.cast.forEach((c, k) => heroAnimal(c, k));
-      if (!mobile) desktopBoughs(W, H);
+      if (!mobile) desktopBoughs(W, H, textBox, { l: dl, t: dt, s });
       specs.forEach((sp, i) => {
         const rnd = mulberry32(4401 + i * 131);
         const g = sp.tipU + 60;
@@ -797,6 +817,8 @@ export function createDecor({ page, hero, main, getSections }) {
       // The hero scene is rebuilt only when the hero itself changes size (not when the page below it grows).
       const hs = `${hero.clientWidth}x${hero.clientHeight}`;
       if (hs !== heroSize) { heroSize = hs; buildHeroScene(); }
+      hero.classList.remove('is-resizing');
+      page.classList.remove('decor-resizing');
       build();
       startGuide();
       if (frozen) seekAll(parseFloat(dbg[1]));
@@ -806,7 +828,12 @@ export function createDecor({ page, hero, main, getSections }) {
   }
   const ro = new ResizeObserver(schedule);
   ro.observe(page);
-  window.addEventListener('resize', schedule);
+  // While the window is being resized the hero scene (laid out in px for one size) fades out, then returns rebuilt.
+  const onResize = () => {
+    if (heroSize && `${hero.clientWidth}x${hero.clientHeight}` !== heroSize) { hero.classList.add('is-resizing'); page.classList.add('decor-resizing'); }
+    schedule();
+  };
+  window.addEventListener('resize', onResize);
   window.__decorSeek = seekAll;
 
   return {
@@ -821,7 +848,7 @@ export function createDecor({ page, hero, main, getSections }) {
     dispose() {
       clearTimeout(timer);
       ro.disconnect();
-      window.removeEventListener('resize', schedule);
+      window.removeEventListener('resize', onResize);
       delete window.__decorSeek;
       window.__decorReady = false;
       heroIo?.disconnect();
