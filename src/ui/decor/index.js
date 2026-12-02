@@ -256,12 +256,25 @@ export function createDecor({ page, hero, main, getSections }) {
     else if (!settled) { settled = true; cur.x = tg.x; cur.y = tg.y; guide.settleAt(tg.x, tg.y, -1); }
   }
 
+  let guideTicking = false;
   function startGuide() {
+    // The tiê keeps the same size relative to the headline it starts on (0.91 of its font size), on any screen.
+    const title = hero.querySelector('.hero-title');
+    const fs = title ? parseFloat(getComputedStyle(title).fontSize) : 64;
+    const bw = Math.round(Math.min(96, Math.max(40, fs * 0.91)));
+    if (guide && Math.abs(guide.bw - bw) > 3) {
+      gsap.killTweensOf(guide.mover);
+      guide.mover.remove();
+      guide = null;
+      settled = false;
+    }
     if (!guide) {
-      const bw = page.clientWidth < 600 ? 44 : 60;
       guide = { ...makeBird({ species: 'tie', bw, side: 'right', perchX: -90, perchY: -60, W: page.clientWidth, bough: null, container: guideLayer }), bw };
-      if (animated) gsap.ticker.add(guideTick);
-      else window.addEventListener('scroll', onGuideScroll, { passive: true });
+      if (!guideTicking) {
+        guideTicking = true;
+        if (animated) gsap.ticker.add(guideTick);
+        else window.addEventListener('scroll', onGuideScroll, { passive: true });
+      }
     }
     measureGuide();
     if (!animated) guideTick();
@@ -285,7 +298,7 @@ export function createDecor({ page, hero, main, getSections }) {
     gsap.set(mover, { x: c.x, y: c.y, rotation });
     gsap.set(a.el, { scaleX: c.d * a.faces });
     if (!animated) return a;
-    if (!heroDrawn) gsap.fromTo(mover, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.9, delay: 2.4 + k * 0.18 });
+    if (!heroDrawn) gsap.fromTo(mover, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.8, delay: 1.1 + k * 0.12 });
     const ctl = idleAnimal(gsap, a, c.kind, { range: c.range });
     heroCritters.push(ctl);
     if (heroVisible) ctl.play();
@@ -296,7 +309,7 @@ export function createDecor({ page, hero, main, getSections }) {
   function butterflies(W, H, tb, dl, dt, s, mobile) {
     const spots = mobile
       ? [{ x: W * 0.46, y: Math.max(36, dt - 14), c: { upper: '#3C8FC7', lower: '#2E6FA8' } }]
-      : [{ x: heroStage(W, tb.l, dl).X(0.515), y: H * 0.14, c: { upper: '#3C9BE0', lower: '#2C7FC2' } }];
+      : [{ x: heroStage(W, tb.l, dl).X(0.54), y: H * 0.17, c: { upper: '#3C9BE0', lower: '#2C7FC2' } }];
     spots.forEach((sp, i) => {
       const fly = createButterfly(mobile ? 34 : 50, sp.c);
       const mover = document.createElement('div');
@@ -324,7 +337,7 @@ export function createDecor({ page, hero, main, getSections }) {
   function desktopBoughs(W, H, text, art) {
     const U = (p) => p * 794 * heroUnit(W, H, art.s);
     const { X } = heroStage(W, text.l, art.l);
-    svgEl('path', { class: 'hb-trail', d: `M${X(0.512)} ${0.16 * H}C${X(0.5)} ${0.2 * H} ${X(0.47)} ${0.19 * H} ${X(0.478)} ${0.225 * H}c4 6 14 2 10 -4` }, heroLayer);
+    svgEl('path', { class: 'hb-trail', d: `M${X(0.537)} ${0.19 * H}C${X(0.525)} ${0.23 * H} ${X(0.495)} ${0.22 * H} ${X(0.503)} ${0.255 * H}c4 6 14 2 10 -4` }, heroLayer);
     heroBoughs({ W, H, text, art }).forEach((b, i) => {
       const g = svgEl('g', { class: 'bough hb' }, heroLayer);
       g.innerHTML = b.markup;
@@ -341,6 +354,7 @@ export function createDecor({ page, hero, main, getSections }) {
         gsap.fromTo(leafs, { scale: 0, opacity: 0, transformOrigin: '0% 50%' }, { scale: 1, opacity: 1, duration: 0.35, ease: 'back.out(1.8)', stagger: { amount: 1 }, delay: at + 0.5 });
         gsap.fromTo(g.querySelectorAll('.hb-petiole, .hl-vein'), { opacity: 0 }, { opacity: 1, duration: 0.6, delay: at + 1.2 });
         // The heliconia opens last, just before the birds arrive.
+        gsap.fromTo(g.querySelectorAll('.hb-hstem'), { opacity: 0 }, { opacity: 1, duration: 0.3, delay: at + 1.45 });
         gsap.fromTo(g.querySelectorAll('.hb-flower, .hb-flower-tip'), { scale: 0, opacity: 0, transformOrigin: '0% 50%' }, { scale: 1, opacity: 1, duration: 0.4, ease: 'back.out(2)', stagger: 0.08, delay: at + 1.5 });
       }
       const bough = { el: g, origin: `${b.base[0]} ${b.base[1]}`, side: b.id };
@@ -358,7 +372,7 @@ export function createDecor({ page, hero, main, getSections }) {
         const L = main.getTotalLength();
         let h = U(0.17), p0 = null, p1 = null;
         for (let pass = 0; pass < 2; pass++) {
-          const hx = 8 + 0.36 * h * 1.17; // hands sit 36 % into the drawing's width
+          const hx = 8 + 0.02 * W + 0.36 * h * 1.17; // hands sit 36 % into the drawing's width
           let s = 0;
           while (s < L && main.getPointAtLength(s).x < hx) s += 2;
           p0 = main.getPointAtLength(s); p1 = main.getPointAtLength(Math.min(L, s + 12));
@@ -368,7 +382,7 @@ export function createDecor({ page, hero, main, getSections }) {
         const ang = Math.atan2(p1.y - p0.y, p1.x - p0.x) * 57.2958;
         const a = heroAnimal({ k: 'preguica', x: p0.x, y: p0.y + 1, h, kind: 'hang', d: 1 }, 0, ang + 17.7);
         a.branch?.remove();
-        perch('tucano', Math.round(U(0.12)), b.tip[0] - 0.012 * W, b.tip[1] + 1);
+        perch('tucano', Math.round(U(0.12)), X(0.458), main.getPointAtLength(main.getTotalLength() * 0.93).y + 1);
       } else {
         perch('saira', Math.round(U(0.07)), b.tip[0] + 0.012 * W, b.tip[1] + 1);
         perch('beija', Math.round(U(0.085)), X(HUMMER.x), HUMMER.y * H);
@@ -398,14 +412,26 @@ export function createDecor({ page, hero, main, getSections }) {
     const mobile = W < 600 || tb.t > dt + 200 * s; // stacked layout: sketch above the type
     const specs = [];
     if (mobile) {
-      specs.push({ side: 'right', tipY: Math.max(34, dt - 6), tipU: Math.min(120, W * 0.3), species: 'sanhaco', bw: 40 });
+      specs.push({ side: 'right', tipY: Math.max(34, dt - 6), tipU: Math.min(120, W * 0.3), species: 'saira', bw: 40 });
       specs.push({ side: 'left', tipY: Math.max(24, dt - 26), tipU: Math.min(70, W * 0.18), species: null }); // above the lens
-      if (H - tb.b > 90) specs.push({ side: 'left', tipY: H - 64, tipU: Math.min(150, W * 0.4), species: 'canario', bw: 40 });
     }
     // Desktop: the two painted boughs of the reference come from hero-land.js (desktopBoughs below).
     // The type and the buttons (the actions row itself spans the full column; its buttons do not).
     const btns = [...hero.querySelectorAll('.hero-actions > *')].map(rel);
-    const textBox = { l: tb.l, t: tb.t, r: Math.max(...['.hero-title', '.hero-sub'].map((q) => hero.querySelector(q)).filter(Boolean).map((e) => rel(e).r), ...btns.map((r) => r.r)), b: Math.max(tb.b, ...btns.map((r) => r.b)), btnR: Math.max(0, ...btns.map((r) => r.r)) };
+    // The right edge of the actual glyphs (the title's box reserves 9.5em whatever the line lengths).
+    const inkRight = (e) => {
+      // Text nodes only: element ranges also report the boxes of inline-block line spans.
+      let right = 0;
+      const walk = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
+      for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+        const range = document.createRange();
+        range.selectNodeContents(n);
+        for (const r of range.getClientRects()) right = Math.max(right, r.right - hr.left);
+      }
+      return right;
+    };
+    const textR = Math.max(...['.hero-title', '.hero-sub'].map((q) => hero.querySelector(q)).filter(Boolean).map(inkRight), ...btns.map((r) => r.r));
+    const textBox = { l: tb.l, t: tb.t, r: textR, b: Math.max(tb.b, ...btns.map((r) => r.b)), btnR: Math.max(0, ...btns.map((r) => r.r)) };
 
     heroCtx = gsap.context(() => {
       butterflies(W, H, tb, dl, dt, s, mobile);
@@ -777,6 +803,7 @@ export function createDecor({ page, hero, main, getSections }) {
     }
 
     return {
+      mover,
       perchNow,
       flyIn,
       flyTo,

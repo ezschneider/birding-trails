@@ -101,17 +101,17 @@ function bananaPlant(x, y, leaves, rnd) {
   }).join('');
 }
 
-/** Single tapered grass blades of varied height along [x0, x1] at y. */
+/** Grass in clumps with gaps between them: tapered blades of varied height, in two greens. */
 function blades(x0, x1, y, rnd, every, hMax) {
-  let d = '';
-  for (let x = x0 + rnd() * every; x < x1; x += every * (0.4 + rnd() * 1.1)) {
-    const n = 2 + Math.floor(rnd() * 3);
+  const d = ['', ''];
+  for (let x = x0 + rnd() * every; x < x1; x += every * (1.2 + rnd() * 2.2)) {
+    const n = 3 + Math.floor(rnd() * 5), tall = hMax * (0.45 + rnd() * 0.55);
     for (let i = 0; i < n; i++) {
-      const bx = x + i * 4, h = hMax * (0.35 + rnd() * 0.65), lean = (rnd() - 0.5) * h * 0.6, w = 1.3 + rnd();
-      d += `M${f(bx - w)} ${f(y)}Q${f(bx + lean * 0.4)} ${f(y - h * 0.6)} ${f(bx + lean)} ${f(y - h)}Q${f(bx + lean * 0.4 + w * 0.6)} ${f(y - h * 0.55)} ${f(bx + w)} ${f(y)}Z`;
+      const bx = x + (i - n / 2) * 3.2 + (rnd() - 0.5) * 2, h = tall * (0.45 + rnd() * 0.55), lean = (i - n / 2) * h * 0.09 + (rnd() - 0.5) * h * 0.3, w = 1.2 + rnd();
+      d[rnd() < 0.55 ? 0 : 1] += `M${f(bx - w)} ${f(y)}Q${f(bx + lean * 0.4)} ${f(y - h * 0.6)} ${f(bx + lean)} ${f(y - h)}Q${f(bx + lean * 0.4 + w * 0.6)} ${f(y - h * 0.55)} ${f(bx + w)} ${f(y)}Z`;
     }
   }
-  return `<path class="hl-blade" d="${d}"/>`;
+  return `<path class="hl-blade" d="${d[0]}"/><path class="hl-blade2" d="${d[1]}"/>`;
 }
 
 /** A low boulder (base at y, height capped at half its width) with a shadowed side and a crack. */
@@ -119,8 +119,10 @@ function rock(x, y, w, h0, rnd) {
   const h = Math.min(h0, w * 0.55), j = () => (rnd() - 0.5) * 0.1;
   const top = [[x, y], [x + w * (0.04 + j()), y - h * (0.6 + j())], [x + w * (0.22 + j()), y - h * (0.93 + j())], [x + w * (0.5 + j()), y - h], [x + w * (0.78 + j()), y - h * (0.88 + j())], [x + w * (0.96 + j()), y - h * (0.45 + j())], [x + w, y]];
   const d = `${smoothD(top)}Z`;
-  const shade = `M${f(x + w * 0.62)} ${f(y)}C${f(x + w * 0.7)} ${f(y - h * 0.45)} ${f(x + w * 0.82)} ${f(y - h * 0.72)} ${f(x + w * 0.8)} ${f(y - h * 0.86)}C${f(x + w * 0.95)} ${f(y - h * 0.55)} ${f(x + w)} ${f(y - h * 0.25)} ${f(x + w)} ${f(y)}Z`;
-  return `<path class="hl-rock" d="${d}"/><path class="hl-rock-shade" d="${shade}"/><path class="hl-rock-line" d="${d}"/><path class="hl-line" d="M${f(x + w * 0.24)} ${f(y - h * 0.6)}q${f(w * 0.1)} ${f(-h * 0.14)} ${f(w * 0.22)} ${f(-h * 0.16)}"/>`;
+  const s0 = 0.5 + rnd() * 0.2, s1 = s0 + 0.12 + rnd() * 0.1;
+  const shade = `M${f(x + w * s0)} ${f(y)}C${f(x + w * (s0 + 0.06))} ${f(y - h * 0.45)} ${f(x + w * s1)} ${f(y - h * (0.6 + rnd() * 0.2))} ${f(x + w * (s1 - 0.02))} ${f(y - h * 0.86)}C${f(x + w * 0.95)} ${f(y - h * 0.55)} ${f(x + w)} ${f(y - h * 0.25)} ${f(x + w)} ${f(y)}Z`;
+  const hi = `M${f(x + w * 0.16)} ${f(y - h * 0.72)}C${f(x + w * 0.26)} ${f(y - h * 0.98)} ${f(x + w * 0.5)} ${f(y - h * 1.02)} ${f(x + w * 0.62)} ${f(y - h * 0.9)}C${f(x + w * 0.48)} ${f(y - h * 0.82)} ${f(x + w * 0.3)} ${f(y - h * 0.8)} ${f(x + w * 0.16)} ${f(y - h * 0.72)}Z`;
+  return `<path class="hl-rock" d="${d}"/><path class="hl-rock-hi" d="${hi}"/><path class="hl-rock-shade" d="${shade}"/><path class="hl-rock-line" d="${d}"/><path class="hl-line" d="M${f(x + w * 0.24)} ${f(y - h * 0.6)}q${f(w * 0.1)} ${f(-h * 0.14)} ${f(w * 0.22)} ${f(-h * 0.16)}"/>`;
 }
 
 /** A tree: thin trunk lifting the crown (round, or a flat umbrella crown); crown bottoms vary with trunk height. */
@@ -135,9 +137,33 @@ function tree(x, base, s, umbrella, cls) {
   return m;
 }
 
+/** Araucária: straight trunk, tiers of upturned branches with a flat top. */
+function araucaria(x, base, s, cls) {
+  let m = `<path class="${cls}-trunk" d="M${f(x)} ${f(base)}L${f(x)} ${f(base - s * 1.9)}"/>`;
+  for (let i = 0; i < 3; i++) {
+    const y = base - s * (1.25 + i * 0.28), w = s * (0.75 - i * 0.12);
+    m += `<path class="${cls}" d="M${f(x - w)} ${f(y + 2)}C${f(x - w * 0.6)} ${f(y - s * 0.22)} ${f(x + w * 0.6)} ${f(y - s * 0.22)} ${f(x + w)} ${f(y + 2)}C${f(x + w * 0.3)} ${f(y - s * 0.04)} ${f(x - w * 0.3)} ${f(y - s * 0.04)} ${f(x - w)} ${f(y + 2)}Z"/>`;
+  }
+  return m;
+}
+
+/** Palm: a curved trunk with drooping fronds. */
+function palm(x, base, s, cls) {
+  const tx = x + s * 0.15, ty = base - s * 1.6;
+  let m = `<path class="${cls}-trunk" d="M${f(x)} ${f(base)}Q${f(x - s * 0.1)} ${f(base - s * 0.8)} ${f(tx)} ${f(ty)}"/>`;
+  for (const a of [-160, -125, -90, -55, -20]) {
+    const r = a * Math.PI / 180, ex = tx + Math.cos(r) * s * 0.7, ey = ty + Math.sin(r) * s * 0.35 + s * 0.25;
+    m += `<path class="${cls}" d="M${f(tx)} ${f(ty)}Q${f((tx + ex) / 2)} ${f(ty - s * 0.25)} ${f(ex)} ${f(ey)}Q${f((tx + ex) / 2)} ${f(ty - s * 0.08)} ${f(tx)} ${f(ty)}Z"/>`;
+  }
+  return m;
+}
+
 function forest(x0, x1, base, size, rnd, cls, uChance) {
   let m = '';
-  for (let x = x0; x < x1; x += size * (0.7 + rnd() * 1.3)) m += tree(x, base + (rnd() - 0.5) * size * 0.25, size * (0.6 + rnd() * 1.0), rnd() < uChance, cls);
+  for (let x = x0; x < x1; x += size * (0.5 + rnd() * 1.8)) {
+    const s = size * (0.45 + rnd() * 1.25), b = base + (rnd() - 0.5) * size * 0.35, r = rnd();
+    m += r < 0.07 ? araucaria(x, b, s * 0.8, cls) : r < 0.12 ? palm(x, b, s * 0.8, cls) : tree(x, b, s, rnd() < uChance, cls);
+  }
   return m;
 }
 
@@ -172,7 +198,8 @@ export function heroLand({ W, H, text, art, mobile }) {
     // Phones: a grassy ground under the sketch (it has a flat bottom edge), and below the buttons a strip of river
     // with one duck and the frog on a rock, banana plants in both corners.
     const gy = art.t + 429 * art.s;
-    out.push(`<path class="hl-mound" d="M-10 ${f(gy + 2)}C${f(W * 0.3)} ${f(gy - 10)} ${f(W * 0.7)} ${f(gy - 8)} ${f(W + 10)} ${f(gy - 2)}V${f(gy + 26)}C${f(W * 0.6)} ${f(gy + 18)} ${f(W * 0.3)} ${f(gy + 22)} -10 ${f(gy + 26)}Z"/>`);
+    out.push(`<path class="hl-ridge-far" d="M-10 ${f(gy - 40)}C${f(W * 0.25)} ${f(gy - 70)} ${f(W * 0.6)} ${f(gy - 52)} ${f(W + 10)} ${f(gy - 78)}V${f(gy + 10)}H-10Z"/>`);
+    out.push(`<path class="hl-mound" d="M-10 ${f(gy + 8)}C${f(W * 0.2)} ${f(gy - 14)} ${f(W * 0.55)} ${f(gy - 18)} ${f(W + 10)} ${f(gy - 4)}V${f(gy + 22)}C${f(W * 0.6)} ${f(gy + 30)} ${f(W * 0.3)} ${f(gy + 30)} -10 ${f(gy + 22)}Z"/>`);
     out.push(blades(4, W - 4, gy + 2, rnd, 22, 12));
     out.push(bananaPlant(-6, gy + 18, [[-72, 70, 0.18], [-50, 58, 0.22]], rnd));
     const ry = H - 46;
@@ -195,7 +222,8 @@ export function heroLand({ W, H, text, art, mobile }) {
   const teiuW = U(0.25), frogH = U(0.06);
   // The teiú faces right: its head ends about 0.47 of its length right of its feet; keep 1.5 % of width to the elbow.
   const teiuX = Math.min(X(0.57), E.x - 0.015 * W - teiuW * 0.47), teiuY = Math.max(Y(0.88), E.y + U(0.06) + 10);
-  const frogX = Math.min(E.x + 0.012 * W, shirtL - frogH * 0.9), frogY = Math.max(Y(0.915), E.y + frogH + 12);
+  const frogX = Math.min(E.x + 0.012 * W, shirtL - frogH * 0.9), frogY = Math.max(Y(0.915), E.y + frogH + 0.02 * W);
+  const frogRockH = H + 6 - frogY + U(0.012), frogRockW = Math.max(frogH * 2.7, frogRockH / 0.55);
   // Misty ridges in three layers (no outline), from the right of the buttons, low behind the sketch.
   const r0 = Math.max(X(0.22), text.btnR + 16);
   out.push(`<path class="hl-ridge-far" d="${ridge(r0, W + 20, Y(0.86), Y(0.715), 9, rnd, 280, H)}"/>`);
@@ -212,26 +240,29 @@ export function heroLand({ W, H, text, art, mobile }) {
   for (let i = 0; i < 12; i++) { const x = D(0.09) + rnd() * D(0.38), y = Y(0.885) + rnd() * Y(0.09); rip += `M${f(x)} ${f(y)}h${f((10 + rnd() * 22) * k)}`; }
   out.push(`<path class="hl-ripple" d="${rip}"/>`);
   // A short waterfall between two low rocks, and flat boulders along the shore.
-  const wf0 = X(0.333), wf1 = X(0.357), wtop = Y(0.835), wbot = Y(0.872);
+  const wf0 = X(0.33), wf1 = wf0 + D(0.035), wtop = Y(0.8), wbot = Y(0.872);
   out.push(`<path class="hl-fall" d="M${f(wf0)} ${f(wtop)}C${f(wf0 - 2)} ${f(wtop + 8)} ${f(wf0 - 3)} ${f(wbot - 6)} ${f(wf0 - 5)} ${f(wbot)}H${f(wf1 + 5)}C${f(wf1 + 3)} ${f(wbot - 6)} ${f(wf1 + 2)} ${f(wtop + 8)} ${f(wf1)} ${f(wtop)}Z"/>`);
-  out.push(`<path class="hl-fall-line" d="M${f(wf0 + 6)} ${f(wtop + 3)}v${f(wbot - wtop - 6)}M${f(wf0 + 14)} ${f(wtop + 2)}v${f(wbot - wtop - 4)}M${f(wf0 + 22)} ${f(wtop + 4)}v${f(wbot - wtop - 8)}"/>`);
+  let fl = '';
+  for (let i = 1; i <= 4; i++) { const fx = wf0 + (wf1 - wf0) * (i / 5); fl += `M${f(fx)} ${f(wtop + 3)}v${f(wbot - wtop - 6)}`; }
+  out.push(`<path class="hl-fall-line" d="${fl}"/><ellipse class="hl-foam" cx="${f((wf0 + wf1) / 2)}" cy="${f(wbot + 2)}" rx="${f((wf1 - wf0) * 0.85)}" ry="${f(4 * k)}"/>`);
   out.push(`<path class="hl-ripple" d="M${f(wf0 - 14)} ${f(wbot + 5)}h${f(wf1 - wf0 + 28)}M${f(wf0 - 6)} ${f(wbot + 11)}h${f(wf1 - wf0 + 12)}"/>`);
   out.push(rock(wf0 - D(0.05), wbot + 3, D(0.055), Y(0.05), rnd), rock(wf1 - 4, wbot + 3, D(0.06), Y(0.045), rnd));
   out.push(rock(X(0.17), rt + 10, D(0.05), Y(0.03), rnd), rock(X(0.27), rt + 12, D(0.035), Y(0.022), rnd));
   // Islet: a low dome; the deer stands on it, a small rock at its front.
-  const i0 = X(0.385), i1 = Math.min(X(0.55), E.x - 0.04 * W), it = Y(0.84);
+  // The islet runs from the river to just short of the elbow (room for the deer between the type and the strap).
+  const i0 = X(0.385), i1 = Math.max(X(0.55), Math.min(E.x - 0.035 * W, X(0.62))), it = Y(0.84);
   out.push(`<path class="hl-islet-low" d="M${f(i0 - 16)} ${f(Y(0.905))}C${f(i0)} ${f(Y(0.875))} ${f(i1 - 20)} ${f(Y(0.87))} ${f(i1 + 18)} ${f(Y(0.9))}Z"/>`);
   out.push(`<path class="hl-islet" d="M${f(i0)} ${f(Y(0.895))}C${f(i0 + (i1 - i0) * 0.12)} ${f(it + 4)} ${f(i0 + (i1 - i0) * 0.3)} ${f(it - 7)} ${f((i0 + i1) / 2)} ${f(it - 8)}C${f(i0 + (i1 - i0) * 0.72)} ${f(it - 7)} ${f(i0 + (i1 - i0) * 0.9)} ${f(it + 2)} ${f(i1)} ${f(Y(0.893))}Z"/>`);
   out.push(blades(i0 + 14, i1 - 14, Y(0.85), rnd, 30 * k, 11 * k));
   out.push(rock(i0 + (i1 - i0) * 0.55, Y(0.918), D(0.045), Y(0.025), rnd));
   // The teiú's and the frog's rocks below the elbow.
   out.push(rock(teiuX - teiuW * 0.65, H + 6, teiuW * 1.4, H - teiuY + U(0.035), rnd));
-  out.push(rock(frogX - frogH * 1.3, H + 6, frogH * 2.7, H - frogY + U(0.012), rnd));
+  out.push(rock(frogX - frogRockW * 0.48, H + 6, frogRockW, frogRockH, rnd));
   // Right edge: tall banana plants behind, then the pale slope the coati walks on, short leaves in front.
   const cy = art.t + 150 * art.s;
   out.push(`<path class="hl-mound" d="M${f(X(0.85))} ${f(cy + 70 * k)}C${f(X(0.875))} ${f(cy + 12)} ${f(X(0.93))} ${f(cy - 2)} ${f(W + 10)} ${f(cy - 12)}V${f(H + 4)}H${f(X(0.85))}Z"/>`);
   out.push(blades(X(0.875), W, cy + 2, rnd, 20 * k, 11 * k));
-  out.push(bananaPlant(W - D(0.012), H + 10, [[-92, Y(0.5), 0.16], [-104, Y(0.44), 0.22], [-118, Y(0.36), 0.28], [-80, Y(0.3), 0.3]], rnd));
+  out.push(bananaPlant(W - D(0.012), H + 10, [[-93, Y(0.66), 0.06], [-92, Y(0.5), 0.16], [-104, Y(0.44), 0.22], [-118, Y(0.36), 0.28], [-80, Y(0.3), 0.3]], rnd));
   out.push(bananaPlant(W + 4, cy + 80 * k, [[-150, Y(0.17), 0.25], [-128, Y(0.15), 0.2]], rnd));
   // Left edge: arching banana leaves (tips kept left of the type), then the marmoset's rock in front of them.
   const fit = (a, L) => { const c = Math.cos(a * Math.PI / 180), lx0 = Math.min(tl * 0.42, D(0.05)); return c > 0 ? Math.min(L, (tl - 40 - lx0) / Math.max(0.08, c * 0.85)) : L; };
@@ -251,17 +282,24 @@ export function heroLand({ W, H, text, art, mobile }) {
   cast.push({ k: 'mico', x: Math.min(Math.max(D(0.045), tl * 0.42), mrW * 0.45), y: rockTop + 4, h: U(0.14), kind: 'perch', d: 1 });
   cast.push({ k: 'ananai', x: X(0.21), y: Y(0.925), h: U(0.07), kind: 'swim', d: 1, range: D(0.02) });
   cast.push({ k: 'irere', x: X(0.255), y: Y(0.955), h: U(0.068), kind: 'swim', d: 1, range: D(0.015) });
-  cast.push({ k: 'veado', x: Math.min(X(0.455), (i0 + i1) / 2), y: it - 4, h: U(0.22), kind: 'graze', d: 1 });
+  // Deer: full size, standing right of the text column; only if the islet is too short for that does it shrink to
+  // stay below the buttons.
+  let deerH = U(0.22);
+  const deerL = deerH * (181 / 214) * 0.46, deerR = deerH * (181 / 214) * 0.6;
+  const deerMax = Math.min(i1 - deerR * 0.5, E.x - 0.055 * W - deerR); // clear of the camera strap
+  const deerX = Math.min(Math.max(Math.min(X(0.455), (i0 + i1) / 2), text.r + deerL + 0.015 * W), deerMax);
+  if (deerX - deerL < text.r + 8) deerH = Math.max(U(0.12), Math.min(deerH, it - 4 - (text.b + 0.02 * H)));
+  cast.push({ k: 'veado', x: deerX, y: it - 4, h: deerH, kind: 'graze', d: 1 });
   cast.push({ k: 'teiu', x: teiuX, y: teiuY, h: teiuW * 117 / 253, kind: 'bask', d: 1 });
   cast.push({ k: 'perereca', x: frogX, y: frogY, h: frogH, kind: 'frog', d: 1 });
   cast.push({ k: 'quati', x: X(0.935), y: cy - 4, h: U(0.1), kind: 'sniff', d: -1 });
-  cast.push({ k: 'tatu', x: X(0.13), y: Y(0.975), h: U(0.08), kind: 'sniff', d: 1 });
+  cast.push({ k: 'tatu', x: Math.max(D(0.06), mrW * 0.62), y: Y(0.985), h: U(0.08), kind: 'sniff', d: 1 });
   return { markup: out.join(''), cast };
 }
 
 /** Orange heliconia: bracts hanging alternately from an upright stem (x0, y0) -> (x1, y1). */
 function heliconia(x0, y0, x1, y1, size, n) {
-  let m = `<path class="hb-twig" d="M${f(x0)} ${f(y0)}Q${f(x0 - 4)} ${f((y0 + y1) / 2)} ${f(x1)} ${f(y1)}"/>`;
+  let m = `<path class="hb-hstem" d="M${f(x0)} ${f(y0)}Q${f(x0 - 4)} ${f((y0 + y1) / 2)} ${f(x1)} ${f(y1)}"/>`;
   for (let i = 0; i < n; i++) {
     const t = 0.35 + (i / Math.max(1, n - 1)) * 0.62, x = x0 + (x1 - x0) * t, y = y0 + (y1 - y0) * t, s = i % 2 ? 1 : -1;
     const L = size * (1 - t * 0.35), w = size * 0.26;
@@ -288,36 +326,43 @@ function tendril(x, y, a, L, dir) {
 export function heroBoughs({ W, H, text, art }) {
   const rnd = mulberry32(777), k = H / 794, u = heroUnit(W, H, art.s);
   const { X } = heroStage(W, text.l, art.l), Y = (p) => p * H;
-  const lPts = [[-14, Y(0.172)], [X(0.05), Y(0.13)], [X(0.12), Y(0.1)], [X(0.25), Y(0.088)], [X(0.36), Y(0.094)], [X(0.47), Y(0.108)]];
-  const rPts = [[X(0.95), Y(0.335)], [X(0.915), Y(0.3)], [X(0.865), Y(0.25)], [X(0.8), Y(0.16)], [X(0.71), Y(0.085)]];
+  const lPts = [[-14, Y(0.172)], [X(0.05), Y(0.13)], [X(0.12), Y(0.1)], [X(0.25), Y(0.088)], [X(0.36), Y(0.094)], [X(0.47), Y(0.108)], [X(0.492), Y(0.116)]];
+  // The right limb grows out of the tall banana leaf at the edge.
+  const rPts = [[W - 2, Y(0.4)], [X(0.95), Y(0.335)], [X(0.915), Y(0.3)], [X(0.865), Y(0.25)], [X(0.8), Y(0.16)], [X(0.71), Y(0.085)]];
   const lc = sampleCurve(lPts, 60), rc = sampleCurve(rPts, 50);
   const at = (c, t) => c[Math.round(t * (c.length - 1))];
   const tangent = (c, t) => { const i = Math.round(t * (c.length - 1)), a = c[Math.max(0, i - 1)], b = c[Math.min(c.length - 1, i + 1)]; return Math.atan2(b[1] - a[1], b[0] - a[0]) * 57.2958; };
   // Single leaves on short stalks, alternating above/below, leaning toward the tip, size and angle varied.
+  const one = (x, y, a, L) => {
+    const r = a * Math.PI / 180, sx = x + Math.cos(r) * L * 0.18, sy = y + Math.sin(r) * L * 0.18;
+    return `<path class="hb-petiole" d="M${f(x)} ${f(y)}L${f(sx)} ${f(sy)}"/>${leaf(sx, sy, a, L, L * 0.2, rnd() < 0.5 ? 'hb-leaf' : 'hb-leaf2')}`;
+  };
+  // Leaves in nodes of 1-3 on short stalks, irregularly spaced, sizes 60-120 %, alternating sides.
   const leaves = (c, n, size, from, to, flip) => {
-    let m = '';
-    for (let i = 0; i < n; i++) {
-      const t = from + ((i + rnd() * 0.5) / n) * (to - from), [x, y] = at(c, t), dirA = tangent(c, t) + (flip ? 180 : 0);
-      const side = i % 2 ? -1 : 1, a = dirA + side * (50 + rnd() * 30) + (rnd() - 0.5) * 25, L = size * (0.7 + rnd() * 0.6);
-      const r = a * Math.PI / 180, sx = x + Math.cos(r) * L * 0.18, sy = y + Math.sin(r) * L * 0.18;
-      m += `<path class="hb-petiole" d="M${f(x)} ${f(y)}L${f(sx)} ${f(sy)}"/>${leaf(sx, sy, a, L, L * 0.2, rnd() < 0.5 ? 'hb-leaf' : 'hb-leaf2')}`;
+    let m = '', t = from, side = 1;
+    while (t < to) {
+      const [x, y] = at(c, t), dirA = tangent(c, t) + (flip ? 180 : 0), count = 1 + Math.floor(rnd() * 3);
+      for (let j = 0; j < count; j++) m += one(x, y, dirA + side * (40 + j * 28 + rnd() * 20), size * (0.6 + rnd() * 0.6));
+      side = -side;
+      t += ((to - from) / n) * (0.6 + rnd() * 1.4) * (count > 1 ? 1.3 : 1);
     }
     return m;
   };
+  // A fan of leaves at a bough's end.
+  const cluster = (x, y, dirA, size) => [-50, -20, 10, 40].map((o) => one(x, y, dirA + o + (rnd() - 0.5) * 16, size * (0.7 + rnd() * 0.5))).join('');
   const wl = 4.2 * k, wr = 2.4 * k;
   const left = ribbon(lc, (t) => wl * (1.6 - t)), right = ribbon(rc, (t) => wr * (1.6 - t));
-  // Heliconia: an upright stem out of the right limb; a small cluster near the top.
-  const [hx, hy] = at(rc, 0.3), [cx, cy] = at(rc, 0.78);
-  const helic = heliconia(hx - 6 * k, hy, hx - 14 * k, Y(0.17), 30 * u, 6)
-    + `<path class="hb-twig" d="M${f(cx)} ${f(cy)}q${f(4 * k)} ${f(-10 * k)} ${f(12 * k)} ${f(-18 * k)}"/>` + heliconia(cx + 12 * k, cy - 18 * k, cx + 14 * k, cy - 34 * k, 16 * u, 3);
+  // Heliconia: an upright stem out of the right limb.
+  const [hx, hy] = at(rc, 0.42);
+  const helic = heliconia(hx - 6 * k, hy, hx - 14 * k, Y(0.17), 30 * u, 6);
   return [
     {
       id: 'left', main: smoothD(lPts), base: lPts[0], tip: lPts[lPts.length - 1],
-      markup: `${tendril(...at(lc, 0.36), -60, 30 * k, 1)}${tendril(...at(lc, 0.62), -50, 26 * k, -1)}${tendril(...at(lc, 0.85), 60, 22 * k, 1)}<path class="hb-wood" d="${left}"/>${leaves(lc, 24, U(0.042, u), 0.1, 0.97, false)}`,
+      markup: `${tendril(...at(lc, 0.36), -60, 30 * k, 1)}${tendril(...at(lc, 0.62), -50, 26 * k, -1)}${tendril(...at(lc, 0.85), 60, 22 * k, 1)}<path class="hb-wood" d="${left}"/>${leaves(lc, 30, U(0.042, u), 0.08, 0.9, false)}${cluster(...at(lc, 1), tangent(lc, 0.99), U(0.04, u))}`,
     },
     {
       id: 'right', main: smoothD(rPts), base: rPts[0], tip: rPts[rPts.length - 1],
-      markup: `${tendril(...at(rc, 0.5), -150, 24 * k, -1)}${tendril(...at(rc, 0.18), -30, 20 * k, 1)}${helic}<path class="hb-wood hb-green" d="${right}"/>${leaves(rc, 20, U(0.036, u), 0.04, 0.95, true)}`,
+      markup: `${tendril(...at(rc, 0.5), -150, 24 * k, -1)}${tendril(...at(rc, 0.18), -30, 20 * k, 1)}${helic}<path class="hb-wood hb-green" d="${right}"/>${leaves(rc, 26, U(0.036, u), 0.1, 0.95, true)}`,
     },
   ];
 }
