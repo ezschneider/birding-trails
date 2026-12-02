@@ -11,21 +11,21 @@ import { MODELS } from './bird-models.js';
 // Species palettes, by region name of the model. a: wash opacity.
 export const SPECIES = {
   // Tiê-sangue (Ramphocelus bresilia), as in the owner's reference: scarlet with darker red wings and tail.
-  tie: { model: 'passaro', a: 0.9, c: { head: '#D23A2E', breast: '#D23A2E', back: '#A02B23', tail: '#962820', bill: '#3A3634' } },
+  tie: { model: 'passaro', a: 0.9, c: { head: '#C3122F', back: '#C3122F', breast: '#C8152F', wingBlack: '#221B1D', flight: '#221B1D', tail: '#221B1D', bill: '#1E1B1B', billLow: '#E4E1DA' } },
   // Blue songbird of the owner's reference (sky-blue, darker blue wings), kept under the saíra key used by the decor.
-  saira: { model: 'passaro', a: 0.9, c: { head: '#4AA9DC', breast: '#3FA6D8', back: '#2B78B0', tail: '#2A6FA4', bill: '#2B2E2C' } },
+  saira: { model: 'passaro', a: 0.9, c: { head: '#2BA3D8', breast: '#2BA3D8', back: '#2B8FCB', mantle: '#1A1C21', flight: '#1D2026', tail: '#1D2026', tailEdge: '#2B8FCB', mask: '#16181C', throat: '#16181C', bill: '#1E1F22', billLow: '#1E1F22' } },
   // Sabiá-laranjeira (Turdus rufiventris): olive-brown above, rufous-orange belly, yellow bill.
-  sabia: { model: 'passaro', a: 0.82, c: { head: '#8B7A5D', breast: '#D47A38', back: '#7A6850', tail: '#6B5B46', bill: '#CDA640' } },
+  sabia: { model: 'passaro', a: 0.82, c: { head: '#8C7C63', back: '#7E6C55', flight: '#6F5E49', tail: '#6A5946', breastUp: '#B7A487', breast: '#D8742C', throat: '#EDE5D6', bill: '#C9A43E', billLow: '#C9A43E', eyeRing: '#E2A63A' } },
   // Sanhaço-cinzento (Thraupis sayaca): blue-grey, bluer wings.
-  sanhaco: { model: 'passaro', a: 0.82, c: { head: '#93AEC2', breast: '#AEBFCC', back: '#5E8EBD', tail: '#5E8EBD', bill: '#545B60' } },
+  sanhaco: { model: 'passaro', a: 0.82, c: { head: '#A9BCCB', back: '#8DA5B8', flight: '#6D9DCC', tail: '#6A8FB5', breast: '#C8D2D8', bellyLow: '#D4DADB', bill: '#4A4F55', billLow: '#80858B' } },
   // Canário-da-terra (Sicalis flaveola): orange crown, yellow body, olive-streaked wings.
-  canario: { model: 'passaro', a: 0.84, c: { head: '#E59A22', breast: '#F0C53A', back: '#B9A23A', tail: '#9F8C3C', bill: '#C9A27C' } },
+  canario: { model: 'passaro', a: 0.84, c: { head: '#F4C41C', forecrown: '#EF8A1E', back: '#BFAE3A', coverts: '#E4C640', flight: '#7F7140', tail: '#887944', breast: '#F6CE26', bill: '#8A7E70', billLow: '#C8B8A0' } },
   // Tucano-de-bico-verde (Ramphastos dicolorus): pale green bill, black, yellow-orange bib, red belly.
-  tucano: { model: 'tucano', a: 0.86, c: { bill: '#C8D63A', billTip: '#E0642E', head: '#1E1E1E', bib: '#F0A030', back: '#1E1E1E', belly: '#D2452A', tail: '#1E1E1E' } },
+  tucano: { model: 'tucano', a: 0.86, c: { bill: '#C8D63A', billTip: '#E0642E', billBase: '#141414', head: '#1F1D1C', orbital: '#E0522C', bib: '#F2A23A', bibCentre: '#F6D34A', back: '#1F1D1C', belly: '#D4302A', tail: '#1F1D1C' } },
   // Pica-pau-de-banda-branca (Dryocopus lineatus): red crest, buff face and front, black back.
-  picapau: { model: 'picapau', a: 0.86, c: { crest: '#C8352B', face: '#DDD0A9', belly: '#DDD0A9', bill: '#8E9590', back: '#1E2220', tail: '#1E2220' } },
+  picapau: { model: 'picapau', a: 0.86, c: { crest: '#C62A22', face: '#E2D2A6', faceDark: '#2C2A28', stripe: '#F2EEE4', malar: '#C62A22', belly: '#DCCB98', bill: '#CFC8B4', back: '#22211F', scapular: '#F2EEE4', tail: '#1F1E1C' } },
   // Hummingbird of the reference: green back, white belly (split by an invisible divider), dusky wings.
-  beija: { model: 'beija', a: 0.84, c: { head: '#3F9467', body: '#4E9A5A', belly: '#FFFFFF', wingBack: '#8C8E86', wingFront: '#A2A398', tail: '#2E5C70' } },
+  beija: { model: 'beija', a: 0.84, c: { head: '#3E9858', crown: '#2F8450', body: '#3E9858', belly: '#3E9858', throatW: '#F6F4EE', bellyW: '#F6F4EE', wingBack: '#6B6660', wingFront: '#7A766F', tail: '#27353D', tailTip: '#F3F1EA', billFill: '#1E1D1C' } },
 };
 
 // Per model: how much of the drawing `width` spans, flight wing angles (degrees, drawing space) and extras.

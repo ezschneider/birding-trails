@@ -9,21 +9,21 @@ import { ANIMALS } from './animal-models.js';
 // Species colours by region (laid on paper at strength a, see onPaper) and which way the drawing faces.
 export const FAUNA = {
   // The reference's ducks: warm brown with an orange bill (marreca-ananaí and irerê keys, two close browns).
-  ananai: { model: 'pato', faces: 1, a: 0.86, c: { head: '#86634A', bill: '#E0893A', wing: '#7A5A42', body: '#9A7254', tail: '#5E4634' } },
-  irere: { model: 'pato', faces: 1, a: 0.86, c: { head: '#7E5C44', bill: '#E0893A', wing: '#74553F', body: '#A07858', tail: '#5A4432' } },
+  ananai: { model: 'pato', faces: 1, a: 0.86, c: { head: '#CDB89C', crown: '#5B4434', bill: '#C43A2A', nail: '#3A2A22', breast: '#9A5C3C', body: '#A87A58', wing: '#5E4A3A', speculum: '#2F7F86', specEdge: '#F3EFE4', tail: '#3A302A' } },
+  irere: { model: 'pato', faces: 1, a: 0.86, c: { head: '#262220', whiteFace: '#F4F0E6', nape: '#262220', foreBreast: '#8C4528', bill: '#2E2B2A', billBand: '#6F8796', body: '#D6C09A', wing: '#4A3A2E', tail: '#2A2522' } },
   // Sagui-de-tufos-brancos (Callithrix jacchus): white ear tufts, grey body, banded tail.
-  mico: { model: 'mico', faces: 1, a: 0.86, c: { tufts: '#E9E4D6', head: '#8F7B66', body: '#8E877B', tail: '#BDB5A6', band: '#5E564C' } },
+  mico: { model: 'mico', faces: 1, a: 0.86, c: { tufts: '#F2EEE4', head: '#3A2F28', lowerFace: '#6E5A48', blaze: '#F2EEE4', body: '#8F8679', backBands: '#4E4840', tail: '#C9C1B2', band: '#4B443C' } },
   // Orange frog, as in the reference.
-  perereca: { model: 'perereca', faces: -1, a: 0.92, c: { thigh: '#E07A2E', body: '#E58A3C' } },
+  perereca: { model: 'perereca', faces: -1, a: 0.92, c: { thigh: '#E37428', body: '#D6651F', throat: '#F3CF7E', canthal: '#8A3A18', feet: '#F09048' } },
   // Preguiça-de-três-dedos (Bradypus variegatus): pale face, grey-brown fur.
-  preguica: { model: 'preguica', faces: 1, a: 0.86, c: { head: '#E6D9C2', body: '#A28F74' } },
-  quati: { model: 'quati', faces: -1, a: 0.86, c: { tail: '#C49A6C', ring: '#5A4030', head: '#7A5F47', body: '#9A6B43' } },
+  preguica: { model: 'preguica', faces: 1, a: 0.86, c: { hood: '#6E5640', head: '#ECE2C8', eyeL: '#3B2E24', eyeR: '#3B2E24', nose: '#3A2E24', body: '#A08C70' } },
+  quati: { model: 'quati', faces: -1, a: 0.86, c: { body: '#A8663A', head: '#A8663A', snoutTop: '#3D3028', muzzle: '#E9D8B4', mask: '#3D3028', brow: '#EFE4C8', ear: '#4A3A2E', throat: '#D9B48A', legs: '#5A3E2C', tail: '#D9B48A', ring: '#5A4232' } },
   // Tatu-galinha (Dasypus novemcinctus).
-  tatu: { model: 'tatu', faces: -1, a: 0.86, c: { shell: '#C4A894', head: '#D6BBA8', body: '#D1B5A2' } },
+  tatu: { model: 'tatu', faces: -1, a: 0.86, c: { shell: '#B8987A', bandA: '#A88A6C', bandB: '#C0A386', head: '#C9A48A', ears: '#B38A72', body: '#E3C9B0' } },
   // Teiú (Salvator merianae): dark with gold spots along the back and gold tail bands (invisible regions).
-  teiu: { model: 'teiu', faces: -1, a: 0.82, c: { head: '#4C4840', body: '#403C36', tail: '#3D3A35', spots: '#D9A23A', band: '#D9A23A' } },
+  teiu: { model: 'teiu', faces: -1, a: 0.82, c: { head: '#3A3631', body: '#33302B', tail: '#33302B', spots: '#D9A23A', band: '#D9A23A' } },
   // Veado-catingueiro (Mazama gouazoubira): warm brown, pale belly.
-  veado: { model: 'veado', faces: 1, a: 0.86, c: { antler: '#C9B08A', head: '#D19A5E', body: '#D19A5E', belly: '#F0E2CB' } },
+  veado: { model: 'veado', faces: 1, a: 0.86, c: { antler: '#CDB990', head: '#A57E5A', body: '#A57E5A', belly: '#F1E6CF', throat: '#EFE2C6', legs: '#7A5638', hooves: '#3A2E26', muzzle: '#E8D8BC', nose: '#2B2420' } },
 };
 
 const NS = 'http://www.w3.org/2000/svg';

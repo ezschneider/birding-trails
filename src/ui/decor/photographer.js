@@ -37,7 +37,8 @@ export function buildPhotographer({ pending = false } = {}) {
 <feComponentTransfer in="SourceAlpha" result="a"><feFuncA type="discrete" tableValues="0 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1"/></feComponentTransfer>
 <feFlood flood-color="#F2EEE4"/><feComposite in2="a" operator="in"/>
 </filter></defs>`
-    + part('body', WASH.body, BODY)
+    // Strap edges where a strap crosses the arm or the shoulder: the washes stop on these, so they get a line too.
+    + part('body', WASH.body, BODY, '<path class="ln" d="M377.7 217.3Q371.5 221 365.7 225.3"/><path class="ln" d="M253 238Q277 266 300 298"/>')
     // Closed eye = the owner's short stroke inside the glasses; the open eye is a pupil just left of its centre.
     + part('head', WASH.head, HEAD, `<path class="ln eye-shut" d="${EYE_SHUT}"/><circle class="eye-open" cx="265.6" cy="121.3" r="2"/>`)
     + part('cam-rig', WASH.rig, RIG, `<path class="ln shutter" d="${SHUTTER}"/>`);
